@@ -60,7 +60,7 @@ Conventional approaches using semantic similarity search (vector embeddings alon
   - `NOT_MET`: Patient explicitly fails criterion (triggers immediate exclusion flag).
   - `UNKNOWN`: Evidence is missing, inconclusive, or pending laboratory workup (triggers clinical review).
 - **Zero False-Positive Safety Guardrail:** Missing evidence is never assumed positive. If any criterion is `UNKNOWN` and no hard exclusions exist, the overall trial eligibility is classified as `NEEDS_REVIEW`.
-- **Gemini Structured Output Integration:** Gemini 1.5 with `gemini-1.5-flash` utilizing Pydantic JSON schema constraints and exponential backoff retry mechanisms.
+- **Gemini Structured Output Integration:** Google Gemini (`gemini-2.5-flash` default via `settings.LLM_MODEL`) utilizing Pydantic JSON schema constraints and exponential backoff retry mechanisms.
 - **Asynchronous Task Queue:** High-throughput background document processing and embedding generation using Celery and Redis.
 - **Enterprise Multi-Tenant Security:** Cryptographic token issuance via Spring Boot (RS256 JWT, 2048-bit RSA) and strict organization/hospital tenant data isolation enforced in SQLAlchemy queries.
 - **Interactive Evaluation Dashboard:** React 19 UI providing side-by-side metric visualizations, confusion matrices, retrieval recall curves, and counterfactual reasoning inspectors.
@@ -81,7 +81,7 @@ flowchart TD
     end
 
     subgraph Data["Data & Cache Layer"]
-        PG[("PostgreSQL 17 + pgvector<br/>(13 Core Tables + HNSW Index)")]
+        PG[("PostgreSQL 17 + pgvector")]
         REDIS[("Redis 8-alpine<br/>(Cache & Celery Broker)")]
     end
 
@@ -123,7 +123,7 @@ flowchart TD
 | **Message Broker** | Redis | 8-alpine | Celery task queue, result backend, rate limiting |
 | **Task Queue** | Celery | 5.4.x | Asynchronous PDF ingestion and embedding generation |
 | **Embeddings** | SentenceTransformers | `all-MiniLM-L6-v2` | Dense semantic representation of criteria and patient notes |
-| **LLM Reasoning**| Google Gemini | `gemini-1.5-flash` | Unstructured medical document extraction & structured parsing |
+| **LLM Reasoning**| Google Gemini | `gemini-2.5-flash` | Unstructured medical document extraction & structured parsing |
 | **Containerization**| Docker, Docker Compose | Compose v2 | Multi-container local orchestration and live staging |
 | **Orchestration**| Kubernetes | v1.28+ | High-availability cloud deployment manifests |
 
@@ -208,7 +208,7 @@ MEDMATCH_V2/
 │   │   ├── alembic/                # 9 Alembic migrations (patients, trials, embeddings)
 │   │   ├── app/                    # Core endpoints, services, models, and reasoning logic
 │   │   ├── requirements.txt        # Python dependency manifest
-│   │   └── tests/                  # 116 Unit, regression, and Redis isolation tests
+│   │   └── tests/                  # 140 Unit, regression, and Redis isolation tests
 │   └── auth-service/               # Spring Boot 3.5 Authentication & RBAC Service
 │       └── src/main/resources/db/  # 16 Active Flyway SQL migrations (V1 to V16)
 └── tests/                          # Root integration, security, and reliability test suites
@@ -260,7 +260,7 @@ docker compose ps
 | **PostgreSQL** | `medmatch-postgres` | `5434` (mapped) | `pg_isready -U postgres -d medmatch` |
 | **Redis** | `medmatch-redis` | `6380` (mapped) | `redis-cli ping` |
 | **Auth Service** | `medmatch-auth` | `8081` | `http://localhost:8081/actuator/health` |
-| **AI Service** | `medmatch-ai` | `8000` | `http://localhost:8000/api/v1/health` |
+| **AI Service** | `medmatch-ai` | `8000` | `http://localhost:8000/api/health` |
 | **Celery Worker** | `medmatch-worker` | — | Docker healthcheck |
 | **Frontend UI** | `medmatch-frontend` | `5173` | `http://localhost:5173` |
 
@@ -291,10 +291,10 @@ All variables have safe defaults or placeholders in [`.env.example`](.env.exampl
 | `DATABASE_URL` | **Yes** | `postgresql+psycopg2://postgres:postgres@localhost:5434/medmatch` | SQLAlchemy connection string |
 | `REDIS_URL` | **Yes** | `redis://localhost:6380/0` | Redis broker and cache connection string |
 | `GOOGLE_API_KEY` | Optional | `""` | Gemini API key (mock fallback active when omitted in tests) |
-| `GEMINI_MODEL` | No | `gemini-1.5-flash` | Gemini model variant for structured extraction |
-| `JWT_PUBLIC_KEY_PATH` | **Yes** | `/app/keys/public.pem` | Path to RSA 2048-bit public key for token verification |
+| `LLM_MODEL` | No | `gemini-2.5-flash` | Gemini model variant for structured extraction and reasoning |
+| `JWT_PUBLIC_KEY_PATH` | **Yes** | `keys/public_key.pem` (Docker: `/app/keys/public.pem`) | Path to RSA 2048-bit public key for token verification |
 | `JWT_PRIVATE_KEY_PATH`| **Yes** | `/app/keys/private.pem` | Path to RSA 2048-bit private key for token issuance |
-| `ENVIRONMENT` | No | `development` | Deployment environment (`development`, `staging`, `production`) |
+| `ENVIRONMENT` | No | `development` | Deployment environment (`development`, `docker`, `production`, `testing`) |
 
 ---
 
@@ -304,32 +304,32 @@ The MedMatch platform enforces comprehensive test coverage across unit, regressi
 
 ```text
 ================================================================================
-MEDMATCH V2 MASTER TEST SUITE INVENTORY (154 Tests — 100% Passing)
+MEDMATCH V2 MASTER TEST SUITE INVENTORY (178 AI-Service/Root Tests)
 ================================================================================
-1. AI Service Test Suite (services/ai-service/tests/) ............ 116 tests
+1. AI Service Test Suite (services/ai-service/tests/) ............ 140 tests
    ├── test_evaluation_api.py (FastAPI CRUD & Evaluation) .......  28 tests
-   ├── test_llm_regression.py (Gemini 1.5 JSON Parsing & Retries)  6 tests
+   ├── test_llm_regression.py (Gemini 2.5 JSON Parsing & Retries)  6 tests
    ├── test_redis_config.py (Redis Isolation & Fallback URLs) ...   8 tests
-   └── Unit, Document Ingestion & Retrieval Suites ..............  74 tests
+   └── Unit, Document Ingestion & Retrieval Suites ..............  98 tests
 2. Root Integration Test Suite (tests/integration/) ..............  23 tests
    ├── Journey A: Authentication, RBAC & Tenant Isolation .......   5 tests
-   ├── Journey B: Clinical Document Upload & Ingestion ..........   4 tests
-   ├── Journey C: Patient-Trial Matching & Eligibility Reasoning    5 tests
+   ├── Journey B: Clinical Document Upload & Ingestion ..........   6 tests
+   ├── Journey C: Patient-Trial Matching & Eligibility Reasoning    3 tests
    ├── Journey D: Asynchronous Task Execution & Worker State ....   4 tests
    └── Journey E: Health Degradation & Synthetic Fault Injection   5 tests
 3. Threat-Model Security Test Suite (tests/security/) ............  15 tests
-   ├── test_jwt_security.py (RS256, Tampering, Key Confusion) ...   6 tests
-   ├── test_prompt_injection.py (Adversarial Clinical Injections)   3 tests
+   ├── test_jwt_security.py (RS256, Tampering, Key Confusion) ...   5 tests
+   ├── test_prompt_injection.py (Adversarial Clinical Injections)   2 tests
    ├── test_tenant_isolation.py (Cross-Hospital IDOR Protection)    3 tests
-   └── test_file_upload_security.py (Polyglots, Path Traversal) .   3 tests
+   └── test_file_upload_security.py (Polyglots, Path Traversal) .   5 tests
 --------------------------------------------------------------------------------
-TOTAL AUTOMATED TEST SUITE: 154 PASSED, 0 FAILURES, EXIT CODE 0
+TOTAL AUTOMATED AI/SECURITY SUITE: 178 TESTS
 ================================================================================
 ```
 
 ### Running Tests Locally
 
-#### AI Service Unit & Regression Tests (116 Tests)
+#### AI Service Unit & Regression Tests (140 Tests)
 ```bash
 cd services/ai-service
 python -m pytest tests/ -v
@@ -391,7 +391,7 @@ MedMatch adheres to the **Principle of Least Privilege** and implements defense-
 - **Asymmetric Cryptography:** JWT tokens signed via RS256 with 2048-bit RSA keys. Public key verification only on AI service.
 - **Tenant Isolation:** Every patient, trial, and evaluation query enforces tenant filtering (`WHERE hospital_id = :tenant_id`) preventing cross-organization Insecure Direct Object References (IDOR).
 - **Adversarial Prompt Injection Defense:** Structured schema extraction, system boundary framing, and sanitization of unstructured inputs prevent clinical prompt injection attacks.
-- **Restricted File Uploads:** Magic byte header validation, filename sanitization, size limits (10 MB), and quarantine directories prevent polyglot file execution.
+- **Restricted File Uploads:** Magic byte header validation, filename sanitization, size limits (20 MB via `MAX_UPLOAD_SIZE_MB`), and quarantine directories prevent polyglot file execution.
 - **Identified Production Risks:** Managed and tracked in the [Security Risk Register](reports/SECURITY_RISK_REGISTER.md) (including future requirements for KMS-managed cloud key rotation and BAA agreements with LLM vendors).
 
 ---
@@ -458,5 +458,5 @@ Contributions to architecture, testing, and documentation are welcome:
 1. Fork the repository.
 2. Create a feature branch (`git checkout -b feature/clinical-enhancement`).
 3. Commit your changes with conventional commit messages (`feat:`, `fix:`, `docs:`, `test:`).
-4. Ensure all 154 automated tests pass (`pytest services/ai-service/tests/ tests/`).
+4. Ensure all automated tests pass (`pytest services/ai-service/tests/ tests/integration/ tests/security/`).
 5. Open a Pull Request detailing the clinical or technical rationale.
