@@ -167,10 +167,14 @@ def make_medcpt_encoders(
     query_model_name: str = "ncbi/MedCPT-Query-Encoder",
     article_model_name: str = "ncbi/MedCPT-Article-Encoder",
     max_length: int = 512,
+    query_max_length: int = 64,
+    article_max_length: int | None = None,
 ) -> tuple[Callable[[Sequence[str]], np.ndarray], Callable[[Sequence[str]], np.ndarray]]:
-    """Build CLS-pooled L2-normalized MedCPT query and article batch encoders."""
+    """Build CLS-pooled L2-normalized MedCPT query (max_length=64) and article (max_length=512) encoders."""
     import torch
     from transformers import AutoModel, AutoTokenizer
+
+    eff_article_max_len = max_length if article_max_length is None else article_max_length
 
     q_tokenizer = AutoTokenizer.from_pretrained(query_model_name)
     q_model = AutoModel.from_pretrained(query_model_name)
@@ -180,13 +184,18 @@ def make_medcpt_encoders(
     a_model = AutoModel.from_pretrained(article_model_name)
     a_model.eval()
 
-    def _encode(tokenizer: AutoTokenizer, model: AutoModel, texts: Sequence[str]) -> np.ndarray:
+    def _encode(
+        tokenizer: AutoTokenizer,
+        model: AutoModel,
+        texts: Sequence[str],
+        tok_max_length: int,
+    ) -> np.ndarray:
         with torch.no_grad():
             encoded = tokenizer(
                 list(texts),
                 truncation=True,
                 padding=True,
-                max_length=max_length,
+                max_length=tok_max_length,
                 return_tensors="pt",
             )
             outputs = model(**encoded)
@@ -196,9 +205,42 @@ def make_medcpt_encoders(
             return cls_vecs / norms
 
     return (
-        lambda texts: _encode(q_tokenizer, q_model, texts),
-        lambda texts: _encode(a_tokenizer, a_model, texts),
+        lambda texts: _encode(q_tokenizer, q_model, texts, query_max_length),
+        lambda texts: _encode(a_tokenizer, a_model, texts, eff_article_max_len),
     )
+
+
+def make_medcpt_cross_encoder(
+    model_name: str = "ncbi/MedCPT-Cross-Encoder",
+    max_length: int = 512,
+) -> Callable[[str, Sequence[str]], list[float]]:
+    """Build MedCPT Cross-Encoder scorer mapping (query, docs) -> logits."""
+    import torch
+    from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
+    tokenizer = AutoTokenizer.from_pretrained(model_name)
+    model = AutoModelForSequenceClassification.from_pretrained(model_name)
+    model.eval()
+
+    def _score_pairs(query: str, docs: Sequence[str], batch_size: int = 32) -> list[float]:
+        scores: list[float] = []
+        doc_list = list(docs)
+        with torch.no_grad():
+            for start in range(0, len(doc_list), batch_size):
+                batch_docs = doc_list[start : start + batch_size]
+                pairs = [[query, doc] for doc in batch_docs]
+                encoded = tokenizer(
+                    pairs,
+                    truncation=True,
+                    padding=True,
+                    max_length=max_length,
+                    return_tensors="pt",
+                )
+                logits = model(**encoded).logits.squeeze(dim=1)
+                scores.extend(float(x) for x in logits.cpu().tolist())
+        return scores
+
+    return _score_pairs
 
 
 def compute_corpus_fingerprint(

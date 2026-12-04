@@ -517,3 +517,84 @@ def test_medcpt_candidate_reranker_caches_only_stage1_candidates(tmp_path: Path)
     assert q_calls["n"] == 2
 
 
+def test_make_medcpt_encoders_uses_query_max_64_and_article_max_512(monkeypatch):
+    import sys
+    import types
+    import torch
+
+    from evaluation.benchmarks.retrievers import make_medcpt_encoders
+
+    seen_max_lengths: list[tuple[str, int]] = []
+
+    class _FakeTok:
+        def __init__(self, tag: str):
+            self.tag = tag
+
+        def __call__(self, texts, truncation=True, padding=True, max_length=512, return_tensors="pt"):
+            seen_max_lengths.append((self.tag, max_length))
+            return {"input_ids": torch.ones((len(texts), 2), dtype=torch.long)}
+
+    class _FakeOut:
+        def __init__(self, n: int):
+            self.last_hidden_state = torch.ones((n, 2, 4), dtype=torch.float32)
+
+    class _FakeModel:
+        def eval(self):
+            return self
+
+        def __call__(self, **kwargs):
+            return _FakeOut(kwargs["input_ids"].shape[0])
+
+    fake_tf = types.ModuleType("transformers")
+    fake_tf.AutoTokenizer = types.SimpleNamespace(from_pretrained=lambda name: _FakeTok(name))
+    fake_tf.AutoModel = types.SimpleNamespace(from_pretrained=lambda name: _FakeModel())
+    monkeypatch.setitem(sys.modules, "transformers", fake_tf)
+
+    q_fn, a_fn = make_medcpt_encoders("q-model", "a-model")
+    q_fn(["short query"])
+    a_fn(["long trial document"])
+    assert seen_max_lengths == [("q-model", 64), ("a-model", 512)]
+
+
+def test_stage2_isolated_only_skips_end_to_end_and_tracks_grade1_recall(tmp_path: Path):
+    from evaluation.benchmarks.llm_provider import BaseLLMProvider, LLMDiskCache
+
+    class _StaticProvider(BaseLLMProvider):
+        provider_name = "gemini"
+
+        def _invoke_live(self, prompt, response_schema=None, temperature=0.0):
+            import re
+
+            m = re.search(r"Trial ID:\s*(NCT\d+)", prompt)
+            tid = m.group(1) if m else "NCT00000001"
+            payload = [
+                {
+                    "trial_ids_evaluated": [tid],
+                    "eligibility": "Not Eligible",
+                    "confidence": 0.9,
+                    "reasoning": "Excluded in isolated mock.",
+                }
+            ]
+            return json.dumps(payload), 10, 5
+
+    provider = _StaticProvider(
+        model_name="mock-gemini", cache=LLMDiskCache(tmp_path / "llm_cache")
+    )
+    report = run_evaluation(
+        dataset_name="tiny_fixture",
+        configs=["bm25"],
+        split_path=tmp_path / "split.json",
+        cache_dir=tmp_path / "cache",
+        enable_medcpt=False,
+        with_llm=True,
+        llm_provider=provider,
+        stage2_isolated_size=2,
+        stage2_isolated_only=True,
+        output_path=tmp_path / "out.json",
+    )
+    assert report["runs"] == []
+    assert report["stage2_isolated"]["sample_size_evaluated"] == 2
+    assert report["stage2_isolated"]["llm_usage"]["live_calls"] == 2
+
+
+

@@ -728,6 +728,8 @@ def evaluate_stage2_isolated(
     y_pred: list[str] = []
     resumed_from_checkpoint = 0
     class_counts: dict[str, int] = {}
+    grade1_pred_counts: dict[str, int] = {"Eligible": 0, "Possibly Eligible": 0, "Not Eligible": 0}
+    grade1_total = 0
 
     for topic, trial, gold_verdict in pairs:
         class_counts[gold_verdict] = class_counts.get(gold_verdict, 0) + 1
@@ -767,6 +769,11 @@ def evaluate_stage2_isolated(
 
         y_true.append(gold_verdict)
         y_pred.append(pred)
+        raw_grade = qrels_by_topic.get(topic.topic_id, {}).get(trial.trial_id)
+        if raw_grade == 1:
+            grade1_total += 1
+            if pred in grade1_pred_counts:
+                grade1_pred_counts[pred] += 1
 
     verdict_metrics = compute_verdict_metrics(
         y_true=y_true,
@@ -780,6 +787,13 @@ def evaluate_stage2_isolated(
         dataset_spec=dataset.spec,
         seed=seed,
     )
+    excluded_grade1_breakdown = None
+    if grade1_total > 0:
+        excluded_grade1_breakdown = {
+            "total_grade1_excluded": grade1_total,
+            "recall_as_not_eligible": round(grade1_pred_counts["Not Eligible"] / float(grade1_total), 4),
+            "predicted_distribution": grade1_pred_counts,
+        }
     usage = provider.stats.to_dict()
     usage["resumed_from_checkpoint"] = resumed_from_checkpoint
 
@@ -794,6 +808,7 @@ def evaluate_stage2_isolated(
         "sample_size_requested": sample_size,
         "sample_size_evaluated": len(pairs),
         "gold_class_distribution": class_counts,
+        "excluded_grade1_breakdown": excluded_grade1_breakdown,
         "verdict_metrics": verdict_metrics,
         "llm_usage": usage,
     }
@@ -926,6 +941,7 @@ def run_evaluation(
     checkpoint_path: str | Path | None = None,
     eval_split: str = "test",
     save_rankings: bool = False,
+    stage2_isolated_only: bool = False,
 ) -> dict[str, Any]:
     """Run retrieval (on test or dev topics) and optional resumable LLM reasoning (up to max_topics)."""
     if eval_split not in {"test", "dev"}:
@@ -966,13 +982,17 @@ def run_evaluation(
     )
 
     build_list = list(configs)
-    if run_threshold_sweep and "dense_minilm" not in build_list:
+    if run_threshold_sweep and "dense_minilm" not in build_list and not stage2_isolated_only:
         build_list.append("dense_minilm")
-    retrievers = _build_retrievers(
-        configs=build_list,
-        dataset=dataset,
-        cache_dir=resolved_cache,
-        enable_medcpt=medcpt_on,
+    retrievers = (
+        {}
+        if stage2_isolated_only
+        else _build_retrievers(
+            configs=build_list,
+            dataset=dataset,
+            cache_dir=resolved_cache,
+            enable_medcpt=medcpt_on,
+        )
     )
 
     threshold_sweep_result = None
@@ -1027,6 +1047,8 @@ def run_evaluation(
         "approx_input_tokens": 0,
         "approx_output_tokens": 0,
         "approx_total_tokens": 0,
+        "retries": 0,
+        "errors": 0,
     }
     stage2_isolated_result: dict[str, Any] | None = None
 
@@ -1063,102 +1085,103 @@ def run_evaluation(
         }
 
     try:
-        for config_name in configs:
-            if config_name == "dense_medcpt" and not medcpt_on:
-                runs.append(
-                    {
-                        "config": "dense_medcpt",
-                        "split": "test",
-                        "reasoning": "none",
-                        "skipped": True,
-                        "reason": "MedCPT disabled (set ENABLE_MEDCPT=true or pass --enable-medcpt).",
-                        "retrieval": None,
-                        "verdict_metrics": None,
-                    }
+        if not stage2_isolated_only:
+            for config_name in configs:
+                if config_name == "dense_medcpt" and not medcpt_on:
+                    runs.append(
+                        {
+                            "config": "dense_medcpt",
+                            "split": "test",
+                            "reasoning": "none",
+                            "skipped": True,
+                            "reason": "MedCPT disabled (set ENABLE_MEDCPT=true or pass --enable-medcpt).",
+                            "retrieval": None,
+                            "verdict_metrics": None,
+                        }
+                    )
+                    _write_json_atomic(out_file, _build_report(partial=True))
+                    continue
+
+                retriever, index_time_s, emb_meta = retrievers[config_name]
+                index_peak_rss_mb = (
+                    emb_meta.get("index_peak_rss_mb")
+                    if isinstance(emb_meta, dict) and "index_peak_rss_mb" in emb_meta
+                    else _peak_rss_mb()
                 )
-                _write_json_atomic(out_file, _build_report(partial=True))
-                continue
+                query_start = time.perf_counter()
+                ranked_all: dict[str, list[str]] = {}
+                for topic in target_topics:
+                    ranked_pairs = retriever.rank(topic.text, top_k=top_k)
+                    ranked_all[topic.topic_id] = [tid for tid, _ in ranked_pairs]
+                query_time_s = round(time.perf_counter() - query_start, 4)
 
-            retriever, index_time_s, emb_meta = retrievers[config_name]
-            index_peak_rss_mb = (
-                emb_meta.get("index_peak_rss_mb")
-                if isinstance(emb_meta, dict) and "index_peak_rss_mb" in emb_meta
-                else _peak_rss_mb()
-            )
-            query_start = time.perf_counter()
-            ranked_all: dict[str, list[str]] = {}
-            for topic in target_topics:
-                ranked_pairs = retriever.rank(topic.text, top_k=top_k)
-                ranked_all[topic.topic_id] = [tid for tid, _ in ranked_pairs]
-            query_time_s = round(time.perf_counter() - query_start, 4)
-
-            retrieval_metrics = compute_retrieval_metrics(
-                ranked_by_topic=ranked_all,
-                qrels_by_topic=all_target_qrels,
-                ks=(10, 20, 50, 100, 500),
-                min_relevance=effective_min_rel,
-            )
-
-            runs.append(
-                {
-                    "config": config_name,
-                    "split": eval_split,
-                    "reasoning": "none",
-                    "skipped": False,
-                    "topics_evaluated": len(target_topics),
-                    "index_time_seconds": index_time_s,
-                    "index_peak_rss_mb": index_peak_rss_mb,
-                    "query_time_seconds": query_time_s,
-                    "embedding_metadata": emb_meta if (isinstance(emb_meta, dict) and "model_key" in emb_meta) else None,
-                    "retrieval": retrieval_metrics,
-                    "verdict_metrics": None,
-                    "llm_usage": None,
-                }
-            )
-            ranked_test_by_config[config_name] = ranked_all
-            test_per_topic_by_config[config_name] = retrieval_metrics["per_topic"]
-            _write_json_atomic(out_file, _build_report(partial=True))
-
-            if active_provider is not None:
-                llm_start = time.perf_counter()
-                reranked_llm, verdict_metrics, usage_dict = _evaluate_with_llm(
-                    provider=active_provider,
-                    config_name=config_name,
-                    dataset=dataset,
-                    topics=llm_topics,
+                retrieval_metrics = compute_retrieval_metrics(
                     ranked_by_topic=ranked_all,
-                    qrels_by_topic=llm_test_qrels,
-                    checkpoint=checkpoint,
-                    trials_per_topic=llm_trials_per_topic,
-                    batch_mode=llm_batch_mode,
-                )
-                llm_time_s = round(time.perf_counter() - llm_start, 4)
-                reranked_retrieval = compute_retrieval_metrics(
-                    ranked_by_topic=reranked_llm,
-                    qrels_by_topic=llm_test_qrels,
+                    qrels_by_topic=all_target_qrels,
                     ks=(10, 20, 50, 100, 500),
                     min_relevance=effective_min_rel,
                 )
 
-                for key in llm_totals:
-                    llm_totals[key] += int(usage_dict.get(key, 0))
-
                 runs.append(
                     {
                         "config": config_name,
-                        "split": "test",
-                        "reasoning": f"{active_provider.provider_name}:{active_provider.model_name}",
+                        "split": eval_split,
+                        "reasoning": "none",
                         "skipped": False,
-                        "topics_evaluated": len(llm_topics),
+                        "topics_evaluated": len(target_topics),
                         "index_time_seconds": index_time_s,
-                        "query_time_seconds": round(query_time_s + llm_time_s, 4),
-                        "embedding_metadata": emb_meta,
-                        "retrieval": reranked_retrieval,
-                        "verdict_metrics": verdict_metrics,
-                        "llm_usage": usage_dict,
+                        "index_peak_rss_mb": index_peak_rss_mb,
+                        "query_time_seconds": query_time_s,
+                        "embedding_metadata": emb_meta if (isinstance(emb_meta, dict) and "model_key" in emb_meta) else None,
+                        "retrieval": retrieval_metrics,
+                        "verdict_metrics": None,
+                        "llm_usage": None,
                     }
                 )
+                ranked_test_by_config[config_name] = ranked_all
+                test_per_topic_by_config[config_name] = retrieval_metrics["per_topic"]
                 _write_json_atomic(out_file, _build_report(partial=True))
+
+                if active_provider is not None:
+                    llm_start = time.perf_counter()
+                    reranked_llm, verdict_metrics, usage_dict = _evaluate_with_llm(
+                        provider=active_provider,
+                        config_name=config_name,
+                        dataset=dataset,
+                        topics=llm_topics,
+                        ranked_by_topic=ranked_all,
+                        qrels_by_topic=llm_test_qrels,
+                        checkpoint=checkpoint,
+                        trials_per_topic=llm_trials_per_topic,
+                        batch_mode=llm_batch_mode,
+                    )
+                    llm_time_s = round(time.perf_counter() - llm_start, 4)
+                    reranked_retrieval = compute_retrieval_metrics(
+                        ranked_by_topic=reranked_llm,
+                        qrels_by_topic=llm_test_qrels,
+                        ks=(10, 20, 50, 100, 500),
+                        min_relevance=effective_min_rel,
+                    )
+
+                    for key in llm_totals:
+                        llm_totals[key] += int(usage_dict.get(key, 0))
+
+                    runs.append(
+                        {
+                            "config": config_name,
+                            "split": "test",
+                            "reasoning": f"{active_provider.provider_name}:{active_provider.model_name}",
+                            "skipped": False,
+                            "topics_evaluated": len(llm_topics),
+                            "index_time_seconds": index_time_s,
+                            "query_time_seconds": round(query_time_s + llm_time_s, 4),
+                            "embedding_metadata": emb_meta,
+                            "retrieval": reranked_retrieval,
+                            "verdict_metrics": verdict_metrics,
+                            "llm_usage": usage_dict,
+                        }
+                    )
+                    _write_json_atomic(out_file, _build_report(partial=True))
 
         if active_provider is not None and stage2_isolated_size > 0:
             stage2_isolated_result = evaluate_stage2_isolated(
@@ -1388,6 +1411,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Save per-topic ranked trial IDs under cache-dir for Stage-2 reranking.",
     )
+    parser.add_argument(
+        "--stage2-isolated-only",
+        action="store_true",
+        help="Run Stage-2 isolated gold-pair LLM evaluation only (skip Stage-1 retrieval and end-to-end mode).",
+    )
 
     args = parser.parse_args(argv)
     default_name = (
@@ -1426,6 +1454,7 @@ def main(argv: list[str] | None = None) -> int:
         checkpoint_path=args.checkpoint,
         eval_split=args.eval_split,
         save_rankings=args.save_rankings,
+        stage2_isolated_only=args.stage2_isolated_only,
     )
     print(f"Wrote benchmark results to {out_path}")
     return 0
