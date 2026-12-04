@@ -1,6 +1,6 @@
-# MedMatch Benchmark Retrieval Evaluation Results
+# MedMatch Benchmark Evaluation Results
 
-All numbers below are taken directly from committed JSON outputs in `evaluation/results/` using deterministic seed `42` (`dev_ratio = 0.4`, 1,000-resample bootstrap 95% CIs). No live LLM calls were executed in this suite.
+All numbers below are taken directly from committed JSON outputs in `evaluation/results/` using deterministic seed `42` (`dev_ratio = 0.4`, 1,000-resample bootstrap 95% CIs). Note: reported paired bootstrap *p*-values are **uncorrected for multiple comparisons**.
 
 ---
 
@@ -11,8 +11,6 @@ All numbers below are taken directly from committed JSON outputs in `evaluation/
 | `trec_ct_2021` | 75 | 30 dev / 45 test | 375,580 | 35,832 (`0`: 27,232, `1`: 3,025, `2`: 5,575) | `grade >= 2` (Eligible) | TREC `2^rel - 1`, `log2(rank + 1)` |
 | `trec_ct_2022` | 50 | 20 dev / 30 test | 375,580 (shared `collection21`) | 35,394 (`0`: 28,419, `1`: 3,036, `2`: 3,939) | `grade >= 2` (Eligible) | TREC `2^rel - 1`, `log2(rank + 1)` |
 | `sigir_2016` | 60 (51 w/ qrels) | 24 dev (21 w/ rel>=1) / 36 test (30 w/ rel>=1) | 204,855 | 3,506 (`0`: 2,502, `1`: 625, `2`: 379) | `grade >= 1` (Possibly/Eligible) | TREC `2^rel - 1`, `log2(rank + 1)` |
-
-> Note on `sigir_2016` `all_topics`: `qrels-clinical_trials.txt` includes 4 qrel-only topic IDs (`1158`, `2158`, `3158`, `4158`) not present in the 60-topic topics file (`51 + 4 = 55` evaluated queries in `all_topics`, vs exact `30` evaluated queries in the 36-topic held-out test split).
 
 ---
 
@@ -54,24 +52,47 @@ Source: [trec_ct_2021_hybrid_v2.json](./trec_ct_2021_hybrid_v2.json) (`top_k = 5
 | `hybrid_rrf` (old) | 0.4347 `[0.3882, 0.4935]` | 0.2707 `[0.2240, 0.3227]` | 0.2104 `[0.1703, 0.2546]` | 0.4230 `[0.3690, 0.4791]` | 0.4877 `[0.4110, 0.5770]` |
 | `hybrid_rrf_dedup_stop` (new) | **0.4710** `[0.4240, 0.5223]` | **0.2787** `[0.2280, 0.3307]` | **0.2480** `[0.2064, 0.2917]` | **0.4569** `[0.4034, 0.5130]` | **0.5142** `[0.4299, 0.6012]` |
 
-### Paired Bootstrap Comparisons (`nDCG@10` on 45 Test Topics)
+### Paired Bootstrap Comparisons (`nDCG@10` on 45 Test Topics, Uncorrected for Multiple Comparisons)
 
-| Comparison | Mean Diff (`A - B`) | 95% CI | `p`-value | Excludes Zero |
+| Comparison | Mean Diff | 95% CI | `p`-value (uncorrected) | Excludes Zero |
 |---|---|---|---|---|
 | `bm25_dedup_stop` vs `bm25` | +0.1224 | `[+0.0533, +0.1901]` | 0.002 | Yes |
 | `hybrid_rrf_dedup_stop` vs `bm25_dedup_stop` | +0.0691 | `[+0.0126, +0.1212]` | 0.013 | Yes |
 | `hybrid_rrf_dedup_stop` vs `dense_minilm` | +0.1111 | `[+0.0631, +0.1610]` | 0.001 | Yes |
 | `hybrid_rrf_dedup_stop` vs `hybrid_rrf` | +0.0465 | `[+0.0046, +0.0918]` | 0.038 | Yes |
 
-*(Note: JSON stores `config_a - config_b` with `bm25` or `dense_minilm` as `config_a`, so signs above reflect improved minus baseline.)*
+### Leakage Check Excluding Diagnostic Topics `{3, 8, 10}` (`n = 42` Test Topics)
+
+All three diagnostic failure-analysis topics (`3`, `8`, and `10`) reside in the held-out `test` split (none in `dev`). Excluding them leaves `42` untouched test topics:
+
+| Config (`test`, `n = 42`) | nDCG@10 (95% CI) | P@10 (95% CI) | Recall@100 (95% CI) | Recall@500 (95% CI) | MRR (95% CI) |
+|---|---|---|---|---|---|
+| `bm25` | 0.3057 `[0.2235, 0.3921]` | 0.1762 `[0.1167, 0.2500]` | 0.1257 `[0.0859, 0.1691]` | 0.2579 `[0.1991, 0.3286]` | 0.3545 `[0.2411, 0.4693]` |
+| `bm25_dedup_stop` | 0.4216 `[0.3458, 0.4991]` | 0.2286 `[0.1690, 0.2976]` | 0.1882 `[0.1470, 0.2403]` | 0.3419 `[0.2799, 0.4044]` | 0.4504 `[0.3278, 0.5641]` |
+| `dense_minilm` | 0.3674 `[0.3065, 0.4288]` | 0.2333 `[0.1810, 0.2857]` | 0.2141 `[0.1580, 0.2795]` | 0.4084 `[0.3313, 0.4890]` | 0.4683 `[0.3560, 0.5898]` |
+| `hybrid_rrf` | 0.4454 `[0.3830, 0.5146]` | 0.2786 `[0.2190, 0.3452]` | 0.2060 `[0.1584, 0.2572]` | 0.4284 `[0.3540, 0.5044]` | 0.4487 `[0.3448, 0.5604]` |
+| `hybrid_rrf_dedup_stop` | **0.4902** `[0.4240, 0.5565]` | **0.2976** `[0.2310, 0.3690]` | **0.2445** `[0.1933, 0.3048]` | **0.4583** `[0.3897, 0.5345]` | **0.5106** `[0.3994, 0.6312]` |
 
 ---
 
-## 4. Uncapped Cosine Distance Threshold Sweep (`dense_minilm`, `trec_ct_2021`)
+## 4. Candidate Budget & Uncapped Threshold Sweep (`trec_ct_2021`)
 
-Source: `dev_threshold_sweep` in [trec_ct_2021_hybrid_v2.json](./trec_ct_2021_hybrid_v2.json) (`top_k_pool = 500`, dense retrieval only, `cosine_distance = 1 - cosine_similarity`).
+### Downstream Candidate Budget Analysis (`hybrid_rrf_dedup_stop`, 45 Test Topics)
 
-### 30 DEV Topics (`0.30..0.90` step `0.05`)
+| Cutoff `k` | `P@k` (95% CI) | Mean Eligible Found (95% CI) | Hit Rate (`>= 1` eligible in top-`k`) (95% CI) |
+|---|---|---|---|
+| 10 | 0.2867 `[0.2200, 0.3578]` | 2.87 `[2.20, 3.58]` | 0.8000 `[0.6667, 0.9111]` |
+| 20 | 0.2533 `[0.2000, 0.3067]` | 5.07 `[4.00, 6.13]` | 0.9111 `[0.8222, 0.9778]` |
+| 30 | 0.2222 `[0.1763, 0.2704]` | 6.67 `[5.29, 8.11]` | 0.9333 `[0.8667, 1.0000]` |
+| 50 | 0.1862 `[0.1476, 0.2271]` | 9.31 `[7.38, 11.36]` | 0.9333 `[0.8667, 1.0000]` |
+
+### Production Pre-LLM Retrieval Settings (Code Inspection)
+
+- **`TOP_K_RESULTS` default:** `5` (`ge=1, le=100`) in [settings.py](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/services/ai-service/app/config/settings.py#L187-L191); wired as default `MatchingRequest.limit` in [matching.py](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/services/ai-service/app/api/routes/matching.py#L39-L45) and forwarded to `/evaluate` at [matching.py](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/services/ai-service/app/api/routes/matching.py#L131-L137). Service method `evaluate_eligibility` signature default is `limit: int = 10` at [matching_service.py](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/services/ai-service/app/services/matching_service.py#L634).
+- **`SIMILARITY_THRESHOLD` default:** `0.75` (`ge=0.0, le=2.0`, max cosine distance accepted) in [settings.py](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/services/ai-service/app/config/settings.py#L193-L201), enforced at [matching_service.py](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/services/ai-service/app/services/matching_service.py#L304-L309).
+- **Maximum candidates sent to Gemini:** Hard ceiling `100` trials via `limit = max(1, min(limit, 100))` in [matching_service.py](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/services/ai-service/app/services/matching_service.py#L260) and [matching_service.py](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/services/ai-service/app/services/matching_service.py#L648-L651); default API requests send up to `5` retrieved trials (with full criteria per trial) into [matching_service.py](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/services/ai-service/app/services/matching_service.py#L773-L777).
+
+### Uncapped Cosine Distance Threshold Sweep (`dense_minilm`, 30 DEV Topics, `top_k_pool = 500`)
 
 | Threshold | Uncapped Avg Kept | Uncapped Mean Elig. | Uncapped Prec. | Uncapped Recall | Uncapped F1 | `<=20` Budget Avg Kept | `<=20` Budget Mean Elig. | `<=20` Budget Recall | `<=20` Budget Prec. |
 |---|---|---|---|---|---|---|---|---|---|
@@ -84,7 +105,7 @@ Source: `dev_threshold_sweep` in [trec_ct_2021_hybrid_v2.json](./trec_ct_2021_hy
 | 0.60 | 484.20 | 30.70 | 0.0667 | 0.4265 | 0.1154 | 20.00 | 4.10 | 0.0930 | 0.2050 |
 | 0.65..0.90 | 500.00 *(pool cap)* | 30.70 | 0.0614 | 0.4265 | 0.1073 | 20.00 | 4.10 | 0.0930 | 0.2050 |
 
-- **Held-out 45 TEST Topic Confirmation** at `(threshold = 0.55, max_candidates_cap = 20)`: `avg_candidates_kept = 20.0`, `mean_eligible_retrieved = 3.98`, `precision = 0.1989`, `recall = 0.0893`, `f1 = 0.1233`.
+- **Held-out 45 TEST Confirmation** at `(threshold = 0.55, max_candidates_cap = 20)`: `avg_candidates_kept = 20.0`, `mean_eligible_retrieved = 3.98`, `precision = 0.1989`, `recall = 0.0893`, `f1 = 0.1233`.
 
 ---
 
@@ -110,29 +131,40 @@ Source: [trec_ct_2022_retrieval.json](./trec_ct_2022_retrieval.json) (`top_k = 5
 | `dense_minilm` | 0.3966 `[0.3179, 0.4673]` | 0.3060 `[0.2320, 0.3740]` | 0.2383 `[0.1925, 0.2898]` | 0.4600 `[0.3925, 0.5329]` | 0.5040 `[0.4005, 0.6147]` |
 | `hybrid_rrf_dedup_stop` | **0.4896** `[0.4086, 0.5642]` | **0.3520** `[0.2760, 0.4260]` | **0.2927** `[0.2427, 0.3426]` | **0.5255** `[0.4587, 0.5884]` | **0.5702** `[0.4515, 0.6734]` |
 
-- Test Paired Comparisons (`n = 30`): `bm25_dedup_stop` vs `bm25` `+0.1176` (`95% CI [+0.0478, +0.1978]`, `p = 0.003`, excludes zero); `hybrid_rrf_dedup_stop` vs `bm25` `+0.1770` (`95% CI [+0.0650, +0.2829]`, `p = 0.004`, excludes zero); `hybrid_rrf_dedup_stop` vs `dense_minilm` `+0.0886` (`95% CI [+0.0293, +0.1540]`, `p = 0.008`, excludes zero).
+- Test Paired Comparisons (`n = 30`, uncorrected): `bm25_dedup_stop` vs `bm25` `+0.1176` (`[+0.0478, +0.1978]`, `p = 0.003`); `hybrid_rrf_dedup_stop` vs `bm25` `+0.1770` (`[+0.0650, +0.2829]`, `p = 0.004`); `hybrid_rrf_dedup_stop` vs `dense_minilm` `+0.0886` (`[+0.0293, +0.1540]`, `p = 0.008`).
 
 ---
 
-## 6. MedCPT Top-100 Candidate Reranker (`trec_ct_2021`)
+## 6. MedCPT Model Card Audit, Bi-Encoder & Cross-Encoder Reranking (`trec_ct_2021`)
 
-Source: [trec_ct_2021_medcpt_rerank.json](./trec_ct_2021_medcpt_rerank.json) (`ncbi/MedCPT-Query-Encoder` + `ncbi/MedCPT-Article-Encoder`, CLS pooling, `max_length = 512`, `6,282` unique top-100 Stage-1 docs across all 75 topics).
+- **Official model-card `max_length` settings:**
+  - `ncbi/MedCPT-Query-Encoder` (<https://huggingface.co/ncbi/MedCPT-Query-Encoder>): **`max_length=64`**. (Initial run had a mismatch at `max_length=512`; fixed in `make_medcpt_encoders(..., query_max_length=64, article_max_length=512)` while reusing all `6,282` cached article vectors.)
+  - `ncbi/MedCPT-Article-Encoder` (<https://huggingface.co/ncbi/MedCPT-Article-Encoder>): **`max_length=512`**.
+  - `ncbi/MedCPT-Cross-Encoder` (<https://huggingface.co/ncbi/MedCPT-Cross-Encoder>): **`max_length=512`** on `(query, article)` pairs, scored via `AutoModelForSequenceClassification` logits.
 
-| Config | Split | nDCG@10 (95% CI) | P@10 (95% CI) | Recall@100 (95% CI) | MRR (95% CI) |
-|---|---|---|---|---|---|
-| `hybrid_rrf_dedup_stop` | `test` (`n = 45`) | **0.4768** `[0.4187, 0.5433]` | **0.2867** `[0.2200, 0.3578]` | 0.2453 `[0.1943, 0.2980]` | **0.4923** `[0.3779, 0.6015]` |
-| `hybrid_rrf_dedup_stop_medcpt_rerank100` | `test` (`n = 45`) | 0.3220 `[0.2767, 0.3670]` | 0.1733 `[0.1289, 0.2244]` | 0.2453 `[0.1943, 0.2980]` | 0.4059 `[0.2990, 0.5248]` |
-| `hybrid_rrf_dedup_stop_medcpt_rerank100` | `all_topics` (`n = 75`) | 0.3292 `[0.2895, 0.3707]` | 0.1840 `[0.1480, 0.2240]` | 0.2480 `[0.2064, 0.2917]` | 0.3980 `[0.3159, 0.4836]` |
+| Config (`trec_ct_2021` top-100 rerank) | Split | nDCG@10 (95% CI) | P@10 (95% CI) | Recall@100 | MRR | Paired Diff vs Stage-1 (Test 45, uncorrected `p`) |
+|---|---|---|---|---|---|---|
+| `hybrid_rrf_dedup_stop` (Stage-1) | `test` (`45`) | 0.4768 `[0.4187, 0.5433]` | 0.2867 `[0.2200, 0.3578]` | 0.2453 | 0.4923 | — |
+| Bi-encoder (`query_max=512`) | `test` (`45`) | 0.3220 `[0.2767, 0.3670]` | 0.1733 `[0.1289, 0.2244]` | 0.2453 | 0.4059 | `-0.1548` `[-0.2135, -0.0960]`, `p = 0.001` |
+| Bi-encoder (`query_max=64`) | `test` (`45`) | 0.3363 `[0.2896, 0.3858]` | 0.1844 `[0.1378, 0.2356]` | 0.2453 | 0.4272 | `-0.1405` `[-0.2086, -0.0760]`, `p = 0.001` |
+| **Cross-Encoder (`max_length=512`)** | `test` (`45`) | **0.5238** `[0.4688, 0.5833]` | **0.3444** `[0.2733, 0.4111]` | 0.2453 | **0.5277** | **+0.0470** `[+0.0069, +0.0844]`, `p = 0.019` |
+| Cross-Encoder (`max_length=512`) | `all_topics` (`75`) | 0.5003 `[0.4519, 0.5488]` | 0.3387 `[0.2827, 0.3947]` | 0.2480 | 0.5050 | — |
 
-- **Paired Bootstrap (`hybrid_rrf_dedup_stop` minus `medcpt_rerank100`, 45 test topics):** `+0.1548` `nDCG@10` (`95% CI [+0.0960, +0.2135]`, `p = 0.001`, excludes zero). Zero-shot bi-encoder MedCPT reranking on `full_text()` (`max_length = 512`) significantly degraded top-10 ranking relative to Stage-1 `hybrid_rrf_dedup_stop`.
+Sources: [trec_ct_2021_medcpt_rerank.json](./trec_ct_2021_medcpt_rerank.json), [trec_ct_2021_medcpt_rerank_q64.json](./trec_ct_2021_medcpt_rerank_q64.json), [trec_ct_2021_medcpt_cross_rerank.json](./trec_ct_2021_medcpt_cross_rerank.json) (`7,500` Cross-Encoder pairs in `2,817.03s`, `2.66 pairs/s`).
 
 ---
 
-## 7. Cross-Dataset Evaluation on `sigir_2016`
+## 7. `sigir_2016` Topic-ID Audit, Cross-Dataset Retrieval, and `judged@10`
+
+### Topic-ID Audit
+
+- **Topics file (`topics-2014_2015-description.topics`):** `60` `<NUM>` IDs formatted as `<year><num>` (`20141`–`201430` and `20151`–`201530`).
+- **Qrels file (`qrels-clinical_trials.txt`, CSIRO DAP `csiro:17152` v1):** `55` unique col-0 IDs = `51` exact matches to `2014*`/`2015*` + `4` qrel-only IDs (`1158`, `2158`, `3158`, `4158`), leaving `9` topics unjudged (`201419`, `201420`, `201425`, `201428`, `201514`, `201515`, `201519`, `201522`, `201526`). Inspection of the trials judged by `1158`–`4158` shows they rate the same pediatric sleep-apnea trials as topic `20158` (`"10 yo boy with nighttime snoring..."`).
+- **Verdict — NO loader ID-mapping bug:** Cross-checking CSIRO DAP v4 (`22333`, `2016-05-25`) confirmed `0` diffs across all `51` shared topic IDs; CSIRO itself removed the stray `1158..4158` IDs and supplied qrels for `8` of those `9` topics in v4 (`59/60` judged, leaving only `201428`).
+
+### `sigir_2016` Held-Out Test Split (`n = 36` topics, `30` evaluated queries)
 
 Source: [sigir_2016_retrieval.json](./sigir_2016_retrieval.json) (`204,855` trials, `min_relevance = 1`, MiniLM fingerprint `554401212870a46c`).
-
-### Held-Out Test Split (`n = 36` test topics, `30` evaluated queries with `>= 1` grade>=1 doc)
 
 | Config | nDCG@10 (95% CI) | P@10 (95% CI) | Recall@100 (95% CI) | Recall@500 (95% CI) | MRR (95% CI) |
 |---|---|---|---|---|---|
@@ -141,21 +173,34 @@ Source: [sigir_2016_retrieval.json](./sigir_2016_retrieval.json) (`204,855` tria
 | `dense_minilm` | 0.0243 `[0.0054, 0.0463]` | 0.0200 `[0.0067, 0.0333]` | 0.0818 `[0.0380, 0.1325]` | 0.2138 `[0.1340, 0.3074]` | 0.1058 `[0.0250, 0.2068]` |
 | `hybrid_rrf_dedup_stop` | 0.0501 `[0.0206, 0.0843]` | 0.0433 `[0.0200, 0.0700]` | **0.1462** `[0.0912, 0.2067]` | **0.2900** `[0.1982, 0.3966]` | **0.1672** `[0.0715, 0.2819]` |
 
-- **Test Paired Comparisons (`n = 30` evaluated queries):** `bm25_dedup_stop` vs `dense_minilm` `+0.0371` (`95% CI [+0.0038, +0.0726]`, `p = 0.035`); `hybrid_rrf_dedup_stop` vs `dense_minilm` `+0.0258` (`95% CI [+0.0036, +0.0546]`, `p = 0.042`). On sparse SIGIR qrels, `bm25_dedup_stop` leads `nDCG@10` while `hybrid_rrf_dedup_stop` leads `Recall@100`, `Recall@500`, and `MRR`.
-- **All-Topics Row (`n = 60` topics; `55` evaluated queries including 4 qrel-only topic IDs):** `hybrid_rrf_dedup_stop` achieves `nDCG@10 = 0.0423 [0.0225, 0.0623]`, `P@10 = 0.0400 [0.0236, 0.0564]`, `Recall@100 = 0.1656 [0.1121, 0.2245]`, `Recall@500 = 0.3003 [0.2269, 0.3763]`, `MRR = 0.1425 [0.0777, 0.2089]`.
+### `judged@10` Across Datasets & Configs (Fraction of Top-10 With Any Qrel)
+
+Source: [judged_at_10_summary.json](./judged_at_10_summary.json) (held-out `test` split / `all_topics`).
+
+| Config | `sigir_2016` Test (`30` w/ qrels) | `trec_ct_2021` Test (`45`) | `trec_ct_2022` Test (`30`) |
+|---|---|---|---|
+| `bm25` | 0.1000 `[0.0633, 0.1400]` | 0.6956 `[0.6178, 0.7667]` | 0.7233 `[0.6167, 0.8267]` |
+| `bm25_dedup_stop` | **0.1800** `[0.1300, 0.2367]` | **0.8556** `[0.8156, 0.8956]` | 0.9200 `[0.8800, 0.9600]` |
+| `dense_minilm` | 0.0633 `[0.0333, 0.0967]` | 0.5467 `[0.4733, 0.6200]` | 0.7433 `[0.6567, 0.8200]` |
+| `hybrid_rrf` | — | 0.7644 `[0.7022, 0.8222]` | — |
+| `hybrid_rrf_dedup_stop` | 0.1367 `[0.1000, 0.1767]` | 0.8133 `[0.7622, 0.8578]` | **0.9233** `[0.8767, 0.9667]` |
+| `medcpt_bi_rerank100` | — | 0.6267 `[0.5844, 0.6689]` | — |
+| `medcpt_cross_rerank100` | — | 0.7978 `[0.7400, 0.8511]` | — |
+
+On `sigir_2016`, `82%–94%` of top-10 retrieved trials are unjudged (`judged@10 = 0.0633–0.1800`), whereas `trec_ct_2021` and `trec_ct_2022` have `81%–92%` judged density at top-10 under `bm25_dedup_stop` / `hybrid_rrf_dedup_stop`.
 
 ---
 
-## 8. Stage-2 LLM Evaluation Readiness & Command Plan (No Live Calls Run)
+## 8. Stage-2 Isolated LLM Evaluation (`gemini:gemini-2.5-flash`)
 
-- `GOOGLE_API_KEY`: `no` in process environment, `yes` in repository `.env`, `no` in `services/ai-service/.env` (never printed).
-- Local Ollama (`http://localhost:11434/api/tags` and `ollama` CLI): not reachable / not installed locally.
-- Exact Commands (`per_topic` end-to-end + `--stage2-isolated-size 150` balanced pairs):
-  - **SIGIR 2016** (150 balanced pairs: 50 `Eligible`, 50 `Not Eligible`, 50 `Possibly Eligible`; total `<= 170` calls with `--max-topics 20`):
-    ```powershell
-    $env:PYTHONPATH=".;services/ai-service"; services/ai-service\.venv\Scripts\python.exe evaluation/benchmarks/run_benchmark.py --dataset sigir_2016 --data-dir evaluation/data/sigir_2016 --configs hybrid_rrf_dedup_stop --with-llm --llm-provider gemini --max-topics 20 --llm-trials-per-topic 5 --llm-batch-mode per_topic --stage2-isolated-size 150 --checkpoint evaluation/.cache/sigir_2016/llm_checkpoint.jsonl --output evaluation/results/sigir_2016_llm.json
-    ```
-  - **TREC CT 2021** (150 balanced pairs: 75 `Eligible`, 75 `Not Eligible`; `20` end-to-end + `150` isolated = `170` calls with `--max-topics 20`, or `195` calls with `--max-topics 0`):
-    ```powershell
-    $env:PYTHONPATH=".;services/ai-service"; services/ai-service\.venv\Scripts\python.exe evaluation/benchmarks/run_benchmark.py --dataset trec_ct_2021 --data-dir evaluation/data/trec_ct_2021 --configs hybrid_rrf_dedup_stop --with-llm --llm-provider gemini --max-topics 20 --llm-trials-per-topic 5 --llm-batch-mode per_topic --stage2-isolated-size 150 --checkpoint evaluation/.cache/trec_ct_2021/llm_checkpoint.jsonl --output evaluation/results/trec_ct_2021_llm.json
-    ```
+All runs below used `gemini:gemini-2.5-flash`, `temperature = 0.0`, `--llm-rpm 10`, `--stage2-isolated-only` (no end-to-end calls), and the production schema/validator fail-safe (`errors = 0`).
+
+| Run | Mode / Gold Class Balance | Accuracy (95% CI) | Macro-F1 (95% CI) | Abstention Rate (`Possibly Eligible`) | Per-Class Precision / Recall (Support) | Tokens (`in / out / total`) | Calls (`live / ckpt / retries / err`) |
+|---|---|---|---|---|---|---|---|
+| SIGIR Pilot (`n = 30`) | 3-class (`10/10/10`) | 0.4333 `[0.2667, 0.6000]` | 0.3889 `[0.2055, 0.5558]` | 0.7667 (`23/30`) | `Elig` 1.000/0.100 (`10`), `Poss` 0.348/0.800 (`10`), `NotElig` 0.667/0.400 (`10`) | 142,173 / 11,377 / 153,550 | `30 / 0 / 12 / 0` |
+| **SIGIR Full (`n = 150`)** | 3-class (`50/50/50`) | 0.4667 `[0.3867, 0.5467]` | 0.4036 `[0.3366, 0.4726]` | 0.7867 (`118/150`) | `Elig` 0.750/0.060 (`50`), `Poss` 0.381/0.900 (`50`), `NotElig` 0.786/0.440 (`50`) | 568,005 / 46,247 / 614,252 | `120 / 30 / 40 / 0` |
+| **TREC 2021 (`n = 150`)** | Binary (`75 Elig / 75 Not Elig`) + abstention | Decided: **0.9048** `[0.8095, 0.9762]` (Exact: `0.2533`) | Decided: **0.7730** `[0.4684, 0.9477]` | 0.7200 (`108/150`: `68` Elig, `40` Not Elig) | Decided (`n=42`): `Elig` **1.000**/0.4286 (`7`), `NotElig` 0.8974/**1.0000** (`35`) | 768,593 / 60,165 / 828,758 | `150 / 0 / 57 / 0` |
+
+- **TREC CT 2021 Excluded Class (`grade == 1`) Breakdown (`excluded_grade1_breakdown`):** Among `8` sampled grade-1 excluded trials, **`recall_as_not_eligible = 0.2500`** (`2` predicted `Not Eligible`, `6` predicted `Possibly Eligible`, and `0` predicted `Eligible`). Across all `75` gold `Not Eligible` pairs in TREC 2021 (`confusion_matrix`: `[[3, 68, 4], [0, 40, 35]]`) and all `50` in SIGIR 2016 (`confusion_matrix`: `[[3, 45, 2], [1, 45, 4], [0, 28, 22]]`), Gemini 2.5 Flash produced **zero** false-positive `Eligible` verdicts on `Not Eligible` trials.
+
+Sources: [sigir_2016_stage2_30.json](./sigir_2016_stage2_30.json), [sigir_2016_stage2_150.json](./sigir_2016_stage2_150.json), [trec_ct_2021_stage2_150.json](./trec_ct_2021_stage2_150.json).
