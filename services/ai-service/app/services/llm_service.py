@@ -5,7 +5,7 @@ from typing import Any, TypeVar
 import httpx
 from google.genai.errors import APIError, ClientError, ServerError
 from google.genai.types import GenerateContentConfig, HttpOptions
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, TypeAdapter, ValidationError
 from tenacity import (
     before_log,
     before_sleep_log,
@@ -27,13 +27,72 @@ from app.exceptions.llm import (
     LLMTimeoutError,
 )
 from app.prompts.trial_extraction_prompt import TRIAL_EXTRACTION_PROMPT
-from app.schemas.eligibility import EligibilityResponse
+from app.schemas.eligibility import EligibilityResponse, EligibilityStatus
 from app.schemas.trial_extraction import TrialExtraction
 
 
 T = TypeVar("T", bound=BaseModel)
 
 logger = logging.getLogger(__name__)
+
+
+def _sanitize_gemini_schema(response_schema: Any) -> Any:
+    """Convert Pydantic models/aliases into a Gemini-compatible JSON Schema dict.
+
+    Gemini rejects ``additionalProperties`` and ``$defs`` emitted by Pydantic
+    models configured with ``extra="forbid"``.
+    """
+    if response_schema is None:
+        return None
+
+    raw_schema = (
+        response_schema
+        if isinstance(response_schema, dict)
+        else TypeAdapter(response_schema).json_schema()
+    )
+
+    if not isinstance(raw_schema, dict):
+        return response_schema
+
+    defs = raw_schema.get("$defs", {})
+
+    def _clean(node: Any) -> Any:
+        if isinstance(node, dict):
+            ref = node.get("$ref")
+            if isinstance(ref, str) and ref.startswith("#/$defs/"):
+                ref_name = ref.split("#/$defs/", 1)[1]
+                if ref_name in defs:
+                    merged = dict(defs[ref_name])
+                    for key, value in node.items():
+                        if key != "$ref":
+                            merged[key] = value
+                    return _clean(merged)
+            return {
+                key: _clean(value)
+                for key, value in node.items()
+                if key not in ("additionalProperties", "$defs", "$schema")
+            }
+        if isinstance(node, list):
+            return [_clean(item) for item in node]
+        return node
+
+    return _clean(raw_schema)
+
+
+class _LLMEligibilityItem(BaseModel):
+    eligibility: EligibilityStatus
+    confidence: float
+    trial_ids_evaluated: list[str]
+    summary: str = ""
+    matched_inclusion: list[str] = []
+    failed_inclusion: list[str] = []
+    satisfied_exclusion: list[str] = []
+    triggered_exclusion: list[str] = []
+    missing_information: list[str] = []
+    recommendation: str = ""
+    matched_criteria: list[str] = []
+    failed_criteria: list[str] = []
+    reasoning: str
 
 
 class LLMService:
