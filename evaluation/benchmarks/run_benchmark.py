@@ -51,7 +51,16 @@ from evaluation.benchmarks.retrievers import (
     make_medcpt_encoders,
 )
 
-SUPPORTED_CONFIGS = ("bm25", "dense_minilm", "hybrid_rrf", "dense_medcpt")
+SUPPORTED_CONFIGS = (
+    "bm25",
+    "bm25_dedup",
+    "bm25_dedup_stop",
+    "dense_minilm",
+    "hybrid_rrf",
+    "hybrid_rrf_dedup",
+    "hybrid_rrf_dedup_stop",
+    "dense_medcpt",
+)
 DEFAULT_THRESHOLD = 0.75
 DEFAULT_THRESHOLDS = [round(0.10 + 0.05 * i, 2) for i in range(19)]  # 0.10 .. 1.00
 DEFAULT_MAX_TOPICS = 20
@@ -116,13 +125,63 @@ def _peak_rss_mb() -> float:
         return 0.0
 
 
+def _evaluate_threshold_set(
+    topic_candidates: dict[str, list[tuple[str, float]]],
+    relevant_by_topic: dict[str, set[str]],
+    threshold: float,
+    max_candidates: int | None = None,
+) -> dict[str, Any]:
+    precisions: list[float] = []
+    recalls: list[float] = []
+    kept_counts: list[int] = []
+    hits_counts: list[int] = []
+
+    for topic_id, rel_ids in relevant_by_topic.items():
+        # Same cosine distance definition as production matching_service.py / pgvector (<=>):
+        # distance = 1.0 - cosine_similarity; keep rows where distance <= SIMILARITY_THRESHOLD.
+        kept = [
+            tid
+            for tid, sim in topic_candidates[topic_id]
+            if (1.0 - sim) <= threshold
+        ]
+        if max_candidates is not None:
+            kept = kept[:max_candidates]
+        kept_counts.append(len(kept))
+        hits = sum(1 for tid in kept if tid in rel_ids)
+        hits_counts.append(hits)
+        prec = (hits / float(len(kept))) if kept else 0.0
+        rec = hits / float(len(rel_ids))
+        precisions.append(prec)
+        recalls.append(rec)
+
+    n = len(relevant_by_topic)
+    mean_prec = (sum(precisions) / float(n)) if n > 0 else 0.0
+    mean_rec = (sum(recalls) / float(n)) if n > 0 else 0.0
+    f1 = (
+        (2.0 * mean_prec * mean_rec) / (mean_prec + mean_rec)
+        if (mean_prec + mean_rec) > 0.0
+        else 0.0
+    )
+    avg_kept = (sum(kept_counts) / float(n)) if n > 0 else 0.0
+    avg_hits = (sum(hits_counts) / float(n)) if n > 0 else 0.0
+    return {
+        "threshold": threshold,
+        "precision": round(mean_prec, 4),
+        "recall": round(mean_rec, 4),
+        "f1": round(f1, 4),
+        "avg_candidates_kept": round(avg_kept, 2),
+        "mean_eligible_retrieved": round(avg_hits, 2),
+    }
+
+
 def sweep_similarity_threshold(
     retriever: DenseCorpusRetriever,
     dev_topics: list[BenchmarkTopic],
     qrels_by_topic: dict[str, dict[str, int]],
     min_relevance: int,
-    top_k: int = 50,
+    top_k: int = 500,
     thresholds: list[float] | None = None,
+    budget_max_candidates: int = 20,
 ) -> dict[str, Any]:
     """Sweep SIMILARITY_THRESHOLD on dev topics using production cosine distance (1 - cos_sim)."""
     sweep_grid = thresholds or DEFAULT_THRESHOLDS
@@ -138,45 +197,17 @@ def sweep_similarity_threshold(
         topic_candidates[topic.topic_id] = retriever.rank(topic.text, top_k=top_k)
 
     curve: list[dict[str, Any]] = []
+    budget_curve: list[dict[str, Any]] = []
     best_point: dict[str, Any] | None = None
+    best_budget_point: dict[str, Any] | None = None
 
     for threshold in sweep_grid:
-        precisions: list[float] = []
-        recalls: list[float] = []
-        kept_counts: list[int] = []
-
-        for topic_id, rel_ids in relevant_by_topic.items():
-            # Same cosine distance definition as production matching_service.py / pgvector (<=>):
-            # distance = 1.0 - cosine_similarity; keep rows where distance <= SIMILARITY_THRESHOLD.
-            kept = [
-                tid
-                for tid, sim in topic_candidates[topic_id]
-                if (1.0 - sim) <= threshold
-            ]
-            kept_counts.append(len(kept))
-            hits = sum(1 for tid in kept if tid in rel_ids)
-            prec = (hits / float(len(kept))) if kept else 0.0
-            rec = hits / float(len(rel_ids))
-            precisions.append(prec)
-            recalls.append(rec)
-
-        n = len(relevant_by_topic)
-        mean_prec = (sum(precisions) / float(n)) if n > 0 else 0.0
-        mean_rec = (sum(recalls) / float(n)) if n > 0 else 0.0
-        f1 = (
-            (2.0 * mean_prec * mean_rec) / (mean_prec + mean_rec)
-            if (mean_prec + mean_rec) > 0.0
-            else 0.0
+        point = _evaluate_threshold_set(
+            topic_candidates=topic_candidates,
+            relevant_by_topic=relevant_by_topic,
+            threshold=threshold,
+            max_candidates=None,
         )
-        avg_kept = (sum(kept_counts) / float(n)) if n > 0 else 0.0
-
-        point = {
-            "threshold": threshold,
-            "precision": round(mean_prec, 4),
-            "recall": round(mean_rec, 4),
-            "f1": round(f1, 4),
-            "avg_candidates_kept": round(avg_kept, 2),
-        }
         curve.append(point)
 
         if best_point is None:
@@ -195,9 +226,37 @@ def sweep_similarity_threshold(
             if better_f1 or tie_better_recall or tie_closer_default:
                 best_point = point
 
+        budget_pt = _evaluate_threshold_set(
+            topic_candidates=topic_candidates,
+            relevant_by_topic=relevant_by_topic,
+            threshold=threshold,
+            max_candidates=budget_max_candidates,
+        )
+        budget_curve.append(budget_pt)
+
+        # For fixed <=20 LLM budget, prefer highest recall (then precision, then tightest threshold)
+        if 0.30 <= threshold <= 0.90:
+            if best_budget_point is None:
+                best_budget_point = budget_pt
+            else:
+                b_better = (budget_pt["f1"], budget_pt["recall"], budget_pt["precision"]) > (
+                    best_budget_point["f1"],
+                    best_budget_point["recall"],
+                    best_budget_point["precision"],
+                )
+                b_tie_tighter = (
+                    budget_pt["f1"] == best_budget_point["f1"]
+                    and budget_pt["recall"] == best_budget_point["recall"]
+                    and budget_pt["precision"] == best_budget_point["precision"]
+                    and budget_pt["threshold"] < best_budget_point["threshold"]
+                )
+                if b_better or b_tie_tighter:
+                    best_budget_point = budget_pt
+
     return {
         "evaluated_split": "dev",
         "evaluated_queries": len(relevant_by_topic),
+        "top_k_pool": top_k,
         "applies_to": "dense_retrieval_only",
         "distance_metric": (
             "cosine_distance (1 - cosine_similarity), matching production "
@@ -207,7 +266,44 @@ def sweep_similarity_threshold(
         "recommended_threshold": best_point["threshold"] if best_point else DEFAULT_THRESHOLD,
         "recommended_metrics": best_point,
         "curve": curve,
+        "budget_max_candidates": budget_max_candidates,
+        "budget_recommended_threshold": (
+            best_budget_point["threshold"] if best_budget_point else DEFAULT_THRESHOLD
+        ),
+        "budget_recommended_metrics": best_budget_point,
+        "budget_curve": budget_curve,
     }
+
+
+def evaluate_threshold_budget_setting(
+    retriever: DenseCorpusRetriever,
+    topics: list[BenchmarkTopic],
+    qrels_by_topic: dict[str, dict[str, int]],
+    min_relevance: int,
+    threshold: float,
+    max_candidates: int = 20,
+    top_k_pool: int = 500,
+) -> dict[str, Any]:
+    """Evaluate a chosen (threshold, max_candidates) setting on held-out topics."""
+    topic_candidates: dict[str, list[tuple[str, float]]] = {}
+    relevant_by_topic: dict[str, set[str]] = {}
+    for topic in topics:
+        grades = qrels_by_topic.get(topic.topic_id, {})
+        rel_ids = {tid for tid, rel in grades.items() if rel >= min_relevance}
+        if not rel_ids:
+            continue
+        relevant_by_topic[topic.topic_id] = rel_ids
+        topic_candidates[topic.topic_id] = retriever.rank(topic.text, top_k=top_k_pool)
+    stats = _evaluate_threshold_set(
+        topic_candidates=topic_candidates,
+        relevant_by_topic=relevant_by_topic,
+        threshold=threshold,
+        max_candidates=max_candidates,
+    )
+    stats["evaluated_queries"] = len(relevant_by_topic)
+    stats["max_candidates_cap"] = max_candidates
+    stats["top_k_pool"] = top_k_pool
+    return stats
 
 
 def _trial_to_criteria_dicts(trial: BenchmarkTrial) -> list[dict[str, Any]]:
@@ -710,17 +806,44 @@ def _build_retrievers(
     enable_medcpt: bool,
 ) -> dict[str, tuple[Any, float, dict[str, Any] | None]]:
     built: dict[str, tuple[Any, float, dict[str, Any] | None]] = {}
-    need_bm25 = "bm25" in configs or "hybrid_rrf" in configs
-    need_minilm = "dense_minilm" in configs or "hybrid_rrf" in configs
+    bm25_family = {"bm25", "bm25_dedup", "bm25_dedup_stop"}
+    hybrid_family = {"hybrid_rrf", "hybrid_rrf_dedup", "hybrid_rrf_dedup_stop"}
+    need_any_bm25 = any(c in bm25_family or c in hybrid_family for c in configs)
+    need_minilm = "dense_minilm" in configs or any(c in hybrid_family for c in configs)
 
-    if need_bm25:
+    base_bm25: CorpusBM25Retriever | None = None
+    base_bm25_time = 0.0
+    base_bm25_meta: dict[str, Any] | None = None
+
+    if need_any_bm25:
         t0 = time.perf_counter()
-        bm25 = CorpusBM25Retriever(dataset.trials)
-        built["bm25"] = (
-            bm25,
-            round(time.perf_counter() - t0, 4),
-            {"index_peak_rss_mb": _peak_rss_mb()},
-        )
+        base_bm25 = CorpusBM25Retriever(dataset.trials)
+        base_bm25_time = round(time.perf_counter() - t0, 4)
+        base_bm25_meta = {"index_peak_rss_mb": _peak_rss_mb()}
+        if "bm25" in configs:
+            built["bm25"] = (base_bm25, base_bm25_time, base_bm25_meta)
+        if "bm25_dedup" in configs or "hybrid_rrf_dedup" in configs:
+            dedup_ret = CorpusBM25Retriever(
+                dataset.trials, dedup_query=True, shared_from=base_bm25
+            )
+            if "bm25_dedup" in configs:
+                built["bm25_dedup"] = (dedup_ret, base_bm25_time, base_bm25_meta)
+        else:
+            dedup_ret = None
+        if "bm25_dedup_stop" in configs or "hybrid_rrf_dedup_stop" in configs:
+            dedup_stop_ret = CorpusBM25Retriever(
+                dataset.trials,
+                dedup_query=True,
+                use_extended_stopwords=True,
+                shared_from=base_bm25,
+            )
+            if "bm25_dedup_stop" in configs:
+                built["bm25_dedup_stop"] = (dedup_stop_ret, base_bm25_time, base_bm25_meta)
+        else:
+            dedup_stop_ret = None
+    else:
+        dedup_ret = None
+        dedup_stop_ret = None
 
     if need_minilm:
         t0 = time.perf_counter()
@@ -736,16 +859,23 @@ def _build_retrievers(
             minilm.embedding_metadata,
         )
 
-    if "hybrid_rrf" in configs:
-        t0 = time.perf_counter()
-        dense_obj, dense_t, dense_meta = built["dense_minilm"]
-        bm25_obj, bm25_t, _ = built["bm25"]
-        hybrid = CorpusHybridRRFRetriever(dense_retriever=dense_obj, bm25_retriever=bm25_obj)
-        built["hybrid_rrf"] = (
-            hybrid,
-            round(dense_t + bm25_t + (time.perf_counter() - t0), 4),
-            dense_meta,
-        )
+    hybrid_specs = [
+        ("hybrid_rrf", base_bm25),
+        ("hybrid_rrf_dedup", dedup_ret),
+        ("hybrid_rrf_dedup_stop", dedup_stop_ret),
+    ]
+    for h_name, bm25_variant in hybrid_specs:
+        if h_name in configs and bm25_variant is not None:
+            t0 = time.perf_counter()
+            dense_obj, dense_t, dense_meta = built["dense_minilm"]
+            hybrid = CorpusHybridRRFRetriever(
+                dense_retriever=dense_obj, bm25_retriever=bm25_variant
+            )
+            built[h_name] = (
+                hybrid,
+                round(dense_t + base_bm25_time + (time.perf_counter() - t0), 4),
+                dense_meta,
+            )
 
     if "dense_medcpt" in configs and enable_medcpt:
         t0 = time.perf_counter()
@@ -794,8 +924,12 @@ def run_evaluation(
     stage2_isolated_size: int = DEFAULT_STAGE2_ISOLATED_SIZE,
     output_path: str | Path | None = None,
     checkpoint_path: str | Path | None = None,
+    eval_split: str = "test",
+    save_rankings: bool = False,
 ) -> dict[str, Any]:
-    """Run retrieval (on all test topics) and optional resumable LLM reasoning (up to max_topics)."""
+    """Run retrieval (on test or dev topics) and optional resumable LLM reasoning (up to max_topics)."""
+    if eval_split not in {"test", "dev"}:
+        raise ValueError(f"eval_split must be 'test' or 'dev', got '{eval_split}'.")
     raw_dataset = load_benchmark(dataset_name, data_dir=data_dir)
     dataset, corpus_meta = subset_corpus(raw_dataset, max_trials=corpus_subset, seed=split_seed)
     assert dataset.spec is not None
@@ -809,18 +943,20 @@ def run_evaluation(
         dev_ratio=dev_ratio,
         seed=split_seed,
     )
+    target_topics = test_topics if eval_split == "test" else dev_topics
 
-    # --max-topics applies ONLY to LLM runs; retrieval-only runs always use all test topics.
+    # --max-topics applies ONLY to LLM runs; retrieval-only runs always use all target_topics.
     llm_topics = (
-        test_topics[:max_topics]
+        target_topics[:max_topics]
         if (max_topics is not None and max_topics > 0)
-        else list(test_topics)
+        else list(target_topics)
     )
 
     qrels_by_topic = dataset.qrels_by_topic()
-    all_test_qrels = {t.topic_id: qrels_by_topic.get(t.topic_id, {}) for t in test_topics}
+    all_target_qrels = {t.topic_id: qrels_by_topic.get(t.topic_id, {}) for t in target_topics}
     llm_test_qrels = {t.topic_id: qrels_by_topic.get(t.topic_id, {}) for t in llm_topics}
     dev_qrels = {t.topic_id: qrels_by_topic.get(t.topic_id, {}) for t in dev_topics}
+    test_qrels = {t.topic_id: qrels_by_topic.get(t.topic_id, {}) for t in test_topics}
 
     medcpt_on = _medcpt_enabled(enable_medcpt)
     resolved_cache = (
@@ -847,8 +983,21 @@ def run_evaluation(
             dev_topics=dev_topics,
             qrels_by_topic=dev_qrels,
             min_relevance=effective_min_rel,
-            top_k=min(top_k, 50),
+            top_k=top_k,
         )
+        if eval_split == "test":
+            chosen_budget_t = float(
+                threshold_sweep_result.get("budget_recommended_threshold", DEFAULT_THRESHOLD)
+            )
+            threshold_sweep_result["test_budget_confirmation"] = evaluate_threshold_budget_setting(
+                retriever=minilm_ret,
+                topics=test_topics,
+                qrels_by_topic=test_qrels,
+                min_relevance=effective_min_rel,
+                threshold=chosen_budget_t,
+                max_candidates=20,
+                top_k_pool=top_k,
+            )
 
     active_provider: BaseLLMProvider | None = None
     if with_llm:
@@ -938,14 +1087,14 @@ def run_evaluation(
             )
             query_start = time.perf_counter()
             ranked_all: dict[str, list[str]] = {}
-            for topic in test_topics:
+            for topic in target_topics:
                 ranked_pairs = retriever.rank(topic.text, top_k=top_k)
                 ranked_all[topic.topic_id] = [tid for tid, _ in ranked_pairs]
             query_time_s = round(time.perf_counter() - query_start, 4)
 
             retrieval_metrics = compute_retrieval_metrics(
                 ranked_by_topic=ranked_all,
-                qrels_by_topic=all_test_qrels,
+                qrels_by_topic=all_target_qrels,
                 ks=(10, 20, 50, 100, 500),
                 min_relevance=effective_min_rel,
             )
@@ -953,10 +1102,10 @@ def run_evaluation(
             runs.append(
                 {
                     "config": config_name,
-                    "split": "test",
+                    "split": eval_split,
                     "reasoning": "none",
                     "skipped": False,
-                    "topics_evaluated": len(test_topics),
+                    "topics_evaluated": len(target_topics),
                     "index_time_seconds": index_time_s,
                     "index_peak_rss_mb": index_peak_rss_mb,
                     "query_time_seconds": query_time_s,
@@ -1042,7 +1191,7 @@ def run_evaluation(
                 )
 
         # Full-dataset ("all_topics") retrieval rows, labeled separately from the test split
-        if len(dataset.topics) > len(test_topics):
+        if eval_split == "test" and len(dataset.topics) > len(test_topics):
             for config_name in evaluated_cfg_names:
                 retriever, index_time_s, emb_meta = retrievers[config_name]
                 index_peak_rss_mb = (
@@ -1056,6 +1205,12 @@ def run_evaluation(
                     ranked_pairs = retriever.rank(topic.text, top_k=top_k)
                     ranked_combined[topic.topic_id] = [tid for tid, _ in ranked_pairs]
                 dev_query_s = round(time.perf_counter() - dev_q_start, 4)
+
+                if save_rankings:
+                    _write_json_atomic(
+                        resolved_cache / f"rankings_{config_name}.json",
+                        ranked_combined,
+                    )
 
                 all_topics_metrics = compute_retrieval_metrics(
                     ranked_by_topic=ranked_combined,
@@ -1222,6 +1377,17 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Output JSON results path.",
     )
+    parser.add_argument(
+        "--eval-split",
+        default="test",
+        choices=["test", "dev"],
+        help="Split to evaluate retrieval configs on ('test' default, or 'dev' for variant selection).",
+    )
+    parser.add_argument(
+        "--save-rankings",
+        action="store_true",
+        help="Save per-topic ranked trial IDs under cache-dir for Stage-2 reranking.",
+    )
 
     args = parser.parse_args(argv)
     default_name = (
@@ -1258,6 +1424,8 @@ def main(argv: list[str] | None = None) -> int:
         stage2_isolated_size=args.stage2_isolated_size,
         output_path=out_path,
         checkpoint_path=args.checkpoint,
+        eval_split=args.eval_split,
+        save_rankings=args.save_rankings,
     )
     print(f"Wrote benchmark results to {out_path}")
     return 0

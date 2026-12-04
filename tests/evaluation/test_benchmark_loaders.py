@@ -22,6 +22,7 @@ from evaluation.benchmarks.retrievers import (
     CorpusBM25Retriever,
     CorpusHybridRRFRetriever,
     DenseCorpusRetriever,
+    MedCPTCandidateReranker,
 )
 from evaluation.benchmarks.run_benchmark import run_evaluation, sweep_similarity_threshold
 
@@ -408,4 +409,111 @@ def test_embed_corpus_resumable_and_zero_doc_encoder_calls_on_cache_hit(
     )
     assert repeat_summary["already_complete"] is True
     assert eval_calls["doc"] == 0
+
+
+def test_bm25_dedup_and_stopwords_variants_and_budget_threshold_sweep(tmp_path: Path):
+    from evaluation.benchmarks.models import BenchmarkTrial
+
+    trials = {
+        "T_BOILER": BenchmarkTrial(
+            trial_id="T_BOILER",
+            title="She did her back visit for healthy control study",
+            condition="Healthy",
+            brief_summary="She received routine follow up while she waited.",
+        ),
+        "T_TARGET": BenchmarkTrial(
+            trial_id="T_TARGET",
+            title="Targeted Therapy for Richter Transformation in CLL",
+            condition="Chronic Lymphocytic Leukemia",
+            brief_summary="Patients with Richter transformation and bulky lymphadenopathy.",
+        ),
+    }
+    base = CorpusBM25Retriever(trials)
+    dedup = CorpusBM25Retriever(trials, dedup_query=True, shared_from=base)
+    dedup_stop = CorpusBM25Retriever(
+        trials, dedup_query=True, use_extended_stopwords=True, shared_from=base
+    )
+
+    assert dedup.index is base.index  # zero extra index memory
+    assert dedup_stop._postings is base._postings
+
+    # Repeated narrative pronouns overwhelm rare clinical term in raw BM25,
+    # whereas dedup + extended stopwords suppress narrative noise and rank T_TARGET first.
+    narrative_query = (
+        "She presented she reported she did she continued her follow up "
+        "she had richter transformation"
+    )
+    assert dedup_stop.process_query(narrative_query) == ["richter", "transformation"]
+    # Preserve negations (not/without/denies)
+    assert "not" in dedup_stop.process_query("Patient did not respond without surgery")
+    assert base.rank(narrative_query, top_k=2)[0][0] == "T_BOILER"
+    assert dedup_stop.rank(narrative_query, top_k=2)[0][0] == "T_TARGET"
+
+    # Dev-only selection + uncapped sweep check on tiny_fixture
+    dev_report = run_evaluation(
+        dataset_name="tiny_fixture",
+        configs=["bm25", "bm25_dedup", "bm25_dedup_stop", "hybrid_rrf_dedup_stop"],
+        split_path=tmp_path / "split.json",
+        cache_dir=tmp_path / "cache",
+        enable_medcpt=False,
+        run_threshold_sweep=True,
+        eval_split="dev",
+    )
+    assert dev_report["dev_threshold_sweep"]["top_k_pool"] == 500
+    assert "mean_eligible_retrieved" in dev_report["dev_threshold_sweep"]["curve"][0]
+    assert dev_report["dev_threshold_sweep"]["budget_max_candidates"] == 20
+    assert all(r["split"] == "dev" for r in dev_report["runs"])
+
+
+def test_medcpt_candidate_reranker_caches_only_stage1_candidates(tmp_path: Path):
+    dataset = load_benchmark("tiny_fixture")
+    doc_calls = {"n": 0}
+    q_calls = {"n": 0}
+
+    def fake_article(texts):
+        doc_calls["n"] += len(texts)
+        return np.array(
+            [
+                [1.0, 0.0] if ("egfr" in t.lower() or "lung" in t.lower()) else [0.0, 1.0]
+                for t in texts
+            ],
+            dtype=np.float32,
+        )
+
+    def fake_query(texts):
+        q_calls["n"] += len(texts)
+        return np.array([[1.0, 0.0] for _ in texts], dtype=np.float32)
+
+    reranker = MedCPTCandidateReranker(
+        trials=dataset.trials,
+        cache_dir=tmp_path / "medcpt_rerank",
+        query_encode_batch_fn=fake_query,
+        article_encode_batch_fn=fake_article,
+    )
+    stage1_subset = ["NCT00000002", "NCT00000001", "NCT00000003"]
+    reranked = reranker.rerank_topic(
+        query_text="NSCLC EGFR mutation",
+        stage1_ranked_ids=stage1_subset,
+        rerank_top_n=2,
+    )
+    # Only the top-2 stage1 candidates should be embedded (NCT00000003 stays in tail)
+    assert doc_calls["n"] == 2
+    assert reranked[0][0] == "NCT00000001"
+    assert reranked[2][0] == "NCT00000003"
+
+    # Re-loading cache and reranking same candidates makes ZERO article encoder calls
+    reranker_2 = MedCPTCandidateReranker(
+        trials=dataset.trials,
+        cache_dir=tmp_path / "medcpt_rerank",
+        query_encode_batch_fn=fake_query,
+        article_encode_batch_fn=fake_article,
+    )
+    reranker_2.rerank_topic(
+        query_text="NSCLC EGFR mutation",
+        stage1_ranked_ids=stage1_subset,
+        rerank_top_n=2,
+    )
+    assert doc_calls["n"] == 2
+    assert q_calls["n"] == 2
+
 

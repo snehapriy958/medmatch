@@ -36,26 +36,93 @@ from scripts.retrieval_schema import (
 )
 
 
+EXTENDED_CLINICAL_STOPWORDS: frozenset[str] = frozenset(
+    {
+        # Personal/possessive/demonstrative pronouns & relative words
+        "he", "him", "his", "himself", "she", "her", "hers", "herself",
+        "they", "them", "their", "theirs", "we", "our", "you", "your",
+        "who", "whom", "whose", "which", "what", "when", "where", "while",
+        "these", "those", "there", "here",
+        # Auxiliaries / modals / common narrative verbs
+        "did", "do", "does", "done", "doing", "will", "would", "could",
+        "should", "can", "may", "might", "must", "shall",
+        "had", "has", "have", "having", "been", "being",
+        "presented", "presents", "present", "reported", "reports", "report",
+        "revealed", "reveals", "showed", "shows", "found", "noted", "seen",
+        "continued", "continues", "continue", "developed", "started", "began",
+        "received", "completed", "switched", "placed", "discharged", "admitted",
+        "brought", "came", "went", "made", "took", "given",
+        # Prepositions / adverbs / clinical note boilerplate
+        "about", "after", "again", "against", "all", "also", "although",
+        "among", "any", "approximately", "around", "back", "because", "before",
+        "between", "both", "but", "during", "each", "either", "else", "even",
+        "few", "follow", "following", "further", "good", "however", "if", "into",
+        "just", "last", "less", "many", "more", "most", "much", "near",
+        "neither", "new", "next", "now", "off", "often", "once", "one",
+        "only", "other", "others", "out", "over", "own", "per", "prior",
+        "same", "several", "significant", "significantly", "since", "some",
+        "still", "such", "than", "then", "though", "through", "time", "today",
+        "too", "two", "under", "until", "up", "upon", "very", "well",
+        "within", "yet",
+        # Generic EHR / clinical narrative boilerplate (negations like no/not/without/denies preserved)
+        "pt", "patient", "patients", "yo", "year", "years", "yr", "yrs",
+        "month", "months", "mo", "week", "weeks", "wk", "day", "days",
+        "hour", "hours", "hr", "hrs", "ago", "history", "hx", "pmh",
+        "hospital", "ed", "er", "emergency", "department", "floor",
+        "home", "exam", "examination", "physical", "test", "tests",
+        "testing", "lab", "labs", "laboratory", "study", "workup",
+        "evaluation", "findings", "impression", "plan", "stable",
+        "normal", "mild", "mildly", "moderate", "moderately", "severe",
+        "otherwise", "unremarkable", "concerning", "consistent", "due",
+    }
+)
+
+
 class CorpusBM25Retriever:
     """Fast corpus-indexed BM25 retriever built on scripts/retrieval_engine.py BM25Index."""
 
     name = "bm25"
 
-    def __init__(self, trials: dict[str, BenchmarkTrial]) -> None:
-        self.trials = trials
-        self.trial_ids = sorted(trials.keys())
-        self.index = BM25Index()
-        docs = {tid: trials[tid].full_text() for tid in self.trial_ids}
-        self.index.index_documents(docs)
+    def __init__(
+        self,
+        trials: dict[str, BenchmarkTrial],
+        dedup_query: bool = False,
+        use_extended_stopwords: bool = False,
+        shared_from: CorpusBM25Retriever | None = None,
+    ) -> None:
+        self.dedup_query = dedup_query
+        self.use_extended_stopwords = use_extended_stopwords
+        if shared_from is not None:
+            self.trials = shared_from.trials
+            self.trial_ids = shared_from.trial_ids
+            self.index = shared_from.index
+            self._postings = shared_from._postings
+        else:
+            self.trials = trials
+            self.trial_ids = sorted(trials.keys())
+            self.index = BM25Index()
+            docs = {tid: trials[tid].full_text() for tid in self.trial_ids}
+            self.index.index_documents(docs)
 
-        self._postings: dict[str, list[str]] = defaultdict(list)
-        for tid in self.trial_ids:
-            for term in self.index.doc_term_freqs.get(tid, ()):
-                self._postings[term].append(tid)
+            self._postings: dict[str, list[str]] = defaultdict(list)
+            for tid in self.trial_ids:
+                for term in self.index.doc_term_freqs.get(tid, ()):
+                    self._postings[term].append(tid)
+
+    def process_query(self, query_text: str) -> list[str]:
+        """Tokenize query and apply optional stopword/deduplication transforms."""
+        query_tokens = ClinicalTokenizer.tokenize(query_text)
+        if self.use_extended_stopwords:
+            filtered = [t for t in query_tokens if t not in EXTENDED_CLINICAL_STOPWORDS]
+            if filtered:
+                query_tokens = filtered
+        if self.dedup_query:
+            query_tokens = list(dict.fromkeys(query_tokens))
+        return query_tokens
 
     def rank(self, query_text: str, top_k: int = 50) -> list[tuple[str, float]]:
         """Return up to top_k (trial_id, bm25_score) pairs sorted by (-score, trial_id)."""
-        query_tokens = ClinicalTokenizer.tokenize(query_text)
+        query_tokens = self.process_query(query_text)
         candidate_ids: set[str] = set()
         for term in query_tokens:
             candidate_ids.update(self._postings.get(term, ()))
@@ -348,3 +415,109 @@ class CorpusHybridRRFRetriever:
             key=lambda item: (-round(item[1], 6), item[0]),
         )
         return [(tid, round(score, 6)) for tid, score in ranked[:top_k]]
+
+
+class MedCPTCandidateReranker:
+    """Stage-2 dense MedCPT reranker over Stage-1 top-K candidate lists with on-disk doc vector cache."""
+
+    def __init__(
+        self,
+        trials: dict[str, BenchmarkTrial],
+        cache_dir: str | Path,
+        query_encode_batch_fn: Callable[[Sequence[str]], np.ndarray] | None = None,
+        article_encode_batch_fn: Callable[[Sequence[str]], np.ndarray] | None = None,
+        batch_size: int = 32,
+        max_token_length: int = 512,
+    ) -> None:
+        self.trials = trials
+        self.cache_dir = Path(cache_dir)
+        self.cache_dir.mkdir(parents=True, exist_ok=True)
+        self.batch_size = batch_size
+        self.embedding_metadata = {
+            "stage": "reranker",
+            "model_key": "ncbi-MedCPT",
+            "query_encoder": "ncbi/MedCPT-Query-Encoder",
+            "article_encoder": "ncbi/MedCPT-Article-Encoder",
+            "pooling": "cls",
+            "max_token_length": max_token_length,
+            "embedded_fields": list(BenchmarkTrial.EMBEDDED_FIELDS),
+        }
+        if query_encode_batch_fn is None or article_encode_batch_fn is None:
+            q_fn, a_fn = make_medcpt_encoders(max_length=max_token_length)
+            self.query_encode_fn = query_encode_batch_fn or q_fn
+            self.article_encode_fn = article_encode_batch_fn or a_fn
+        else:
+            self.query_encode_fn = query_encode_batch_fn
+            self.article_encode_fn = article_encode_batch_fn
+
+        self._npy_path = self.cache_dir / "medcpt_rerank_docs.npy"
+        self._ids_path = self.cache_dir / "medcpt_rerank_docs_ids.json"
+        self._doc_vecs: dict[str, np.ndarray] = {}
+        self._load_cache()
+
+    def _load_cache(self) -> None:
+        if self._npy_path.exists() and self._ids_path.exists():
+            ids = json.loads(self._ids_path.read_text(encoding="utf-8"))
+            mat = np.load(self._npy_path)
+            for idx, tid in enumerate(ids):
+                if idx < len(mat):
+                    self._doc_vecs[tid] = mat[idx]
+
+    def _save_cache(self) -> None:
+        if not self._doc_vecs:
+            return
+        ids = sorted(self._doc_vecs.keys())
+        mat = np.vstack([self._doc_vecs[tid] for tid in ids]).astype(np.float32)
+        tmp_npy = self._npy_path.with_suffix(".npy.tmp")
+        with open(tmp_npy, "wb") as f:
+            np.save(f, mat)
+        tmp_npy.replace(self._npy_path)
+        self._ids_path.write_text(json.dumps(ids), encoding="utf-8")
+
+    def ensure_cached(self, candidate_ids: Sequence[str]) -> dict[str, int]:
+        """Embed and persist any missing candidate trial vectors."""
+        unique_ids = sorted(set(candidate_ids))
+        missing = [tid for tid in unique_ids if tid not in self._doc_vecs and tid in self.trials]
+        for start in range(0, len(missing), self.batch_size):
+            batch_ids = missing[start : start + self.batch_size]
+            texts = [self.trials[tid].full_text() or tid for tid in batch_ids]
+            vecs = np.asarray(self.article_encode_fn(texts), dtype=np.float32)
+            norms = np.linalg.norm(vecs, axis=1, keepdims=True)
+            norms = np.where(norms == 0.0, 1.0, norms)
+            vecs = vecs / norms
+            for tid, vec in zip(batch_ids, vecs):
+                self._doc_vecs[tid] = vec
+        if missing:
+            self._save_cache()
+        return {
+            "unique_candidates": len(unique_ids),
+            "newly_embedded": len(missing),
+            "cache_hits": len(unique_ids) - len(missing),
+        }
+
+    def rerank_topic(
+        self,
+        query_text: str,
+        stage1_ranked_ids: Sequence[str],
+        rerank_top_n: int = 100,
+    ) -> list[tuple[str, float]]:
+        """Rerank the top-N Stage-1 candidates by MedCPT CLS cosine similarity, keeping tail order."""
+        head_ids = list(stage1_ranked_ids[:rerank_top_n])
+        tail_ids = list(stage1_ranked_ids[rerank_top_n:])
+        self.ensure_cached(head_ids)
+
+        q_vec = np.asarray(self.query_encode_fn([query_text]), dtype=np.float32)[0]
+        q_norm = float(np.linalg.norm(q_vec))
+        if q_norm > 0.0:
+            q_vec = q_vec / q_norm
+
+        scored_head: list[tuple[float, str]] = []
+        for tid in head_ids:
+            d_vec = self._doc_vecs.get(tid)
+            sim = float(d_vec @ q_vec) if d_vec is not None else -1.0
+            scored_head.append((sim, tid))
+        scored_head.sort(key=lambda item: (-item[0], item[1]))
+        out = [(tid, sim) for sim, tid in scored_head]
+        for tid in tail_ids:
+            out.append((tid, -999.0))
+        return out
