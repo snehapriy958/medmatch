@@ -391,21 +391,20 @@ class LLMService:
 
         return extraction
 
-    def evaluate_eligibility(
-        self,
-        prompt: str,
+    @staticmethod
+    def _normalize_eligibility_item(item: dict[str, Any]) -> dict[str, Any]:
+        """Map known LLM alias keys and drop unexpected extra fields."""
+        normalized = dict(item)
+        if "eligibility" not in normalized and "eligibility_decision" in normalized:
+            normalized["eligibility"] = normalized["eligibility_decision"]
+        allowed_fields = set(EligibilityResponse.model_fields.keys())
+        return {k: v for k, v in normalized.items() if k in allowed_fields}
+
+    @staticmethod
+    def parse_eligibility_results(
+        data: Any,
     ) -> list[EligibilityResponse]:
-        """
-        Evaluate patient eligibility using Gemini.
-
-        Gemini must return one independent eligibility result for
-        each evaluated clinical trial.
-        """
-
-        data = self._generate_raw_json(
-            prompt=prompt,
-        )
-
+        """Validate and normalize raw JSON array output into EligibilityResponse items."""
         if not isinstance(
             data,
             list,
@@ -458,9 +457,10 @@ class LLMService:
                 )
 
             try:
+                normalized_item = LLMService._normalize_eligibility_item(item)
                 result = (
                     EligibilityResponse.model_validate(
-                        item
+                        normalized_item
                     )
                 )
 
@@ -499,6 +499,25 @@ class LLMService:
             results.append(
                 result
             )
+
+        return results
+
+    def evaluate_eligibility(
+        self,
+        prompt: str,
+    ) -> list[EligibilityResponse]:
+        """
+        Evaluate patient eligibility using Gemini.
+
+        Gemini must return one independent eligibility result for
+        each evaluated clinical trial.
+        """
+
+        data = self._generate_raw_json(
+            prompt=prompt,
+        )
+
+        results = self.parse_eligibility_results(data)
 
         logger.info(
             "Eligibility evaluation completed successfully. "

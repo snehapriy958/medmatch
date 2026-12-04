@@ -38,6 +38,94 @@ from app.services.llm_service import LLMService
 logger = logging.getLogger(__name__)
 
 
+def validate_llm_trial_results(
+    llm_results: list[EligibilityResponse],
+    expected_trial_ids: set[str],
+) -> None:
+    """
+    Validate that Gemini returned exactly one evaluation for
+    every retrieved clinical trial.
+
+    The validation prevents:
+    - hallucinated trial IDs
+    - duplicate trial evaluations
+    - missing trial evaluations
+    """
+
+    returned_trial_ids: list[str] = []
+
+    for result in llm_results:
+
+        if len(
+            result.trial_ids_evaluated
+        ) != 1:
+            raise ValueError(
+                "Each eligibility result must correspond "
+                "to exactly one clinical trial."
+            )
+
+        trial_id = (
+            result.trial_ids_evaluated[0]
+        )
+
+        returned_trial_ids.append(
+            trial_id
+        )
+
+    returned_trial_id_set = set(
+        returned_trial_ids
+    )
+
+    unexpected_trial_ids = (
+        returned_trial_id_set
+        - expected_trial_ids
+    )
+
+    if unexpected_trial_ids:
+
+        logger.error(
+            "LLM returned trial IDs that were not retrieved: %s",
+            sorted(unexpected_trial_ids),
+        )
+
+        raise ValueError(
+            "LLM returned an evaluation for an unexpected "
+            "clinical trial."
+        )
+
+    if len(returned_trial_ids) != len(
+        returned_trial_id_set
+    ):
+
+        logger.error(
+            "LLM returned duplicate eligibility evaluations. "
+            "trial_ids=%s",
+            returned_trial_ids,
+        )
+
+        raise ValueError(
+            "LLM returned duplicate clinical trial evaluations."
+        )
+
+    missing_trial_ids = (
+        expected_trial_ids
+        - returned_trial_id_set
+    )
+
+    if missing_trial_ids:
+
+        logger.error(
+            "LLM did not evaluate all retrieved trials. "
+            "missing_trial_ids=%s",
+            sorted(missing_trial_ids),
+        )
+
+        raise ValueError(
+            "LLM did not return an eligibility evaluation for "
+            "every retrieved clinical trial."
+        )
+
+
 class MatchingService:
     """
     Business logic for semantic clinical trial matching and
@@ -325,85 +413,11 @@ class MatchingService:
         """
         Validate that Gemini returned exactly one evaluation for
         every retrieved clinical trial.
-
-        The validation prevents:
-        - hallucinated trial IDs
-        - duplicate trial evaluations
-        - missing trial evaluations
         """
-
-        returned_trial_ids: list[str] = []
-
-        for result in llm_results:
-
-            if len(
-                result.trial_ids_evaluated
-            ) != 1:
-                raise ValueError(
-                    "Each eligibility result must correspond "
-                    "to exactly one clinical trial."
-                )
-
-            trial_id = (
-                result.trial_ids_evaluated[0]
-            )
-
-            returned_trial_ids.append(
-                trial_id
-            )
-
-        returned_trial_id_set = set(
-            returned_trial_ids
+        validate_llm_trial_results(
+            llm_results=llm_results,
+            expected_trial_ids=expected_trial_ids,
         )
-
-        unexpected_trial_ids = (
-            returned_trial_id_set
-            - expected_trial_ids
-        )
-
-        if unexpected_trial_ids:
-
-            logger.error(
-                "LLM returned trial IDs that were not retrieved: %s",
-                sorted(unexpected_trial_ids),
-            )
-
-            raise ValueError(
-                "LLM returned an evaluation for an unexpected "
-                "clinical trial."
-            )
-
-        if len(returned_trial_ids) != len(
-            returned_trial_id_set
-        ):
-
-            logger.error(
-                "LLM returned duplicate eligibility evaluations. "
-                "trial_ids=%s",
-                returned_trial_ids,
-            )
-
-            raise ValueError(
-                "LLM returned duplicate clinical trial evaluations."
-            )
-
-        missing_trial_ids = (
-            expected_trial_ids
-            - returned_trial_id_set
-        )
-
-        if missing_trial_ids:
-
-            logger.error(
-                "LLM did not evaluate all retrieved trials. "
-                "missing_trial_ids=%s",
-                sorted(missing_trial_ids),
-            )
-
-            raise ValueError(
-                "LLM did not return an eligibility evaluation for "
-                "every retrieved clinical trial."
-            )
 
     def find_matching_criteria(
         self,
