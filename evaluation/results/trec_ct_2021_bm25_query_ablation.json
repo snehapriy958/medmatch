@@ -1,0 +1,81 @@
+{
+  "dataset": "trec_ct_2021",
+  "split": "all_topics_75",
+  "ablations": {
+    "a_current": {
+      "num_topics": 75,
+      "avg_query_tokens": 95.71,
+      "query_time_seconds": 533.52,
+      "ndcg_at_10": 0.3213,
+      "ndcg_at_10_ci95": [
+        0.263,
+        0.3908
+      ],
+      "recall_at_100": 0.1241,
+      "recall_at_100_ci95": [
+        0.0958,
+        0.1577
+      ],
+      "precision_at_10": 0.184,
+      "precision_at_10_ci95": [
+        0.1373,
+        0.2413
+      ],
+      "recall_at_500": 0.2478,
+      "recall_at_500_ci95": [
+        0.2013,
+        0.2987
+      ]
+    },
+    "b_first_3_sentences": {
+      "num_topics": 75,
+      "avg_query_tokens": 33.4,
+      "query_time_seconds": 234.03,
+      "ndcg_at_10": 0.2392,
+      "ndcg_at_10_ci95": [
+        0.192,
+        0.2886
+      ],
+      "recall_at_100": 0.0996,
+      "recall_at_100_ci95": [
+        0.0782,
+        0.1266
+      ],
+      "precision_at_10": 0.1227,
+      "precision_at_10_ci95": [
+        0.0893,
+        0.164
+      ],
+      "recall_at_500": 0.2216,
+      "recall_at_500_ci95": [
+        0.1811,
+        0.2663
+      ]
+    },
+    "c_dedup_terms": {
+      "num_topics": 75,
+      "avg_query_tokens": 78.67,
+      "query_time_seconds": 426.19,
+      "ndcg_at_10": 0.3943,
+      "ndcg_at_10_ci95": [
+        0.3418,
+        0.4536
+      ],
+      "recall_at_100": 0.172,
+      "recall_at_100_ci95": [
+        0.1399,
+        0.2078
+      ],
+      "precision_at_10": 0.2213,
+      "precision_at_10_ci95": [
+        0.172,
+        0.276
+      ],
+      "recall_at_500": 0.3067,
+      "recall_at_500_ci95": [
+        0.267,
+        0.3515
+      ]
+    }
+  }
+}

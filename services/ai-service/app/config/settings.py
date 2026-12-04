@@ -200,6 +200,23 @@ class Settings(BaseSettings):
         ),
     )
 
+    ENABLE_MEDCPT: bool = Field(
+        default=False,
+        description=(
+            "Enable biomedical MedCPT bi-encoder for dense retrieval."
+        ),
+    )
+
+    MEDCPT_QUERY_ENCODER: str = Field(
+        default="ncbi/MedCPT-Query-Encoder",
+        min_length=1,
+    )
+
+    MEDCPT_ARTICLE_ENCODER: str = Field(
+        default="ncbi/MedCPT-Article-Encoder",
+        min_length=1,
+    )
+
     # ==========================================================
     # Redis
     # ==========================================================

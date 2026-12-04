@@ -1,0 +1,12 @@
+{
+  "dataset": "tiny_fixture",
+  "seed": 42,
+  "dev_ratio": 0.4,
+  "dev_topic_ids": [
+    "2"
+  ],
+  "test_topic_ids": [
+    "1",
+    "3"
+  ]
+}
