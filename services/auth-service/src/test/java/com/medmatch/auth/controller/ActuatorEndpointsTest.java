@@ -1,5 +1,6 @@
 package com.medmatch.auth.controller;
 
+import com.medmatch.auth.security.JwtService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -26,6 +27,9 @@ class ActuatorEndpointsTest {
 
     @MockitoBean
     private DataSource dataSource;
+
+    @MockitoBean
+    private JwtService jwtService;
 
     @Test
     void prometheusEndpoint_isExposedAndReachable() throws Exception {
