@@ -160,7 +160,6 @@ class Settings(BaseSettings):
 
     GOOGLE_API_KEY: str | None = Field(
         default=None,
-        min_length=1,
     )
 
     LLM_MODEL: str = Field(
@@ -479,12 +478,6 @@ class Settings(BaseSettings):
             if "*" in self.TRUSTED_HOSTS:
                 raise ValueError(
                     "TRUSTED_HOSTS must not contain '*' "
-                    "in production."
-                )
-
-            if not self.GOOGLE_API_KEY:
-                raise ValueError(
-                    "GOOGLE_API_KEY must be configured "
                     "in production."
                 )
 
