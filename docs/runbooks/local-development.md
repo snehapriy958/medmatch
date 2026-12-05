@@ -100,7 +100,7 @@ Start all services:
 docker compose up --build
 ```
 
-After the stack is healthy, optionally seed fictional demo data from the repository root with `python scripts/seed_demo_data.py`. The script authenticates as `demo-contact-001@example.com` with password `password123`; it creates additional demo accounts with password `password123`. It uploads trial PDFs and evaluates matches, so configure `GOOGLE_API_KEY` first for this LLM-backed step. These are local demo credentials only; do not reuse them outside a disposable development environment. The seed script requires an existing SYSTEM_ADMIN account matching those credentials.
+After the stack is healthy, optionally seed fictional demo data using the host Python environment and commands in the [README Quickstart](../../README.md#quickstart). In development, the seeder creates the `HOSP001` demo hospital and `demo-contact-001@example.com` SYSTEM_ADMIN account with password `password123` when missing. This bootstrap is disabled outside development, `dev`, and testing environments. The script creates additional demo accounts with password `password123`. With `GOOGLE_API_KEY` blank, it stops after admin bootstrap and skips Gemini-backed PDF extraction and match evaluation; configure a key only when you intend to make live Gemini calls. These credentials are for disposable local demos only.
 
 ---
 

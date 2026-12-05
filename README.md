@@ -41,9 +41,36 @@ openssl rsa -in services/auth-service/src/main/resources/keys/private.pem -pubou
 docker compose up --build
 ```
 
+In Windows PowerShell, if `openssl` is not on `PATH` but Git for Windows is installed, run the two key-generation commands with its bundled executable:
+
+```powershell
+& 'C:\Program Files\Git\usr\bin\openssl.exe' genrsa -out services/auth-service/src/main/resources/keys/private.pem
+& 'C:\Program Files\Git\usr\bin\openssl.exe' rsa -in services/auth-service/src/main/resources/keys/private.pem -pubout -out services/auth-service/src/main/resources/keys/public.pem
+```
+
 The key pair is mounted into both services. Keep `.env` and `private.pem` local; never commit a private key or a populated `.env`. Set `GOOGLE_API_KEY` in `.env` only when using Gemini-backed features. For the demo data step and demo credentials, see [Local development](docs/runbooks/local-development.md). Compose provisions pgvector through the AI-service migration. For health checks and service details, see the runbook.
 
-To load the fictional demo records after the services are healthy, run `python scripts/seed_demo_data.py` from the repository root. The script expects an existing SYSTEM_ADMIN account `demo-contact-001@example.com` with password `password123`; it creates additional demo accounts with password `password123`. This upload-and-evaluate step uses Gemini, so set `GOOGLE_API_KEY` first. These credentials are for disposable local demos only.
+The seeder runs on the host and needs `httpx` and `pymupdf`. Create a local environment and install those two dependencies:
+
+```sh
+python -m venv .venv
+```
+
+On Windows PowerShell:
+
+```powershell
+.venv\Scripts\python.exe -m pip install httpx pymupdf
+.venv\Scripts\python.exe scripts/seed_demo_data.py
+```
+
+On macOS or Linux:
+
+```sh
+.venv/bin/python -m pip install httpx pymupdf
+.venv/bin/python scripts/seed_demo_data.py
+```
+
+The seeder creates the `HOSP001` demo hospital and `demo-contact-001@example.com` SYSTEM_ADMIN account with password `password123` when that account is absent. This bootstrap runs only when `ENVIRONMENT` is `development`, `dev`, or `testing`; the copied `.env.example` sets `development`. The seeder creates additional demo accounts with password `password123`. With `GOOGLE_API_KEY` blank, it stops after admin bootstrap and skips Gemini-backed PDF extraction and match evaluation. Set a real key only if you intend to make live Gemini calls. These credentials are for disposable local demos only.
 
 ## Repository map
 

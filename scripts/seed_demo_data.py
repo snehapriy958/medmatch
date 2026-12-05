@@ -2,7 +2,7 @@
 """Idempotent live seeder for MedMatch hospitals, users, trial PDFs, patients, notes, and matches.
 
 Runs against the live auth-service (http://localhost:8081) and ai-service (http://localhost:8000):
-  1. Authenticates as SYSTEM_ADMIN (admin@test.com).
+  1. Authenticates as the local SYSTEM_ADMIN demo account.
   2. Ensures HOSP001, HOSP002, FORTIS001, and MAYO001 hospitals exist.
   3. Registers diverse users across all roles and hospitals.
   4. Uploads all 13 synthetic trial PDFs into HOSP001 via POST /api/trials/upload + polling
@@ -15,6 +15,8 @@ Runs against the live auth-service (http://localhost:8081) and ai-service (http:
 from __future__ import annotations
 
 import sys
+import os
+import subprocess
 import time
 from pathlib import Path
 from typing import Any
@@ -573,6 +575,70 @@ def login(client: httpx.Client, email: str, password: str = DEFAULT_PASSWORD) ->
     return resp.json()
 
 
+def _local_setting(name: str) -> str:
+    """Read a setting from the process environment or the root .env file."""
+    if name in os.environ:
+        return os.environ[name]
+
+    env_file = REPO_ROOT / ".env"
+    if env_file.is_file():
+        for line in env_file.read_text(encoding="utf-8").splitlines():
+            key, separator, value = line.partition("=")
+            if separator and key.strip() == name:
+                return value.strip().strip("\"'")
+    return ""
+
+
+def bootstrap_demo_admin() -> None:
+    """Create the local demo hospital/admin only in an explicit non-production environment."""
+    environment = _local_setting("ENVIRONMENT").strip().lower()
+    if environment not in {"development", "dev", "testing"}:
+        raise RuntimeError(
+            "The demo administrator is absent. Set ENVIRONMENT=development in .env "
+            "before running the local demo seeder."
+        )
+
+    bootstrap_sql = """
+    INSERT INTO hospitals (id, code, name, address)
+    VALUES (gen_random_uuid(), 'HOSP001', 'Apollo Test Hospital', 'Local synthetic demo tenant')
+    ON CONFLICT (code) DO NOTHING;
+
+    INSERT INTO users (id, email, password, first_name, last_name, hospital_id, role_id)
+    SELECT gen_random_uuid(), 'demo-contact-001@example.com',
+           crypt('password123', gen_salt('bf')), 'Demo', 'Administrator',
+           hospitals.id, roles.id
+    FROM hospitals
+    JOIN roles ON roles.name = 'SYSTEM_ADMIN'
+    WHERE hospitals.code = 'HOSP001'
+    ON CONFLICT (email) DO NOTHING;
+    """
+    command = [
+        "docker",
+        "compose",
+        "-p",
+        REPO_ROOT.name,
+        "exec",
+        "-T",
+        "postgres",
+        "psql",
+        "-U",
+        "postgres",
+        "-d",
+        "medmatch",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-c",
+        bootstrap_sql,
+    ]
+    subprocess.run(
+        command,
+        cwd=REPO_ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+
 def ensure_hospitals(client: httpx.Client, sys_headers: dict[str, str]) -> dict[str, str]:
     resp = client.get(f"{AUTH_BASE}/hospitals", headers=sys_headers)
     resp.raise_for_status()
@@ -821,7 +887,21 @@ def ensure_patients_and_matches(
 
 def main() -> None:
     with httpx.Client(timeout=120.0) as client:
-        sys_auth = login(client, SYSTEM_ADMIN_EMAIL, SYSTEM_ADMIN_PASSWORD)
+        try:
+            sys_auth = login(client, SYSTEM_ADMIN_EMAIL, SYSTEM_ADMIN_PASSWORD)
+        except httpx.HTTPStatusError as error:
+            if error.response.status_code != 401:
+                raise
+            bootstrap_demo_admin()
+            sys_auth = login(client, SYSTEM_ADMIN_EMAIL, SYSTEM_ADMIN_PASSWORD)
+
+        if not _local_setting("GOOGLE_API_KEY").strip():
+            print(
+                "GOOGLE_API_KEY is empty; demo administrator is ready. "
+                "Skipping Gemini-backed PDF seeding and match evaluation."
+            )
+            return
+
         sys_headers = {"Authorization": f"Bearer {sys_auth['accessToken']}"}
 
         hospitals = ensure_hospitals(client, sys_headers)
