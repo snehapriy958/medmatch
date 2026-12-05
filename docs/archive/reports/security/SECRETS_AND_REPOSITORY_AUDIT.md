@@ -42,7 +42,7 @@ The scan identified 5 historical matches, which were subjected to rigorous manua
    - *Verification:* String replacement method call used to strip footer banners from PEM formatted keys. Not a key.
 
 ### 1.3 Gitleaks Allowlist & Result
-All 5 items are legitimate false positives. They were codified into [.gitleaks.toml](../../.gitleaks.toml).
+All 5 items are legitimate false positives. They were codified into [.gitleaks.toml](../../../../.gitleaks.toml).
 - **Commits Scanned:** 80 commits (~8.77 MB).
 - **Actual Leaks Detected:** **0**.
 - **Exit Code:** `0`.

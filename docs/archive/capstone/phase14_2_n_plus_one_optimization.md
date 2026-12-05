@@ -12,11 +12,11 @@
 
 Phase 14.2 implements and empirically benchmarks a targeted query optimization to resolve the synchronous $N+1$ criteria-loading bottleneck (`PERF-05`) established in Phase 14.0 and characterized in Phase 14.1.
 
-The objective is to replace the sequential per-trial query loop in [`MatchingService._get_complete_trial_criteria()`](../../services/ai-service/app/services/matching_service.py#L253-L317) with a set-based, batched database query ([`TrialCriteriaRepository.list_by_trial_ids()`](../../services/ai-service/app/repositories/trial_criteria_repository.py#L46-L72)) using SQL `trial_id IN (...)`, while strictly preserving:
+The objective is to replace the sequential per-trial query loop in [`MatchingService._get_complete_trial_criteria()`](../../../services/ai-service/app/services/matching_service.py#L253-L317) with a set-based, batched database query ([`TrialCriteriaRepository.list_by_trial_ids()`](../../../services/ai-service/app/repositories/trial_criteria_repository.py#L46-L72)) using SQL `trial_id IN (...)`, while strictly preserving:
 - Tenant isolation across hospital boundaries (`hospital_id` scoping)
 - Candidate trial eligibility semantics (`status == 'Recruiting'`)
 - Deterministic criteria and trial ordering (`sorted(trial_ids)` and `criteria_type, id`)
-- Downstream LLM eligibility evaluation prompt structure ([`PromptBuilder`](../../services/ai-service/app/rag/prompt_builder.py#L16-L156))
+- Downstream LLM eligibility evaluation prompt structure ([`PromptBuilder`](../../../services/ai-service/app/rag/prompt_builder.py#L16-L156))
 - Output API response schema and provenance
 - Transaction boundaries, connection pool configuration, and error handling
 
@@ -36,7 +36,7 @@ The Phase 14.1 empirical benchmark established the following frozen baseline for
 
 > [!IMPORTANT]
 > **Preservation of Frozen Phase 14.1 Baseline:**  
-> The Phase 14.1 baseline artifacts ([`results/phase14/benchmark_results.json`](../../results/phase14/benchmark_results.json) and [`docs/capstone/phase14_1_performance_benchmark_report.md`](phase14_1_performance_benchmark_report.md)) remain frozen and unchanged. Cross-run measurements are not artificially mixed; instead, Phase 14.2 evaluates a fresh, controlled same-run before/after benchmark to guarantee strict apples-to-apples validity.
+> The Phase 14.1 baseline artifacts ([`results/phase14/benchmark_results.json`](../../../results/phase14/benchmark_results.json) and [`docs/capstone/phase14_1_performance_benchmark_report.md`](phase14_1_performance_benchmark_report.md)) remain frozen and unchanged. Cross-run measurements are not artificially mixed; instead, Phase 14.2 evaluates a fresh, controlled same-run before/after benchmark to guarantee strict apples-to-apples validity.
 
 ---
 
@@ -45,11 +45,11 @@ The Phase 14.1 empirical benchmark established the following frozen baseline for
 Detailed code audit of the production matching pipeline identified the following execution path:
 
 1. **Candidate Retrieval:**  
-   `MatchingService._retrieve_matching_criteria()` invokes [`MatchingRepository.find_similar_criteria()`](../../services/ai-service/app/repositories/matching_repository.py#L25-L150). This executes a top-$K$ vector similarity search with `t.hospital_id = :hospital_id` and filters by `similarity_threshold`.
+   `MatchingService._retrieve_matching_criteria()` invokes [`MatchingRepository.find_similar_criteria()`](../../../services/ai-service/app/repositories/matching_repository.py#L25-L150). This executes a top-$K$ vector similarity search with `t.hospital_id = :hospital_id` and filters by `similarity_threshold`.
 2. **Trial ID Extraction:**  
    `MatchingService._get_retrieved_trial_ids()` extracts a deduplicated `set[str]` of candidate trial IDs (5 trials in the representative benchmark).
 3. **The $N+1$ Query Loop:**  
-   In [`MatchingService._get_complete_trial_criteria()`](../../services/ai-service/app/services/matching_service.py#L253-L293), the code iterated sequentially over `sorted(trial_ids)`:
+   In [`MatchingService._get_complete_trial_criteria()`](../../../services/ai-service/app/services/matching_service.py#L253-L293), the code iterated sequentially over `sorted(trial_ids)`:
    ```python
    for trial_id in sorted(trial_ids):
        criteria = self.trial_criteria_repository.list_by_trial(UUID(trial_id))
@@ -67,12 +67,12 @@ Detailed code audit of the production matching pipeline identified the following
 The optimization replaces the sequential loop with a single set-based batched SQL query:
 
 1. **Repository Method:**  
-   Introduce [`TrialCriteriaRepository.list_by_trial_ids()`](../../services/ai-service/app/repositories/trial_criteria_repository.py#L46-L72) accepting `trial_ids: Sequence[UUID]`.
+   Introduce [`TrialCriteriaRepository.list_by_trial_ids()`](../../../services/ai-service/app/repositories/trial_criteria_repository.py#L46-L72) accepting `trial_ids: Sequence[UUID]`.
    - Filters using `TrialCriteria.trial_id.in_(trial_ids)`.
    - Explicitly adds `noload(TrialCriteria.trial)` and `noload(TrialCriteria.embedding)` to prevent unneeded eager selectin loads.
    - Orders deterministically by `TrialCriteria.trial_id, TrialCriteria.criteria_type, TrialCriteria.id`.
 2. **Service-Level Deterministic Grouping:**  
-   In [`MatchingService._get_complete_trial_criteria()`](../../services/ai-service/app/services/matching_service.py#L253-L317):
+   In [`MatchingService._get_complete_trial_criteria()`](../../../services/ai-service/app/services/matching_service.py#L253-L317):
    - Check if `list_by_trial_ids` exists on the repository (ensuring backward compatibility for test mocks).
    - Execute the single batched query.
    - Group records in Python into a dictionary `criteria_by_trial: dict[str, list[dict]]` initialized with keys `sorted(trial_ids)`.
@@ -195,9 +195,9 @@ The frozen Phase 14.1 reference values and the fresh Phase 14.2 same-run baselin
 Multi-tenant hospital isolation is verified within its exact production architectural boundary:
 
 1. **Production Upstream Scoping:**  
-   In the production matching workflow, candidate trials are discovered exclusively through [`MatchingRepository.find_similar_criteria()`](../../services/ai-service/app/repositories/matching_repository.py#L68-L74), which strictly filters `trials.hospital_id = :hospital_id`. Candidate IDs entering `_get_complete_trial_criteria()` are guaranteed to belong to the authenticated hospital.
+   In the production matching workflow, candidate trials are discovered exclusively through [`MatchingRepository.find_similar_criteria()`](../../../services/ai-service/app/repositories/matching_repository.py#L68-L74), which strictly filters `trials.hospital_id = :hospital_id`. Candidate IDs entering `_get_complete_trial_criteria()` are guaranteed to belong to the authenticated hospital.
 2. **Repository Boundary Clarification:**  
-   [`TrialCriteriaRepository.list_by_trial_ids(trial_ids)`](../../services/ai-service/app/repositories/trial_criteria_repository.py#L46-L72) executes `WHERE trial_criteria.trial_id IN (:trial_ids)`. It does not independently re-join `trials` to filter `hospital_id`.
+   [`TrialCriteriaRepository.list_by_trial_ids(trial_ids)`](../../../services/ai-service/app/repositories/trial_criteria_repository.py#L46-L72) executes `WHERE trial_criteria.trial_id IN (:trial_ids)`. It does not independently re-join `trials` to filter `hospital_id`.
    *Safety Claim Boundary:* Tenant safety is guaranteed because the production caller (`MatchingService`) strictly passes tenant-scoped candidate trial IDs. Arbitrary callers passing arbitrary cross-tenant trial IDs directly to `list_by_trial_ids()` would retrieve criteria for those IDs.
 3. **Relational Isolation:**  
    Foreign key integrity `trial_criteria.trial_id -> trials.id ON DELETE CASCADE` ensures criteria rows permanently belong to their respective trial.

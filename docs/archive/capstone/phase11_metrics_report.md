@@ -71,7 +71,7 @@ Evaluated across three trial classes ($\mathcal{C} = \{\text{ELIGIBLE}, \text{IN
 
 ## 3. Observed Development-Fixture Metrics (E0–E4)
 
-The table below reports exact observed values produced by running [`scripts/run_phase11_pipeline.py`](../../scripts/run_phase11_pipeline.py) against the local development test fixture ($n=6$ patient encounters, $1$ trial protocol, $48$ criterion evaluations):
+The table below reports exact observed values produced by running [`scripts/run_phase11_pipeline.py`](../../../scripts/run_phase11_pipeline.py) against the local development test fixture ($n=6$ patient encounters, $1$ trial protocol, $48$ criterion evaluations):
 
 > [!NOTE]
 > **DEVELOPMENT-FIXTURE OBSERVATION ONLY:**  

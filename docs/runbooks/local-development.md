@@ -79,63 +79,16 @@ cd MedMatch
 
 # 6. Environment Configuration
 
-MedMatch uses environment variables for configuration.
+From the repository root, copy the safe example file and generate a local RS256 key pair. Keep `.env` and the private key local; `.gitignore` excludes them.
 
-Create environment files:
-
-```
-.env
-```
-
-Required configurations:
-
----
-
-## Database
-
-```
-DATABASE_HOST
-
-DATABASE_PORT
-
-DATABASE_NAME
-
-DATABASE_USERNAME
-
-DATABASE_PASSWORD
+```bash
+cp .env.example .env
+mkdir -p services/auth-service/src/main/resources/keys
+openssl genrsa -out services/auth-service/src/main/resources/keys/private.pem 2048
+openssl rsa -in services/auth-service/src/main/resources/keys/private.pem -pubout -out services/auth-service/src/main/resources/keys/public.pem
 ```
 
----
-
-## Redis
-
-```
-REDIS_HOST
-
-REDIS_PORT
-```
-
----
-
-## Authentication
-
-```
-JWT_PUBLIC_KEY
-
-JWT_PRIVATE_KEY
-```
-
----
-
-## AI Service
-
-```
-AI_SERVICE_URL
-
-LLM_API_KEY
-```
-
----
+Set `GOOGLE_API_KEY` in `.env` only if using LLM backed eligibility reasoning. Do not paste real keys into documentation or commit them. The example lists the AI service settings, Compose interpolation variables, frontend API base URLs, and optional evaluation-provider settings.
 
 # 7. Running With Docker Compose
 
@@ -158,8 +111,8 @@ Expected services:
 | Frontend | 5173 |
 | Spring Boot Backend | 8081 |
 | FastAPI AI Service | 8000 |
-| PostgreSQL | 5434 |
-| Redis | 6379 |
+| PostgreSQL | 5434 (host) / 5432 (container) |
+| Redis | 6380 (host) / 6379 (container) |
 
 ---
 
@@ -174,15 +127,12 @@ docker compose ps
 Expected:
 
 ```
-medmatch-ui
-
+medmatch-frontend
 medmatch-auth
-
 medmatch-ai
-
 medmatch-worker
-
 medmatch-postgres
+medmatch-redis
 
 medmatch-redis
 ```

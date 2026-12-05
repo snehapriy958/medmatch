@@ -47,7 +47,7 @@ An audit of the software contracts established across Phases 2 through 11 reveal
 
 ## 3. Production Service Architecture Audit (`services/`)
 
-Inspection of the current production AI service ([`services/ai-service/app/services/matching_service.py`](../../services/ai-service/app/services/matching_service.py), [`services/ai-service/app/services/prompt_builder.py`](../../services/ai-service/app/rag/prompt_builder.py), and [`services/ai-service/app/services/llm_service.py`](../../services/ai-service/app/services/llm_service.py)) identified several concrete clinical safety risks in the production implementation:
+Inspection of the current production AI service ([`services/ai-service/app/services/matching_service.py`](../../../services/ai-service/app/services/matching_service.py), [`services/ai-service/app/services/prompt_builder.py`](../../../services/ai-service/app/rag/prompt_builder.py), and [`services/ai-service/app/services/llm_service.py`](../../../services/ai-service/app/services/llm_service.py)) identified several concrete clinical safety risks in the production implementation:
 
 ```text
 +----------------------------------------------------------------------------------------------------+

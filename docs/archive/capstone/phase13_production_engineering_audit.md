@@ -75,9 +75,9 @@ The root `docker-compose.yml` orchestrates 8 services:
 ## 4. Kubernetes Manifest Audit
 
 ### 4.1 Topology & Ingress
-- Entry Point: Root [kustomization.yaml](../../kustomization.yaml).
-- Deprecated: [infra/kubernetes/kustomization.yaml](../../infra/kubernetes/kustomization.yaml) (retained with explanation).
-- Orphan: [infra/k8s/worker-deployment.yaml](../../infra/k8s/worker-deployment.yaml) (0-byte empty file).
+- Entry Point: Root [kustomization.yaml](../../../kustomization.yaml).
+- Deprecated: [infra/kubernetes/kustomization.yaml](../../../infra/kubernetes/kustomization.yaml) (retained with explanation).
+- Orphan: [infra/k8s/worker-deployment.yaml](../../../infra/k8s/worker-deployment.yaml) (0-byte empty file).
 
 ### 4.2 Critical Findings
 1. **NetworkPolicy Outbound & Cross-Pod Blockade (Critical)**:

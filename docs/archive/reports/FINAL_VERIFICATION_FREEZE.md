@@ -183,5 +183,5 @@ NEEDS_REVIEW      |    0     |     0      |      9
 4. [reports/CLINICAL_MATCHING_EVALUATION.md](CLINICAL_MATCHING_EVALUATION.md) — Detailed 30-case clinical evaluation report.
 5. [reports/SECURITY_RISK_REGISTER.md](SECURITY_RISK_REGISTER.md) — Formal DevSecOps risk register (SEC-01 through SEC-06).
 6. [reports/RELIABILITY_TEST_REPORT.md](RELIABILITY_TEST_REPORT.md) — Live staging fault injection and resilience report.
-7. [evaluation/run_expanded_evaluation.py](../evaluation/run_expanded_evaluation.py) — Reproducible benchmark runner.
-8. [tests/reliability/test_live_reliability.py](../tests/reliability/test_live_reliability.py) — 7-check live staging resilience test suite.
+7. [evaluation/run_expanded_evaluation.py](../../../evaluation/run_expanded_evaluation.py) — Reproducible benchmark runner.
+8. [tests/reliability/test_live_reliability.py](../../../tests/reliability/test_live_reliability.py) — 7-check live staging resilience test suite.

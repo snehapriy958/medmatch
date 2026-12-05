@@ -8,7 +8,7 @@
 
 ## 1. Reproducibility Manifest
 
-Every execution of the Phase 11 pipeline produces a frozen, machine-readable manifest at [`results/phase11/experiment_manifest.json`](../../results/phase11/experiment_manifest.json).
+Every execution of the Phase 11 pipeline produces a frozen, machine-readable manifest at [`results/phase11/experiment_manifest.json`](../../../results/phase11/experiment_manifest.json).
 
 ```json
 {
@@ -42,7 +42,7 @@ Every execution of the Phase 11 pipeline produces a frozen, machine-readable man
 
 ## 3. Dataset Integrity & Cryptographic Hashes
 
-All input dataset files used in Phase 11 must match the SHA-256 hashes recorded in [`data/manifests/checksums.sha256`](../../data/manifests/checksums.sha256):
+All input dataset files used in Phase 11 must match the SHA-256 hashes recorded in [`data/manifests/checksums.sha256`](../../../data/manifests/checksums.sha256):
 
 | File Path | SHA-256 Checksum | Purpose |
 |:---|:---|:---|

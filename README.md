@@ -31,13 +31,16 @@ flowchart LR
 
 ## Quickstart
 
-With Docker Compose available and the required local environment configured, start the stack from the repository root:
+With Docker Compose and OpenSSL available, prepare `.env` and the local signing keys by following [Local development](docs/runbooks/local-development.md). Then start the stack from the repository root. The environment example is [`.env.example`](.env.example).
+
+```sh
+After preparing `.env` and the local signing keys as described in the runbook, start the stack:
 
 ```sh
 docker compose up --build
 ```
 
-The command uses the services declared in [`docker-compose.yml`](docker-compose.yml). See [Local development](docs/runbooks/local-development.md) for setup and configuration details.
+The command uses the services declared in [`docker-compose.yml`](docker-compose.yml). For health checks, test commands, and service details, see [Local development](docs/runbooks/local-development.md).
 
 ## Repository map
 
@@ -45,8 +48,8 @@ The command uses the services declared in [`docker-compose.yml`](docker-compose.
 - `services/auth-service/` contains the Spring Boot identity and hospital-tenant service.
 - `frontend/medmatch-ui/` contains the React clinician and administrator interface.
 - `evaluation/` contains benchmark loaders, evaluation code, and committed result artifacts.
-- `docs/` contains architecture decisions, retrieval design, deployment guidance, and the demo script.
-- `infra/` and `k8s/` contain local proxy and Kubernetes deployment configuration.
+- `docs/` contains current architecture, retrieval, deployment, API, and demo guidance; [docs index](docs/README.md) is the entry point. Historical capstone and audit reports are under `docs/archive/`.
+- `infra/` contains Docker, monitoring, and Kubernetes deployment configuration.
 - `scripts/` contains repository validation and data-generation utilities.
 
 ## Design decisions
@@ -80,3 +83,9 @@ The command uses the services declared in [`docker-compose.yml`](docker-compose.
 - Docker Compose development stack.
 
 More detail: [retrieval design](docs/RETRIEVAL_DESIGN.md), [evaluation methodology and outputs](evaluation/README.md), and the [demo script](docs/DEMO.md).
+
+
+## Demo media
+
+- Screenshots: _Placeholder — add reviewed application screenshots before publication._
+- Demo video: _Placeholder — add a recorded walkthrough link before publication._

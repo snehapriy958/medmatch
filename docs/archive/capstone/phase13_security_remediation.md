@@ -74,14 +74,14 @@ Enforces zero-secret footprint in repository source control. In production, Kube
 Permissive wildcard routing in Spring Security configuration intended for local testing.
 
 #### Remediation
-- Updated [SecurityConfig.java](../../services/auth-service/src/main/java/com/medmatch/auth/security/SecurityConfig.java):
+- Updated [SecurityConfig.java](../../../services/auth-service/src/main/java/com/medmatch/auth/security/SecurityConfig.java):
   - Permitted anonymously ONLY the minimum necessary endpoints for health and monitoring:
     - `/actuator/health`
     - `/actuator/health/**`
     - `/actuator/info`
     - `/actuator/prometheus`
   - Restricted all remaining actuator endpoints (`/actuator/**`, including `/env`, `/beans`, `/mappings`, `/heapdump`) to authenticated users with role `SYSTEM_ADMIN`.
-- Updated [application-production.yml](../../services/auth-service/src/main/resources/application-production.yml):
+- Updated [application-production.yml](../../../services/auth-service/src/main/resources/application-production.yml):
   - Set `management.endpoint.health.show-details: when_authorized`.
   - Restricted exposed endpoints via `management.endpoints.web.exposure.include: health,info,prometheus`.
 
@@ -103,9 +103,9 @@ Prevents reconnaissance and information disclosure attacks against Spring Boot i
 Route defined in isolation without authentication guard or tenant tracking integration; unrouted endpoint file.
 
 #### Remediation
-- **Tenant Registry**: Created [task_registry.py](../../services/ai-service/app/services/task_registry.py) providing `record_task_tenant(task_id, hospital_id)` and `get_task_tenant(task_id)`. Employs Redis with fallback to an in-memory bounded LRU cache for resilience during Redis offline/test mode.
-- **Task Dispatch Hook**: Updated [trial.py](../../services/ai-service/app/api/routes/trial.py) to immediately record the initiating hospital tenant ID upon task submission. Updated [celery/tasks.py](../../services/ai-service/app/celery/tasks.py) to return `hospital_id` in the task result dictionary.
-- **Route Hardening**: Updated [tasks.py](../../services/ai-service/app/api/routes/tasks.py):
+- **Tenant Registry**: Created [task_registry.py](../../../services/ai-service/app/services/task_registry.py) providing `record_task_tenant(task_id, hospital_id)` and `get_task_tenant(task_id)`. Employs Redis with fallback to an in-memory bounded LRU cache for resilience during Redis offline/test mode.
+- **Task Dispatch Hook**: Updated [trial.py](../../../services/ai-service/app/api/routes/trial.py) to immediately record the initiating hospital tenant ID upon task submission. Updated [celery/tasks.py](../../../services/ai-service/app/celery/tasks.py) to return `hospital_id` in the task result dictionary.
+- **Route Hardening**: Updated [tasks.py](../../../services/ai-service/app/api/routes/tasks.py):
   - Injected `get_current_user` and `get_current_hospital_id` dependencies.
   - Returns HTTP 404 (`Task not found`) if task ID has no recorded tenant or does not exist in Celery.
   - Returns HTTP 403 (`Forbidden: cross-tenant task access`) if requesting tenant does not match the owning hospital tenant.
@@ -116,7 +116,7 @@ Route defined in isolation without authentication guard or tenant tracking integ
 Eliminates cross-tenant data leakage and reconnaissance. Enforces strict multi-tenant authorization barriers on asynchronous task polling.
 
 #### Tests Executed
-- Created [test_task_security.py](../../services/ai-service/tests/test_task_security.py):
+- Created [test_task_security.py](../../../services/ai-service/tests/test_task_security.py):
   1. `test_task_status_unauthenticated`: Validates 401 when no token is passed.
   2. `test_task_status_same_tenant_success`: Validates 200 and sanitized result for same-tenant caller.
   3. `test_task_status_cross_tenant_forbidden`: Validates 403 when hospital A queries hospital B's task.
@@ -135,16 +135,16 @@ Redis was deployed without password authentication (`--requirepass` omitted), al
 Default unauthenticated deployment configuration for dev/compose environments.
 
 #### Remediation
-- **FastAPI / Celery Settings**: Updated [settings.py](../../services/ai-service/app/config/settings.py) to add `REDIS_PASSWORD`. Added `configure_redis_authentication` model validator that dynamically injects URL-encoded credentials (`quote(pw, safe="")`) into `REDIS_URL`, `CELERY_BROKER_URL`, and `CELERY_RESULT_BACKEND` when `REDIS_PASSWORD` is supplied.
-- **Redis Client**: Updated [redis.py](../../services/ai-service/app/cache/redis.py) to pass `password=settings.REDIS_PASSWORD` explicitly to `redis.from_url`.
-- **Docker Compose**: Updated [docker-compose.yml](../../docker-compose.yml) with conditional password support: launches `redis-server --requirepass` if `REDIS_PASSWORD` is set, and uses authenticated healthcheck (`redis-cli -a`). Injected `REDIS_PASSWORD` into `ai-service` and `celery-worker`.
-- **Kubernetes**: Updated [redis-statefulset.yaml](../../infra/kubernetes/redis/redis-statefulset.yaml), [ai-service/deployment.yaml](../../infra/kubernetes/ai-service/deployment.yaml), and [worker/deployment.yaml](../../infra/kubernetes/worker/deployment.yaml) to consume `REDIS_PASSWORD` via `secretKeyRef` (with `optional: true` for zero-friction local/offline fallback).
+- **FastAPI / Celery Settings**: Updated [settings.py](../../../services/ai-service/app/config/settings.py) to add `REDIS_PASSWORD`. Added `configure_redis_authentication` model validator that dynamically injects URL-encoded credentials (`quote(pw, safe="")`) into `REDIS_URL`, `CELERY_BROKER_URL`, and `CELERY_RESULT_BACKEND` when `REDIS_PASSWORD` is supplied.
+- **Redis Client**: Updated [redis.py](../../../services/ai-service/app/cache/redis.py) to pass `password=settings.REDIS_PASSWORD` explicitly to `redis.from_url`.
+- **Docker Compose**: Updated [docker-compose.yml](../../../docker-compose.yml) with conditional password support: launches `redis-server --requirepass` if `REDIS_PASSWORD` is set, and uses authenticated healthcheck (`redis-cli -a`). Injected `REDIS_PASSWORD` into `ai-service` and `celery-worker`.
+- **Kubernetes**: Updated [redis-statefulset.yaml](../../../infra/kubernetes/redis/redis-statefulset.yaml), [ai-service/deployment.yaml](../../../infra/kubernetes/ai-service/deployment.yaml), and [worker/deployment.yaml](../../../infra/kubernetes/worker/deployment.yaml) to consume `REDIS_PASSWORD` via `secretKeyRef` (with `optional: true` for zero-friction local/offline fallback).
 
 #### Security Rationale
 Restricts Redis access to authenticated services, mitigating unauthorized data tampering, unauthorized cache reading, or remote code execution via Celery task poisoning.
 
 #### Tests Executed
-- Created [test_redis_config.py](../../services/ai-service/tests/test_redis_config.py):
+- Created [test_redis_config.py](../../../services/ai-service/tests/test_redis_config.py):
   1. `test_redis_config_without_password`: Verifies clean URL formatting when password is empty.
   2. `test_redis_config_with_password`: Verifies safe URL encoding of passwords with special characters.
   3. `test_redis_config_with_existing_creds_in_url`: Prevents double-injection.
@@ -166,10 +166,10 @@ Arbitrary `print` and `System.out.println` statements logged sensitive internal 
 Temporary debugging artifacts left in production service paths.
 
 #### Remediation
-- Removed all debug `print` statements from [deps.py](../../services/ai-service/app/api/deps.py).
-- Removed route tracing print statements from [trial.py](../../services/ai-service/app/api/routes/trial.py).
-- Removed commit/flush print statements from [trial_service.py](../../services/ai-service/app/services/trial_service.py).
-- Removed `LOGIN USER FOUND`, `LOGIN USER ID`, `LOGIN HOSPITAL ID`, and `PASSWORD MATCH RESULT` print statements from [AuthServiceImpl.java](../../services/auth-service/src/main/java/com/medmatch/auth/service/AuthServiceImpl.java).
+- Removed all debug `print` statements from [deps.py](../../../services/ai-service/app/api/deps.py).
+- Removed route tracing print statements from [trial.py](../../../services/ai-service/app/api/routes/trial.py).
+- Removed commit/flush print statements from [trial_service.py](../../../services/ai-service/app/services/trial_service.py).
+- Removed `LOGIN USER FOUND`, `LOGIN USER ID`, `LOGIN HOSPITAL ID`, and `PASSWORD MATCH RESULT` print statements from [AuthServiceImpl.java](../../../services/auth-service/src/main/java/com/medmatch/auth/service/AuthServiceImpl.java).
 - Adjusted Hibernate logging to `WARN` in `application.yml` and `application-production.yml`. Structured HIPAA audit logging (`auditService.createAuditLog`) was preserved intact.
 
 #### Security Rationale
@@ -186,7 +186,7 @@ No `.dockerignore` files existed in the repository. As a result, `docker build` 
 Absence of build-context exclusion rules.
 
 #### Remediation
-- Created root [.dockerignore](../../.dockerignore) excluding:
+- Created root [.dockerignore](../../../.dockerignore) excluding:
   - Version control (`.git/`)
   - Environment and secrets (`.env*`, `**/secrets.yaml`)
   - Cryptographic keys (`**/*.pem`, `**/*.key`, `**/*.pk8`, preserving only necessary public keys)
@@ -220,7 +220,7 @@ Minimizes Docker build context transfer time, protects secrets from being accide
 
 ### Secret Scan & Hygiene Distinction
 - **A. Tracked Git Repository Content**: Thoroughly audited via `git ls-files` and `git grep`. Zero PEM private keys, zero real API keys, zero production passwords, and zero production connection strings are tracked in the Git repository or index. Only sanitized example templates (`secrets.yaml.example`, `.env.example`) and CI scanning patterns exist in tracked files.
-- **B. Local Working-Tree Files**: Local untracked files intentionally excluded by `.gitignore` (such as local development RSA key pairs in `src/main/resources/keys/private.pem` or developer `.env` files) may exist in the developer's working tree outside Git to support local offline development. These files are strictly excluded from Docker build contexts by [.dockerignore](../../.dockerignore) and excluded from version control by [.gitignore](../../.gitignore).
+- **B. Local Working-Tree Files**: Local untracked files intentionally excluded by `.gitignore` (such as local development RSA key pairs in `src/main/resources/keys/private.pem` or developer `.env` files) may exist in the developer's working tree outside Git to support local offline development. These files are strictly excluded from Docker build contexts by [.dockerignore](../../../.dockerignore) and excluded from version control by [.gitignore](../../../.gitignore).
 
 ---
 

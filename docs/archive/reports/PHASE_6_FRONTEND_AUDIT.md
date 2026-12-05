@@ -44,7 +44,7 @@ flowchart TD
 During Phase 1 codebase discovery, an integration gap was identified: `vite.config.ts` lacked a `server.proxy` configuration. While Docker Compose routed requests through Nginx (`infra/docker/nginx.conf`), developers running the local development workflow (`npm run dev`) suffered broken API connections (HTTP 404) because direct browser calls to `/api` hit the Vite asset server rather than the backend services.
 
 ### 2.2 Applied Production Hardening
-Configured dual-upstream reverse proxying in [vite.config.ts](../frontend/medmatch-ui/vite.config.ts):
+Configured dual-upstream reverse proxying in [vite.config.ts](../../../frontend/medmatch-ui/vite.config.ts):
 ```typescript
 export default defineConfig({
   plugins: [

@@ -78,7 +78,7 @@ flowchart TD
 - **Description:** Evaluates the isolated contribution of the Phase 4 structured `PatientClinicalProfile` while holding retrieval and reasoning non-augmented.
 - **Input Representation:** Structured patient entity (`demographics`, `clinical_facts`, temporal offsets, assertion states).
 - **Candidate Discovery:** Dense vector retrieval (identical candidate pool to E0).
-- **Reasoning Component:** Non-RAG eligibility reasoner ([`NonRAGExperimentRunner`](../../scripts/nonrag_experiment.py)).
+- **Reasoning Component:** Non-RAG eligibility reasoner ([`NonRAGExperimentRunner`](../../../scripts/nonrag_experiment.py)).
 - **Evidence Augmentation:** Prohibited (strict anti-leakage checks reject any retrieved passages or ranking scores).
 - **Configuration Contract:**
   ```json
@@ -92,10 +92,10 @@ flowchart TD
   ```
 
 ### 3.3. E2 — Dense RAG
-- **Description:** RAG pipeline pairing structured profiles with the actual Phase 5 [`DenseRetriever`](../../scripts/retrieval_engine.py#L177).
+- **Description:** RAG pipeline pairing structured profiles with the actual Phase 5 [`DenseRetriever`](../../../scripts/retrieval_engine.py#L177).
 - **Input Representation:** Structured patient profile.
 - **Candidate Discovery:** Dense vector similarity (`cosine_similarity`).
-- **Reasoning Component:** Phase 6 evidence-grounded reasoner ([`RAGExperimentRunner.create_dense_rag()`](../../scripts/rag_experiment.py#L107)).
+- **Reasoning Component:** Phase 6 evidence-grounded reasoner ([`RAGExperimentRunner.create_dense_rag()`](../../../scripts/rag_experiment.py#L107)).
 - **Evidence Augmentation:** Retrieved trial protocol summary, rank, score, and source URI passed into criterion reasoning context to resolve ambiguous requirements.
 - **Configuration Contract:**
   ```json
@@ -109,7 +109,7 @@ flowchart TD
   ```
 
 ### 3.4. E3 — Hybrid RAG
-- **Description:** Hybrid RAG pipeline pairing structured profiles with the actual Phase 5 [`HybridRRFRetriever`](../../scripts/retrieval_engine.py#L319).
+- **Description:** Hybrid RAG pipeline pairing structured profiles with the actual Phase 5 [`HybridRRFRetriever`](../../../scripts/retrieval_engine.py#L319).
 - **Input Representation:** Structured patient profile.
 - **Candidate Discovery:** Reciprocal Rank Fusion of dense embeddings and Okapi BM25 scores ($k_{\text{rrf}} = 60$).
 - **Reasoning Component:** Phase 6 evidence-grounded reasoner.
@@ -129,9 +129,9 @@ flowchart TD
   ```
 
 ### 3.5. E4 — RAG + Reranking
-- **Description:** Two-stage retrieval-augmented pipeline using the actual Phase 5 [`RerankingRetriever`](../../scripts/retrieval_engine.py#L481).
+- **Description:** Two-stage retrieval-augmented pipeline using the actual Phase 5 [`RerankingRetriever`](../../../scripts/retrieval_engine.py#L481).
 - **Input Representation:** Structured patient profile.
-- **Candidate Discovery:** Hybrid candidate generation with pool multiplier $=2$ ($2 \times \text{top\_k}$ candidates retrieved) followed by [`ClinicalOverlapReranker`](../../scripts/retrieval_engine.py#L424) concept scoring.
+- **Candidate Discovery:** Hybrid candidate generation with pool multiplier $=2$ ($2 \times \text{top\_k}$ candidates retrieved) followed by [`ClinicalOverlapReranker`](../../../scripts/retrieval_engine.py#L424) concept scoring.
 - **Reasoning Component:** Phase 6 evidence-grounded reasoner.
 - **Evidence Augmentation:** Top reranked trial evidence with rerank scores and original ranks.
 - **Configuration Contract:**
@@ -168,7 +168,7 @@ To prevent confounding between experiments, all variables are held strictly inva
 ## 5. Anti-Leakage Isolation & Defensive Boundaries
 
 1. **Non-RAG Boundary (E0, E1):**
-   - The [`NonRAGExperimentRunner.assert_no_retrieval_leakage()`](../../scripts/nonrag_experiment.py#L52) guardrail actively inspects all inputs. If any forbidden retrieval key (`retrieved_evidence`, `retrieval_rank`, `retrieval_score`, `retrieval_method`, `bm25_score`) is detected, execution aborts with `InformationLeakageError`.
+   - The [`NonRAGExperimentRunner.assert_no_retrieval_leakage()`](../../../scripts/nonrag_experiment.py#L52) guardrail actively inspects all inputs. If any forbidden retrieval key (`retrieved_evidence`, `retrieval_rank`, `retrieval_score`, `retrieval_method`, `bm25_score`) is detected, execution aborts with `InformationLeakageError`.
 2. **Ground Truth Boundary (All Systems):**
    - Gold trial-level labels and criterion ground-truth labels are never passed into any retrieval or reasoning function.
-   - Ground truth is strictly restricted to [`EvaluationMetricsEngine`](../../scripts/evaluation_metrics.py#L32) evaluation routines after predictions are fully generated.
+   - Ground truth is strictly restricted to [`EvaluationMetricsEngine`](../../../scripts/evaluation_metrics.py#L32) evaluation routines after predictions are fully generated.

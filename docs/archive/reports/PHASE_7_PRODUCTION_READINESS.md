@@ -60,16 +60,16 @@ During codebase inspection, `services/ai-service/app/tasks/` was found to contai
 
 The `infra/k8s/` suite provides declarative, production-grade manifests:
 
-1. [ai-service-deployment.yaml](../infra/k8s/ai-service-deployment.yaml):
+1. [ai-service-deployment.yaml](../../../infra/k8s/ai-service-deployment.yaml):
    - **Replicas:** 2 pods with Horizontal Pod Autoscaler (HPA) targeting 70% CPU utilization.
    - **Probes:**
      - Liveness: `GET /api/health/live` (port 8000, 10s interval).
      - Readiness: `GET /api/health/ready` (port 8000, verifies DB schema version, pgvector, Redis, and upload storage).
    - **Resource Allocations:** Requests: 500m CPU / 1Gi RAM; Limits: 2000m CPU / 2Gi RAM.
-2. [auth-service-deployment.yaml](../infra/k8s/auth-service-deployment.yaml):
+2. [auth-service-deployment.yaml](../../../infra/k8s/auth-service-deployment.yaml):
    - **Replicas:** 2 pods with Spring Boot Actuator liveness/readiness probes (`/actuator/health/liveness`, `/actuator/health/readiness`).
    - **Resource Allocations:** Requests: 500m CPU / 512Mi RAM; Limits: 1500m CPU / 1536Mi RAM.
-3. [worker-deployment.yaml](../infra/k8s/worker-deployment.yaml):
+3. [worker-deployment.yaml](../../../infra/k8s/worker-deployment.yaml):
    - **Worker Pods:** Celery consumer pool configured with concurrency of 2 workers per pod.
    - Shared persistent storage access via `PersistentVolumeClaim: medmatch-uploads-pvc`.
 
