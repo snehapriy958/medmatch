@@ -122,6 +122,19 @@ def main() -> int:
     ok &= emit("small-tenant mean rows after fix", f"{fixed_mode['mean_returned_rows']:.0f}", hnsw_name, "filtered_5_hospital_benchmark.hospitals.HOSP_02.modes.hnsw_forced_iter_relaxed_order.mean_returned_rows", fixed_mode["mean_returned_rows"])
     ok &= emit("small-tenant Recall@100 after fix", f"{fixed_mode['recall_at_100_vs_exact']:.4f}", hnsw_name, "filtered_5_hospital_benchmark.hospitals.HOSP_02.modes.hnsw_forced_iter_relaxed_order.recall_at_100_vs_exact", fixed_mode["recall_at_100_vs_exact"])
 
+    scaling = next(row for row in hnsw["scaling_benchmark"] if row["corpus_size"] == 375580)
+    exact_p50 = scaling["exact_scan_latency_ms"]["p50_ms"]
+    ef100 = scaling["ef_search_sweep"]["100"]
+    hnsw_p50 = ef100["latency_ms"]["p50_ms"]
+    hnsw_recall_at_10 = ef100["recall_at_10_vs_exact"]
+    dense_production = production["runs"]["production_dense"]["retrieval"]["ndcg_at_10"]
+    hybrid_production = production["runs"]["production_hybrid"]["retrieval"]["ndcg_at_10"]
+    ok &= emit("production hybrid nDCG@10 headline", f"{dense_production:.3f} to {hybrid_production:.3f}", production_name, "runs.production_dense.retrieval.ndcg_at_10 -> runs.production_hybrid.retrieval.ndcg_at_10 (rounded to 3 decimals)", {"dense": dense_production, "hybrid": hybrid_production})
+    ok &= emit("HNSW scaling corpus", "375,580 vectors", hnsw_name, "scaling_benchmark[corpus_size=375580].corpus_size", scaling["corpus_size"])
+    ok &= emit("HNSW exact-scan median latency", f"{exact_p50:.0f} ms", hnsw_name, "scaling_benchmark[corpus_size=375580].exact_scan_latency_ms.p50_ms", exact_p50)
+    ok &= emit("HNSW ef_search=100 median latency", f"{hnsw_p50:.1f} ms", hnsw_name, "scaling_benchmark[corpus_size=375580].ef_search_sweep.100.latency_ms.p50_ms", hnsw_p50)
+    ok &= emit("HNSW ef_search=100 Recall@10", f"{hnsw_recall_at_10:.3f}", hnsw_name, "scaling_benchmark[corpus_size=375580].ef_search_sweep.100.recall_at_10_vs_exact", hnsw_recall_at_10)
+
     literal_tokens = set(re.findall(r"(?<![A-Za-z0-9])\d[\d,]*(?:\.\d+)?%?", README))
     documented_tokens = {
         "10", "100", "95%", "2021", "2016", f"{corpus:,}", str(dev_topics), str(test_topics),
@@ -131,7 +144,9 @@ def main() -> int:
         f"{trec_stage2['stage2_isolated']['verdict_metrics']['abstention_rate']*100:.1f}%",
         f"{sigir_test['stage2_isolated']['verdict_metrics']['abstention_rate']*100:.1f}%",
         str(false_eligible), str(not_eligible),
+        f"{dense_production:.3f}", f"{hybrid_production:.3f}",
         f"{selected_row['est_cpu_sec_per_query_at_2_66_pps']:.2f}", f"{cross_ablation['rate_pairs_per_sec']:.2f}",
+        f"{exact_p50:.0f}", f"{hnsw_p50:.1f}", f"{hnsw_recall_at_10:.3f}",
         "0.97", f"{failed_mode['recall_at_100_vs_exact']:.4f}",
         f"{fixed_mode['mean_returned_rows']:.0f}", f"{fixed_mode['recall_at_100_vs_exact']:.4f}",
     }
