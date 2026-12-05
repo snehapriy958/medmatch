@@ -12,12 +12,13 @@ The maintained version is the current default branch. This repository is a resea
 
 ## Accepted security findings
 
-The following CRITICAL/HIGH findings were present in the upstream image tags scanned by Trivy 0.76.2 on 2026-12-05. They are accepted temporarily because the scanner reported no fixed package version for these findings; no local image rebuild was possible because Docker Engine access was denied. This is not a risk acceptance for production deployment: use patched upstream tags when published, rescan, and remove entries once resolved. The complete finding inventory, including findings with fixed versions, is in [`reports/security/TRIVY_FINDINGS_2026-12-05.md`](reports/security/TRIVY_FINDINGS_2026-12-05.md).
+The following CRITICAL/HIGH findings were present in the upstream image tags scanned by Trivy 0.76.2 on 2026-12-05. They are accepted temporarily because the scanner reported no fixed package version, except for the `stdlib` finding: Trivy reports Go fixes, but both tested pgvector tags still contain the vulnerable bundled `gosu` binary. A safe derived-image rebuild could not be tested because Docker Engine access was denied. This is not a risk acceptance for production deployment: use patched upstream tags when published, or rebuild the affected image with a maintained `gosu`, then rescan and remove resolved entries. The complete finding inventory, including findings with fixed versions, is in [`reports/security/TRIVY_FINDINGS_2026-12-05.md`](reports/security/TRIVY_FINDINGS_2026-12-05.md).
 
 | Image tag | Introducing file | Severity | Package | Installed | Finding IDs |
 |---|---|---:|---|---|---|
 | pgvector/pgvector:pg17 | `docker-compose.yml` | CRITICAL | `libsqlite3-0` | `3.40.1-2+deb12u2` | CVE-2025-7458 |
 | pgvector/pgvector:pg17 | `docker-compose.yml` | CRITICAL | `libxml2` | `2.9.14+dfsg-1.3~deb12u6` | CVE-2026-6653 |
+| pgvector/pgvector:pg17 | `docker-compose.yml` | CRITICAL | `stdlib` (bundled `gosu`) | `v1.24.6` | CVE-2025-68121 |
 | pgvector/pgvector:pg17 | `docker-compose.yml` | CRITICAL | `zlib1g` | `1:1.2.13.dfsg-1` | CVE-2023-45853 |
 | pgvector/pgvector:pg17 | `docker-compose.yml` | HIGH | `bsdutils` | `1:2.38.1-5+deb12u3` | CVE-2026-53613 |
 | pgvector/pgvector:pg17 | `docker-compose.yml` | HIGH | `gzip` | `1.12-1` | CVE-2026-41992 |
