@@ -79,7 +79,7 @@ cd MedMatch
 
 # 6. Environment Configuration
 
-From the repository root, copy the safe example file and generate a local RS256 key pair. Keep `.env` and the private key local; `.gitignore` excludes them.
+From the repository root, copy the safe example file and generate a local RS256 key pair. These commands create `private.pem` and `public.pem` in the directory mounted by Compose into both services. Keep `.env` and `private.pem` local; never commit the private key.
 
 ```bash
 cp .env.example .env
@@ -88,7 +88,7 @@ openssl genrsa -out services/auth-service/src/main/resources/keys/private.pem 20
 openssl rsa -in services/auth-service/src/main/resources/keys/private.pem -pubout -out services/auth-service/src/main/resources/keys/public.pem
 ```
 
-Set `GOOGLE_API_KEY` in `.env` only if using LLM backed eligibility reasoning. Do not paste real keys into documentation or commit them. The example lists the AI service settings, Compose interpolation variables, frontend API base URLs, and optional evaluation-provider settings.
+`GOOGLE_API_KEY` is optional at startup. Leave it blank for migrations and non-LLM features. Set a real Gemini API key in `.env` only for LLM-backed trial parsing and eligibility reasoning; the AI service reports a clear configuration error if an LLM feature is requested without it. Never paste real keys into documentation or commit them. The example lists the AI service settings, Compose interpolation variables, frontend API base URLs, and optional evaluation-provider settings.
 
 # 7. Running With Docker Compose
 
@@ -99,6 +99,8 @@ Start all services:
 ```bash
 docker compose up --build
 ```
+
+After the stack is healthy, optionally seed fictional demo data from the repository root with `python scripts/seed_demo_data.py`. The script authenticates as `demo-contact-001@example.com` with password `password123`; it creates additional demo accounts with password `password123`. It uploads trial PDFs and evaluates matches, so configure `GOOGLE_API_KEY` first for this LLM-backed step. These are local demo credentials only; do not reuse them outside a disposable development environment. The seed script requires an existing SYSTEM_ADMIN account matching those credentials.
 
 ---
 
@@ -172,6 +174,8 @@ Database:
 ```
 medmatch
 ```
+
+The AI-service Alembic migration installs the `vector` extension before creating the first vector column; no manual extension setup is needed.
 
 Required extensions:
 

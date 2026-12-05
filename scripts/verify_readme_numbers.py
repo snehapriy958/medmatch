@@ -135,7 +135,15 @@ def main() -> int:
     ok &= emit("HNSW ef_search=100 median latency", f"{hnsw_p50:.1f} ms", hnsw_name, "scaling_benchmark[corpus_size=375580].ef_search_sweep.100.latency_ms.p50_ms", hnsw_p50)
     ok &= emit("HNSW ef_search=100 Recall@10", f"{hnsw_recall_at_10:.3f}", hnsw_name, "scaling_benchmark[corpus_size=375580].ef_search_sweep.100.recall_at_10_vs_exact", hnsw_recall_at_10)
 
-    literal_tokens = set(re.findall(r"(?<![A-Za-z0-9])\d[\d,]*(?:\.\d+)?%?", README))
+    # Account identifiers are numeric labels, not benchmark claims.
+    readme_without_email_ids = re.sub(
+        r"\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b",
+        "",
+        README,
+    )
+    literal_tokens = set(
+        re.findall(r"(?<![A-Za-z0-9])\d[\d,]*(?:\.\d+)?%?", readme_without_email_ids)
+    )
     documented_tokens = {
         "10", "100", "95%", "2021", "2016", f"{corpus:,}", str(dev_topics), str(test_topics),
         f"{dev_run['retrieval']['ndcg_at_10']:.4f}",

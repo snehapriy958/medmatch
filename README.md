@@ -31,16 +31,19 @@ flowchart LR
 
 ## Quickstart
 
-With Docker Compose and OpenSSL available, prepare `.env` and the local signing keys by following [Local development](docs/runbooks/local-development.md). Then start the stack from the repository root. The environment example is [`.env.example`](.env.example).
+With Docker Compose and OpenSSL available, prepare the local environment and signing keys from the repository root. The AI service starts without a Gemini key; LLM-backed trial parsing and eligibility reasoning require one. See [`.env.example`](.env.example) for configuration variables.
 
 ```sh
-After preparing `.env` and the local signing keys as described in the runbook, start the stack:
-
-```sh
+cp .env.example .env
+mkdir -p services/auth-service/src/main/resources/keys
+openssl genrsa -out services/auth-service/src/main/resources/keys/private.pem
+openssl rsa -in services/auth-service/src/main/resources/keys/private.pem -pubout -out services/auth-service/src/main/resources/keys/public.pem
 docker compose up --build
 ```
 
-The command uses the services declared in [`docker-compose.yml`](docker-compose.yml). For health checks, test commands, and service details, see [Local development](docs/runbooks/local-development.md).
+The key pair is mounted into both services. Keep `.env` and `private.pem` local; never commit a private key or a populated `.env`. Set `GOOGLE_API_KEY` in `.env` only when using Gemini-backed features. For the demo data step and demo credentials, see [Local development](docs/runbooks/local-development.md). Compose provisions pgvector through the AI-service migration. For health checks and service details, see the runbook.
+
+To load the fictional demo records after the services are healthy, run `python scripts/seed_demo_data.py` from the repository root. The script expects an existing SYSTEM_ADMIN account `demo-contact-001@example.com` with password `password123`; it creates additional demo accounts with password `password123`. This upload-and-evaluate step uses Gemini, so set `GOOGLE_API_KEY` first. These credentials are for disposable local demos only.
 
 ## Repository map
 
