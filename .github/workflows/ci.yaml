@@ -128,13 +128,13 @@ jobs:
       - name: Initialize Database Schema
         run: |
           sudo apt-get update && sudo apt-get install -y postgresql-client
-          PGPASSWORD=postgres psql -h localhost -p 5432 -U postgres -d medmatch -c "CREATE EXTENSION IF NOT EXISTS vector;"
           for f in $(ls services/auth-service/src/main/resources/db/migration/V*.sql | sort -V); do
             echo "Applying migration $f..."
             PGPASSWORD=postgres psql -h localhost -p 5432 -U postgres -d medmatch -f "$f"
           done
           cd services/ai-service
           alembic upgrade head
+          test "$(PGPASSWORD=postgres psql -h localhost -p 5432 -U postgres -d medmatch -tAc "SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector');")" = "t"
           cd ../..
 
       - name: Compile Python sources
