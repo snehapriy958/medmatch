@@ -35,7 +35,6 @@ for p in [str(REPO_ROOT), str(AI_SERVICE_DIR)]:
 
 from app.celery.celery_app import celery_app
 from scripts.performance.harness import (
-    calculate_distribution,
     get_process_memory_mb,
 )
 

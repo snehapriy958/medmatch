@@ -13,7 +13,7 @@ Implements deterministic evaluation metrics:
 from __future__ import annotations
 
 import math
-from typing import Dict, List, Optional, Set, Union
+from typing import Dict, List, Set
 
 
 def precision_at_k(

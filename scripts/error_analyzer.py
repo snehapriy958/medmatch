@@ -42,8 +42,8 @@ class ErrorAnalyzer:
         criteria_data: List[Dict[str, Any]],
         patients_data: List[Dict[str, Any]],
     ) -> ErrorAnalysisSummary:
-        crit_map = {c["criterion_id"]: c for c in criteria_data}
-        patient_map = {p["patient_id"]: p for p in patients_data}
+        {c["criterion_id"]: c for c in criteria_data}
+        {p["patient_id"]: p for p in patients_data}
 
         categorized_errors: List[CategorizedError] = []
         error_counts: Dict[str, int] = {}

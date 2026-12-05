@@ -56,7 +56,6 @@ def run_in_process_matching_benchmark(
     # Import dependencies for in-process execution
     from app.schemas.eligibility import EligibilityResponse, EligibilityStatus
     from app.services.matching_service import MatchingService
-    from sentence_transformers import SentenceTransformer
 
     # Set up deterministic test data: 5 candidate trials, 77 criteria total
     hospital_id = uuid4()
@@ -144,7 +143,7 @@ def run_in_process_matching_benchmark(
     service.cache.get.return_value = None
     service.cache.set.return_value = True
 
-    current_user = {
+    {
         "sub": str(user_id),
         "email": "researcher@benchmark.local",
         "role": "CLINICIAN",
@@ -160,8 +159,8 @@ def run_in_process_matching_benchmark(
     _ = service._retrieve_matching_criteria(patient_note, hospital_id, limit=5)
     retrieved_trials = service._get_retrieved_trial_ids(mock_matching_repo.find_similar_criteria.return_value)
     t_criteria_start = time.perf_counter()
-    criteria_loaded = service._get_complete_trial_criteria(retrieved_trials)
-    criteria_first_ms = (time.perf_counter() - t_criteria_start) * 1000.0
+    service._get_complete_trial_criteria(retrieved_trials)
+    (time.perf_counter() - t_criteria_start) * 1000.0
     first_request_ms = (time.perf_counter() - t0_first) * 1000.0
 
     # Measured warm iterations

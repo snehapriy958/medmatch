@@ -47,8 +47,6 @@ try:
         CandidateTrialRecord,
         RetrievalRequest,
         RetrievalResponse,
-        RetrievalResult,
-        RetrievalStrategy,
     )
     from scripts.validate_eligibility import EligibilityValidator
 except ImportError:
@@ -72,8 +70,6 @@ except ImportError:
         CandidateTrialRecord,
         RetrievalRequest,
         RetrievalResponse,
-        RetrievalResult,
-        RetrievalStrategy,
     )
     from validate_eligibility import EligibilityValidator
 

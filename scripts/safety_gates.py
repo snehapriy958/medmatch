@@ -8,7 +8,6 @@ providing multi-tiered defense (PREVENTION, DETECTION, MITIGATION, HUMAN_REVIEW)
 
 from __future__ import annotations
 
-import re
 from typing import Any, Dict, List, Optional, Tuple
 
 try:
@@ -44,7 +43,7 @@ class DeterministicSafetyGates:
         """GATE-01: Patient Fact Provenance Gate."""
         snippet = fact.get("snippet")
         start = fact.get("start_offset", -1)
-        end = fact.get("end_offset", -1)
+        fact.get("end_offset", -1)
         src = fact.get("source_field", "")
 
         # Safe if valid text snippet appears in raw note or unanchored with valid field

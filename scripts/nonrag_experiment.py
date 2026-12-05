@@ -88,7 +88,7 @@ class NonRAGExperimentRunner:
         """
         Evaluates a trial under Condition E5.
         """
-        start_time = time.perf_counter()
+        time.perf_counter()
 
         # 1. Anti-leakage guardrail
         self.assert_no_retrieval_leakage({"criteria": criteria})

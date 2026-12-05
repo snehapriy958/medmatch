@@ -26,23 +26,19 @@ Rules:
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Tuple
+from typing import List, Optional, Tuple
 try:
     from scripts.uncertainty_schema import (
         UncertaintyProfile,
-        UncertaintyRecord,
         UncertaintySeverity,
         UncertaintyStatus,
-        UncertaintyType,
     )
     from scripts.review_schema import (
         HumanReviewRecord,
         ReviewPriority,
         ReviewStatus,
-        ReviewerDecision,
     )
     from scripts.eligibility_schema import (
-        CriterionEvaluationRecord,
         CriterionEvaluationStatus,
         TrialEligibilityEvaluation,
         TrialEligibilityStatus,
@@ -50,25 +46,20 @@ try:
     from scripts.grounding_schema import (
         GroundingClaim,
         GroundingEvaluation,
-        SupportStatus,
     )
     from scripts.review_priority import ReviewPrioritizer
 except ImportError:
     from uncertainty_schema import (
         UncertaintyProfile,
-        UncertaintyRecord,
         UncertaintySeverity,
         UncertaintyStatus,
-        UncertaintyType,
     )
     from review_schema import (
         HumanReviewRecord,
         ReviewPriority,
         ReviewStatus,
-        ReviewerDecision,
     )
     from eligibility_schema import (
-        CriterionEvaluationRecord,
         CriterionEvaluationStatus,
         TrialEligibilityEvaluation,
         TrialEligibilityStatus,
@@ -76,7 +67,6 @@ except ImportError:
     from grounding_schema import (
         GroundingClaim,
         GroundingEvaluation,
-        SupportStatus,
     )
     from review_priority import ReviewPrioritizer
 

@@ -8,9 +8,6 @@ against the 24-scenario synthetic safety fixture.
 
 from __future__ import annotations
 
-import copy
-import json
-from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 try:
@@ -18,7 +15,6 @@ try:
     from scripts.safety_metrics import SafetyMetricsEngine
     from scripts.safety_policy import ClinicalSafetyPolicy
     from scripts.safety_schema import (
-        DefenseTier,
         SafetyAblationResult,
         SafetyGateResult,
         SafetyMetrics,
@@ -28,7 +24,6 @@ except ImportError:
     from safety_metrics import SafetyMetricsEngine
     from safety_policy import ClinicalSafetyPolicy
     from safety_schema import (
-        DefenseTier,
         SafetyAblationResult,
         SafetyGateResult,
         SafetyMetrics,
@@ -62,7 +57,7 @@ class SafetyExperimentRunner:
             sid = scen["scenario_id"]
             p_facts = scen.get("patient_facts", [])
             note = scen.get("clinical_note", "")
-            t_crits = scen.get("trial_criteria", [])
+            scen.get("trial_criteria", [])
             gold_status = scen.get("expected_criterion_status", "UNKNOWN")
             gold_elig = scen.get("expected_eligibility", "NEEDS_REVIEW")
 

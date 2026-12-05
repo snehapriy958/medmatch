@@ -14,21 +14,17 @@ Coordinates:
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 try:
     from scripts.evidence_graph_schema import (
-        EdgeType,
         EvidenceGraph,
-        EvidenceGraphEdge,
-        EvidenceGraphNode,
         NodeType,
     )
     from scripts.evidence_graph_validator import EvidenceGraphValidator, GraphValidationResult
     from scripts.explanation_generator import DeterministicExplanationGenerator
-    from scripts.explanation_schema import ExplanationClaim, StructuredExplanation
+    from scripts.explanation_schema import StructuredExplanation
     from scripts.explanation_validator import ExplanationValidationResult, ExplanationValidator
     from scripts.explainability_metrics import (
         ExplainabilityMetricsCalculator,
@@ -36,15 +32,12 @@ try:
     )
 except ImportError:
     from evidence_graph_schema import (
-        EdgeType,
         EvidenceGraph,
-        EvidenceGraphEdge,
-        EvidenceGraphNode,
         NodeType,
     )
     from evidence_graph_validator import EvidenceGraphValidator, GraphValidationResult
     from explanation_generator import DeterministicExplanationGenerator
-    from explanation_schema import ExplanationClaim, StructuredExplanation
+    from explanation_schema import StructuredExplanation
     from explanation_validator import ExplanationValidationResult, ExplanationValidator
     from explainability_metrics import (
         ExplainabilityMetricsCalculator,

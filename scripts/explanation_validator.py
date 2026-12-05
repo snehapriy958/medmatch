@@ -11,7 +11,7 @@ Validates that clinical explanations strictly satisfy explanation guardrails:
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import List
 from pydantic import BaseModel, ConfigDict, Field
 
 try:
@@ -22,8 +22,6 @@ try:
     )
     from scripts.evidence_graph_validator import GraphErrorCode, GraphValidationError
     from scripts.explanation_schema import (
-        ExplanationClaim,
-        ExplanationType,
         StructuredExplanation,
     )
 except ImportError:
@@ -34,8 +32,6 @@ except ImportError:
     )
     from evidence_graph_validator import GraphErrorCode, GraphValidationError
     from explanation_schema import (
-        ExplanationClaim,
-        ExplanationType,
         StructuredExplanation,
     )
 

@@ -17,7 +17,7 @@ import datetime
 import json
 from enum import Enum
 from typing import Any, Dict, List, Optional, Set, Tuple
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 # =============================================================================

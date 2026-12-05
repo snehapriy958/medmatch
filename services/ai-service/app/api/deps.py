@@ -11,11 +11,9 @@ from sqlalchemy.orm import Session
 from uuid import UUID
 from app.config.roles import (
     HOSPITAL_ADMIN,
-    PATIENT,
     PHYSICIAN,
     RESEARCH_COORDINATOR,
     SYSTEM_ADMIN,
-    TRIAL_SPONSOR,
 )
 from app.config.security import verify_token
 from app.config.types import JWTClaims

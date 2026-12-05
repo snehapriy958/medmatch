@@ -34,7 +34,6 @@ try:
     from scripts.review_schema import (
         HumanReviewRecord,
         ReviewStatus,
-        ReviewerDecision,
     )
 except ImportError:
     from uncertainty_schema import (
@@ -47,7 +46,6 @@ except ImportError:
     from review_schema import (
         HumanReviewRecord,
         ReviewStatus,
-        ReviewerDecision,
     )
 
 

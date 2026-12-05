@@ -21,8 +21,6 @@ Categorizes validation violations under Phase 10 error taxonomy (X1–X14).
 
 from __future__ import annotations
 
-import copy
-import json
 from enum import Enum
 from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, ConfigDict, Field
@@ -31,9 +29,6 @@ try:
     from scripts.evidence_graph_schema import (
         EdgeType,
         EvidenceGraph,
-        EvidenceGraphEdge,
-        EvidenceGraphNode,
-        NodeProvenance,
         NodeType,
         VALID_EDGE_CONSTRAINTS,
     )
@@ -41,9 +36,6 @@ except ImportError:
     from evidence_graph_schema import (
         EdgeType,
         EvidenceGraph,
-        EvidenceGraphEdge,
-        EvidenceGraphNode,
-        NodeProvenance,
         NodeType,
         VALID_EDGE_CONSTRAINTS,
     )

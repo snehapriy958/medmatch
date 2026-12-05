@@ -17,7 +17,7 @@ Preserves strict deterministic execution without relying on stochastic LLMs.
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List, Optional, Tuple
+from typing import List, Optional
 
 try:
     from scripts.grounding_schema import ClaimType, GroundingClaim

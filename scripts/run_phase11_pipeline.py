@@ -17,11 +17,10 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
-import os
 import platform
 import sys
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import List
 
 # Ensure scripts directory is on sys.path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
