@@ -8,7 +8,7 @@ import json
 import os
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
@@ -66,6 +66,9 @@ class LLMUsageStats:
     total_tokens: int = 0
     rate_limit_sleep_seconds: float = 0.0
     retries: int = 0
+    retries_by_cause: dict[str, int] = field(
+        default_factory=lambda: {"429": 0, "5xx": 0, "timeout": 0, "transport": 0}
+    )
     errors: int = 0
 
     def to_dict(self) -> dict[str, Any]:
@@ -80,6 +83,7 @@ class LLMUsageStats:
             "approx_total_tokens": self.total_tokens,
             "rate_limit_sleep_seconds": round(self.rate_limit_sleep_seconds, 3),
             "retries": self.retries,
+            "retries_by_cause": dict(self.retries_by_cause),
             "errors": self.errors,
         }
 
@@ -191,21 +195,23 @@ class BaseLLMProvider(abc.ABC):
         """Execute a live provider request and return (raw_text, input_tokens, output_tokens)."""
 
     @staticmethod
-    def _is_retryable(exc: Exception) -> bool:
+    def _classify_retry_cause(exc: Exception) -> str | None:
         msg = str(exc).lower()
-        retry_markers = (
-            "429",
-            "rate limit",
-            "resource_exhausted",
-            "503",
-            "502",
-            "504",
-            "timeout",
-            "temporarily",
-        )
-        if isinstance(exc, (httpx.TimeoutException, httpx.TransportError, TimeoutError)):
-            return True
-        return any(marker in msg for marker in retry_markers)
+        if any(m in msg for m in ("429", "rate limit", "resource_exhausted")):
+            return "429"
+        if any(m in msg for m in ("500", "502", "503", "504", "5xx")):
+            return "5xx"
+        if isinstance(exc, (httpx.TimeoutException, TimeoutError)) or any(
+            m in msg for m in ("timeout", "timed out")
+        ):
+            return "timeout"
+        if isinstance(exc, httpx.TransportError) or "temporarily" in msg:
+            return "transport"
+        return None
+
+    @classmethod
+    def _is_retryable(cls, exc: Exception) -> bool:
+        return cls._classify_retry_cause(exc) is not None
 
     def _respect_rate_limit(self) -> None:
         if self.min_interval <= 0 or self._last_call_ts is None:
@@ -295,9 +301,13 @@ class BaseLLMProvider(abc.ABC):
             except Exception as exc:
                 self._last_call_ts = self.clock_fn()
                 last_exc = exc
-                if attempt < self.max_retries and self._is_retryable(exc):
+                cause = self._classify_retry_cause(exc)
+                if attempt < self.max_retries and cause is not None:
                     backoff = self.base_backoff_seconds * (2**attempt)
                     self.stats.retries += 1
+                    self.stats.retries_by_cause[cause] = (
+                        self.stats.retries_by_cause.get(cause, 0) + 1
+                    )
                     self.stats.rate_limit_sleep_seconds += backoff
                     self.sleep_fn(backoff)
                     continue

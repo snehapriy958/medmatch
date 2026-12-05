@@ -586,13 +586,49 @@ class EvaluationService:
         """
         Return read-only verified public benchmark retrieval, Stage-2 LLM verdict,
         and production PostgreSQL evaluation rows grounded in evaluation/results/.
+
+        Degrades cleanly when evaluation/results/ is not mounted/present (e.g.
+        inside minimal production container images).
         """
         from app.config.settings import settings
 
-        results_dir = self._find_eval_results_dir()
+        default_mode = str(getattr(settings, "RETRIEVAL_MODE", "dense"))
+        try:
+            results_dir = self._find_eval_results_dir()
+            trec_v2 = self._load_eval_json(results_dir, "trec_ct_2021_hybrid_v2.json")
+            cross_abl = self._load_eval_json(
+                results_dir, "trec_ct_2021_medcpt_cross_cutoff_ablation.json"
+            )
+            prod_pg = self._load_eval_json(
+                results_dir, "trec_ct_2021_production_pgvector.json"
+            )
+            sigir_v4 = self._load_eval_json(
+                results_dir, "sigir_2016_v4_retrieval.json"
+            )
+            sigir_s2 = self._load_eval_json(results_dir, "sigir_2016_stage2_150.json")
+            trec_s2 = self._load_eval_json(
+                results_dir, "trec_ct_2021_stage2_150.json"
+            )
+        except FileNotFoundError as exc:
+            logger.warning("Benchmark summary artifacts unavailable: %s", exc)
+            return EvaluationSummaryResponse(
+                available=False,
+                message=(
+                    f"Evaluation benchmark artifacts unavailable ({exc}). "
+                    "Mount ./evaluation/results:/app/evaluation/results:ro or copy "
+                    "evaluation/results/*.json and RESULTS.md into the runtime image "
+                    "(do not bake evaluation/data/ or evaluation/.cache/)."
+                ),
+                default_production_retrieval_mode=default_mode,
+                retrieval_rows=[],
+                stage2_rows=[],
+                caveats=[
+                    "Benchmark summary is unavailable because evaluation/results/ is not mounted or bundled in this container image."
+                ],
+            )
+
         retrieval_rows: list[BenchmarkRetrievalRow] = []
 
-        trec_v2 = self._load_eval_json(results_dir, "trec_ct_2021_hybrid_v2.json")
         for run in trec_v2.get("runs", []):
             if run.get("split") != "test":
                 continue
@@ -615,9 +651,6 @@ class EvaluationService:
                 )
             )
 
-        cross_abl = self._load_eval_json(
-            results_dir, "trec_ct_2021_medcpt_cross_cutoff_ablation.json"
-        )
         for row in cross_abl.get("rows", []):
             k = int(row["k"])
             if k not in (30, 100):
@@ -639,7 +672,6 @@ class EvaluationService:
                 )
             )
 
-        prod_pg = self._load_eval_json(results_dir, "trec_ct_2021_production_pgvector.json")
         for key, cfg_label in [
             ("production_dense", "production_dense"),
             ("production_hybrid", "production_hybrid (RRF k=60 + SQL BM25)"),
@@ -667,7 +699,6 @@ class EvaluationService:
                 )
             )
 
-        sigir_v4 = self._load_eval_json(results_dir, "sigir_2016_v4_retrieval.json")
         for run in sigir_v4.get("runs", []):
             if run.get("split") != "test":
                 continue
@@ -690,12 +721,10 @@ class EvaluationService:
                 )
             )
 
-        sigir_s2 = self._load_eval_json(results_dir, "sigir_2016_stage2_150.json")
         sigir_vm = sigir_s2["stage2_isolated"]["verdict_metrics"]
         sigir_ci = sigir_vm["ci_95"]
         sigir_use = sigir_s2["stage2_isolated"]["llm_usage"]
 
-        trec_s2 = self._load_eval_json(results_dir, "trec_ct_2021_stage2_150.json")
         trec_vm = trec_s2["stage2_isolated"]["verdict_metrics"]
         trec_ci = trec_vm["ci_95"]
         trec_use = trec_s2["stage2_isolated"]["llm_usage"]

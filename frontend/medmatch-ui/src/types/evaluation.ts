@@ -319,6 +319,8 @@ export interface BenchmarkStage2Row {
 
 export interface EvaluationSummaryResponse {
   title: string;
+  available?: boolean;
+  message?: string | null;
   source_document: string;
   default_production_retrieval_mode: string;
   retrieval_rows: BenchmarkRetrievalRow[];

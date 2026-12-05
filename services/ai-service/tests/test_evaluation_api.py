@@ -360,3 +360,21 @@ def test_benchmark_summary_allows_admins_and_returns_verified_tables(fixture_nam
         assert len(body["stage2_rows"]) == 2
         datasets = {r["dataset"] for r in body["stage2_rows"]}
         assert datasets == {"sigir_2016", "trec_ct_2021"}
+
+
+def test_benchmark_summary_returns_unavailable_when_results_missing(mock_admin, monkeypatch):
+    from app.services.evaluation_service import EvaluationService
+
+    def _raise_missing(_self):
+        raise FileNotFoundError("evaluation/results directory could not be located.")
+
+    monkeypatch.setattr(EvaluationService, "_find_eval_results_dir", _raise_missing)
+    app.dependency_overrides[get_current_user] = lambda: mock_admin
+    with TestClient(app) as client:
+        response = client.get("/api/evaluation/summary")
+        assert response.status_code == 200
+        body = response.json()
+        assert body["available"] is False
+        assert "evaluation/results" in body["message"]
+        assert body["retrieval_rows"] == []
+        assert body["stage2_rows"] == []

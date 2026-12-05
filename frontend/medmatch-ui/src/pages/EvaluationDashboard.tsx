@@ -327,6 +327,12 @@ export default function EvaluationDashboard() {
       {/* =================================================================== */}
       {activeTab === "benchmarks" && summary && (
         <div className="space-y-3">
+          {summary.available === false && summary.message && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+              <p className="font-semibold">Benchmark Artifacts Unavailable in Container</p>
+              <p className="mt-1">{summary.message}</p>
+            </div>
+          )}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <StatCard
               label="Default Production Retrieval"

@@ -1040,7 +1040,7 @@ def run_evaluation(
     ranked_test_by_config: dict[str, dict[str, list[str]]] = {}
     test_per_topic_by_config: dict[str, dict[str, Any]] = {}
     paired_comparisons: list[dict[str, Any]] = []
-    llm_totals = {
+    llm_totals: dict[str, Any] = {
         "live_calls": 0,
         "cache_hits": 0,
         "total_requests": 0,
@@ -1048,8 +1048,18 @@ def run_evaluation(
         "approx_output_tokens": 0,
         "approx_total_tokens": 0,
         "retries": 0,
+        "retries_by_cause": {"429": 0, "5xx": 0, "timeout": 0, "transport": 0},
         "errors": 0,
     }
+
+    def _accumulate_llm_usage(totals: dict[str, Any], usage: dict[str, Any]) -> None:
+        for key, val in totals.items():
+            if key == "retries_by_cause":
+                cause_totals = totals["retries_by_cause"]
+                for cause, cnt in (usage.get("retries_by_cause") or {}).items():
+                    cause_totals[cause] = cause_totals.get(cause, 0) + int(cnt)
+            elif isinstance(val, int):
+                totals[key] = val + int(usage.get(key, 0))
     stage2_isolated_result: dict[str, Any] | None = None
 
     def _build_report(partial: bool = False, interrupted_error: str | None = None) -> dict[str, Any]:
@@ -1163,8 +1173,7 @@ def run_evaluation(
                         min_relevance=effective_min_rel,
                     )
 
-                    for key in llm_totals:
-                        llm_totals[key] += int(usage_dict.get(key, 0))
+                    _accumulate_llm_usage(llm_totals, usage_dict)
 
                     runs.append(
                         {
@@ -1194,8 +1203,7 @@ def run_evaluation(
                 seed=split_seed,
             )
             iso_usage = stage2_isolated_result.get("llm_usage") or {}
-            for key in llm_totals:
-                llm_totals[key] += int(iso_usage.get(key, 0))
+            _accumulate_llm_usage(llm_totals, iso_usage)
 
         # Paired bootstrap significance comparisons between retrieval configs on test topics
         evaluated_cfg_names = list(test_per_topic_by_config.keys())

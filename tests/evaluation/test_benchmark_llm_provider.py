@@ -356,3 +356,70 @@ def test_max_topics_scopes_llm_only_and_stage2_isolated_ci_and_safe_checkpoint_r
     )
     assert report_prompt_changed["runs"][1]["llm_usage"]["resumed_from_checkpoint"] == 0
     assert report_prompt_changed["runs"][1]["llm_usage"]["live_calls"] == 1
+
+
+def test_retry_causes_recorded_in_stats_and_results_json(tmp_path: Path):
+    """Per-cause retry counters (429, 5xx, timeout, transport) are tracked and serialized into results JSON."""
+    import httpx
+
+    class _SequenceRetryProvider(BaseLLMProvider):
+        provider_name = "fake-retry"
+
+        def __init__(self, cache: LLMDiskCache) -> None:
+            super().__init__(
+                model_name="fake-retry-v1",
+                cache=cache,
+                rpm_limit=0.0,
+                max_retries=5,
+                base_backoff_seconds=0.0,
+                sleep_fn=lambda _s: None,
+            )
+            self._failures = [
+                RuntimeError("429 RESOURCE_EXHAUSTED"),
+                RuntimeError("503 Service Unavailable"),
+                httpx.ReadTimeout("timed out"),
+                httpx.ConnectError("connection reset"),
+            ]
+
+        def _invoke_live(
+            self,
+            prompt: str,
+            response_schema: Any = None,
+            temperature: float | None = None,
+        ) -> tuple[str, int, int]:
+            if self._failures:
+                raise self._failures.pop(0)
+            payload = [
+                _valid_item("NCT00000001", "Eligible"),
+                _valid_item("NCT00000002", "Not Eligible"),
+                _valid_item("NCT00000003", "Not Eligible"),
+                _valid_item("NCT00000004", "Not Eligible"),
+            ]
+            return json.dumps(payload), 100, 20
+
+    cache = LLMDiskCache(cache_dir=tmp_path / "llm_cache")
+    provider = _SequenceRetryProvider(cache=cache)
+    out_path = tmp_path / "retry_results.json"
+
+    report = run_evaluation(
+        dataset_name="tiny_fixture",
+        configs=["bm25"],
+        split_path=tmp_path / "split.json",
+        cache_dir=tmp_path / "emb_cache",
+        run_threshold_sweep=False,
+        with_llm=True,
+        max_topics=1,
+        llm_provider=provider,
+        stage2_isolated_size=0,
+        output_path=out_path,
+    )
+
+    expected_causes = {"429": 1, "5xx": 1, "timeout": 1, "transport": 1}
+    assert provider.stats.retries == 4
+    assert provider.stats.retries_by_cause == expected_causes
+
+    saved = json.loads(out_path.read_text(encoding="utf-8"))
+    assert saved["runs"][1]["llm_usage"]["retries"] == 4
+    assert saved["runs"][1]["llm_usage"]["retries_by_cause"] == expected_causes
+    assert saved["llm_usage_summary"]["retries"] == 4
+    assert saved["llm_usage_summary"]["retries_by_cause"] == expected_causes

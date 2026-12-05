@@ -371,6 +371,8 @@ class BenchmarkStage2Row(BaseModel):
 
 class EvaluationSummaryResponse(BaseModel):
     title: str = "MedMatch V2 Public Benchmark & Production Retrieval Summary"
+    available: bool = True
+    message: str | None = None
     source_document: str = "evaluation/results/RESULTS.md"
     default_production_retrieval_mode: str = "dense"
     retrieval_rows: list[BenchmarkRetrievalRow]
