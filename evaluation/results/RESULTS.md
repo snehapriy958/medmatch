@@ -204,3 +204,76 @@ All runs below used `gemini:gemini-2.5-flash`, `temperature = 0.0`, `--llm-rpm 1
 - **TREC CT 2021 Excluded Class (`grade == 1`) Breakdown (`excluded_grade1_breakdown`):** Among `8` sampled grade-1 excluded trials, **`recall_as_not_eligible = 0.2500`** (`2` predicted `Not Eligible`, `6` predicted `Possibly Eligible`, and `0` predicted `Eligible`). Across all `75` gold `Not Eligible` pairs in TREC 2021 (`confusion_matrix`: `[[3, 68, 4], [0, 40, 35]]`) and all `50` in SIGIR 2016 (`confusion_matrix`: `[[3, 45, 2], [1, 45, 4], [0, 28, 22]]`), Gemini 2.5 Flash produced **zero** false-positive `Eligible` verdicts on `Not Eligible` trials.
 
 Sources: [sigir_2016_stage2_30.json](./sigir_2016_stage2_30.json), [sigir_2016_stage2_150.json](./sigir_2016_stage2_150.json), [trec_ct_2021_stage2_150.json](./trec_ct_2021_stage2_150.json).
+
+---
+
+## 9. Stage-2 Abstention & Retry Diagnosis (Cache-Only Audit)
+
+Audit over cached responses in [sigir_2016_stage2_150.json](./sigir_2016_stage2_150.json) (`n = 150`, `0` missing) and [trec_ct_2021_stage2_150.json](./trec_ct_2021_stage2_150.json) (`n = 150`, `0` missing) classifies `Possibly Eligible` outputs by origin (95% Wilson CIs):
+
+| Dataset | Total Abstained | (a) Model-Declared | (b) Validator Fallback | (c) Error / Retry Exhaustion | Abstained by Gold Class |
+|---|---|---|---|---|---|
+| `sigir_2016` (`n=150`) | `118/150` = `0.7867` `[0.7144, 0.8446]` | `117/150` = `0.7800` `[0.7072, 0.8388]` | `1/150` = `0.0067` `[0.0012, 0.0368]` *(topic `20147`, `NCT00296790`, duplicate ID)* | `0/150` = `0.0000` `[0.0000, 0.0250]` | `Eligible` `45/50` (`0.9000`); `Not Eligible` `28/50` (`0.5600`, incl. `1` fallback); `Possibly Eligible` `45/50` (`0.9000`) |
+| `trec_ct_2021` (`n=150`) | `108/150` = `0.7200` `[0.6433, 0.7857]` | `108/150` = `0.7200` `[0.6433, 0.7857]` | `0/150` = `0.0000` `[0.0000, 0.0250]` | `0/150` = `0.0000` `[0.0000, 0.0250]` | `Eligible` `68/75` (`0.9067`); `Not Eligible` `40/75` (`0.5333`) |
+
+- **Prompt Cause:** In [trial_matching_prompt.py](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/services/ai-service/app/prompts/trial_matching_prompt.py#L735-L750), the `Possibly Eligible` rules require returning `Possibly Eligible` whenever *"One or more eligibility requirements remain unknown"* and forbid returning `Eligible` *"while any critical eligibility requirement remains unknown"*. Because TREC/SIGIR vignettes are brief case histories omitting routine trial lab/performance labs, `90.0%–90.7%` of true `Eligible` pairs abstain cleanly by prompt design rather than schema failure.
+- **Retry Attribution (`40` SIGIR, `57` TREC):** `BaseLLMProvider._is_retryable` retries HTTP `429` / `rate limit` / `resource_exhausted`, `502` / `503` / `504`, `timeout` / `temporarily`, and `httpx.TimeoutException` / `TransportError`, **not** `json.loads` failures (`invalid JSON retries = 0`). Per-retry exception causes are incremented in aggregate `stats.retries` without per-cause logging, so the exact split among `429`/`503`/timeouts is not recoverable from cached logs without live instrumentation.
+
+---
+
+## 10. `sigir_2016` CSIRO DAP v4 (`22333`) Cross-Check & Retrieval
+
+Source: [sigir_2016_v4_retrieval.json](./sigir_2016_v4_retrieval.json) & [sigir_2016_v4_judged_at_10.json](./sigir_2016_v4_judged_at_10.json) (`60` topics, `204,855` trials, `3,870` qrels across `59/60` topics, `3,626` judged trials, `0` missing corpus trials; grades `{0: 2764, 1: 685, 2: 421}`; MiniLM fingerprint `554401212870a46c` unchanged).
+
+| Config (`sigir_2016`, Held-Out Test) | Qrels Version | Test `nDCG@10` (95% CI) | Test `Recall@100` (95% CI) | Test `judged@10` | All `nDCG@10` (`n=51` v1 / `n=59` v4) |
+|---|---|---|---|---|---|
+| `bm25_dedup_stop` | v1 (`3,506` qrels) | **0.0614** `[0.0284, 0.1010]` | 0.1444 `[0.0867, 0.2112]` | 0.1800 `[0.1300, 0.2367]` | — |
+| `bm25_dedup_stop` | **v4 (`3,870` qrels)** | **0.0591** `[0.0275, 0.0942]` | 0.1345 `[0.0851, 0.1911]` | 0.1778 `[0.1361, 0.2222]` | **0.0500** `[0.0275, 0.0728]` |
+| `dense_minilm` | v1 (`3,506` qrels) | 0.0243 `[0.0054, 0.0463]` | 0.0818 `[0.0380, 0.1325]` | 0.0633 `[0.0333, 0.0967]` | — |
+| `dense_minilm` | **v4 (`3,870` qrels)** | 0.0225 `[0.0062, 0.0418]` | 0.0971 `[0.0563, 0.1444]` | 0.0639 `[0.0361, 0.0917]` | 0.0284 `[0.0134, 0.0458]` |
+| `hybrid_rrf_dedup_stop` | v1 (`3,506` qrels) | 0.0501 `[0.0206, 0.0843]` | **0.1462** `[0.0912, 0.2067]` | 0.1367 `[0.1000, 0.1767]` | — |
+| `hybrid_rrf_dedup_stop` | **v4 (`3,870` qrels)** | 0.0508 `[0.0234, 0.0836]` | **0.1480** `[0.0989, 0.2040]` | 0.1472 `[0.1167, 0.1833]` | 0.0449 `[0.0254, 0.0664]` (`R@100`: **0.1728**) |
+
+Paired v4 test comparisons (`n = 36`): `bm25_dedup_stop` vs `dense_minilm` `+0.0366` (`[+0.0067, +0.0690]`, `p = 0.017`); `hybrid_rrf_dedup_stop` vs `dense_minilm` `+0.0283` (`[+0.0058, +0.0571]`, `p = 0.033`). Shallow pool coverage remains the limiting factor even with v4 (`82%–94%` of top-10 unjudged).
+
+---
+
+## 11. MedCPT Cross-Encoder Cutoff Ablation (`trec_ct_2021`, Cache-Only)
+
+Source: [trec_ct_2021_medcpt_cross_cutoff_ablation.json](./trec_ct_2021_medcpt_cross_cutoff_ablation.json) (exact top-100 permutation prefixes, `0` missing pairs; CPU timing projected at measured `2.66 pairs/s`).
+
+| Cutoff `k` | Est. CPU `s/query` | Test `nDCG@10` (`n=45`) | Test `P@10` | Paired Diff vs Stage-1 (`0.4768`) | All-75 `nDCG@10` | All-75 `P@10` |
+|---|---|---|---|---|---|---|
+| Stage-1 (`hybrid_rrf_dedup_stop`) | — | 0.4768 `[0.4187, 0.5433]` | 0.2867 | — | 0.4710 | 0.2787 |
+| `k = 10` | 3.76s | 0.4869 `[0.4291, 0.5481]` | 0.2867 | `+0.0101` `[-0.0084, +0.0263]`, `p = 0.257` | 0.4756 `[0.4272, 0.5256]` | 0.2787 |
+| `k = 20` | 7.52s | 0.5471 `[0.4886, 0.6035]` | 0.3422 | `+0.0702` `[+0.0339, +0.1094]`, `p = 0.001` | **0.5181** `[0.4649, 0.5729]` | 0.3267 |
+| **`k = 30`** | **11.28s** | **0.5566** `[0.5034, 0.6105]` | **0.3600** | **`+0.0798`** `[+0.0412, +0.1177]`, **`p = 0.001`** | 0.5151 `[0.4662, 0.5670]` | 0.3333 |
+| `k = 50` | 18.80s | 0.5311 `[0.4755, 0.5886]` | 0.3422 | `+0.0543` `[+0.0143, +0.0921]`, `p = 0.007` | 0.5084 `[0.4575, 0.5580]` | 0.3373 |
+| `k = 100` | 37.59s | 0.5238 `[0.4688, 0.5833]` | 0.3444 | `+0.0470` `[+0.0069, +0.0844]`, `p = 0.019` | 0.5003 `[0.4519, 0.5488]` | **0.3387** |
+
+Reranking `k = 30` yields peak test `nDCG@10` (`+0.0798` over Stage-1, `+0.0328` over `k = 100`) at **3.3x lower CPU cost** (`11.28s` vs `37.59s/query`).
+
+---
+
+## 12. Production PostgreSQL (`pgvector` + SQL BM25) Hybrid Retrieval & Gap Analysis
+
+Source: [trec_ct_2021_production_pgvector.json](./trec_ct_2021_production_pgvector.json) (`pgvector/pgvector:pg17`, `375,580` trials loaded via Alembic `0001..0009`, `limit = 100`, `SIMILARITY_THRESHOLD = 0.75`, `RETRIEVAL_MODE` default remains `"dense"`, exact pgvector scan matching migrated schema).
+
+### Held-Out Test Split (`n = 45`): In-Memory Harness vs Production PostgreSQL Path
+
+| Path / Config | Scope | `nDCG@10` (95% CI) | `P@10` (95% CI) | `Recall@100` (95% CI) | `MRR` (95% CI) | Latency `p50 / p95` |
+|---|---|---|---|---|---|---|
+| In-Memory `dense_minilm` | `top_k=500`, cached numpy | 0.3657 `[0.3069, 0.4224]` | 0.2356 | 0.2162 `[0.1613, 0.2702]` | 0.4815 | In-memory |
+| **Prod `pgvector_dense`** | `MatchingService(limit=100)` | **0.3657** `[0.3069, 0.4224]` | 0.2356 `[0.1822, 0.2911]` | **0.2162** `[0.1613, 0.2702]` | 0.4813 `[0.3648, 0.5868]` | `965.06ms / 1062.65ms` |
+| In-Memory `hybrid_rrf_dedup_stop` | `top_k=500`, incl. `eligibility_text` | 0.4768 `[0.4187, 0.5433]` | 0.2867 | 0.2453 `[0.1943, 0.2980]` | 0.4923 | In-memory |
+| **Prod `pgvector_hybrid`** (`k=60` RRF) | `MatchingService(limit=100)` + SQL BM25 | **0.4232** `[0.3567, 0.4890]` | **0.2711** `[0.2089, 0.3311]` | **0.2447** `[0.1819, 0.3070]` | **0.5346** `[0.4254, 0.6565]` | `1740.28ms / 2114.32ms` |
+
+- **Paired Test Comparisons (`n = 45`, uncorrected):**
+  - `production_pgvector_hybrid` vs `production_pgvector_dense`: **`+0.0574`** (`[+0.0113, +0.1026]`, **`p = 0.021`**, excludes zero; `Recall@100` improves `0.2162 -> 0.2447`, matching in-memory `0.2453`).
+  - `production_pgvector_dense` vs in-memory `dense_minilm`: `0.0000` (`[0.0, 0.0]`, `p = 1.0`) — exact database vector parity.
+  - `production_pgvector_hybrid` vs in-memory `hybrid_rrf_dedup_stop`: `-0.0536` (`[-0.1067, +0.0027]`, `p = 0.0559`).
+
+### Dev-Split Gap Analysis (`n = 30` Dev Topics Only; No Tuning on Test)
+
+1. **Why naive `ts_rank_cd` / `ts_rank` failed on 375,580 trials:** Initial 47-term OR queries matched `194,491 / 375,580` rows via GIN, causing `ts_rank_cd(32)` cover-density scoring to take `13.76s–67s+` per query, while `ts_rank` lacked IDF weighting (`0.1110` norm=32 / `0.1718` norm=1 dev lexical `nDCG@10`, pulling hybrid to `0.3076`/`0.3432` — below `dense` `0.3514`).
+2. **Isolation on dev (`n = 30`):** In-memory `bm25_dedup_stop` scores `0.4354` `nDCG@10` with full text vs `0.3537` when `eligibility_text` is excluded (`-0.0817` `nDCG@10` due to Alembic `0009`'s trigger indexing only `title, condition, brief_summary, phase, status`). Adding `pg_stats.most_common_elems` common-term pruning, a `DF_CAP=3000` bounded GIN probe for top-18 non-numeric rare lexemes, and pure-Postgres `unnest(search_vector)` BM25 raised dev hybrid to `0.3980` (`R@100 = 0.2228`) at `529.6ms` median lexical time, explaining the remaining `-0.0536` gap vs in-memory `hybrid_rrf_dedup_stop` on test.

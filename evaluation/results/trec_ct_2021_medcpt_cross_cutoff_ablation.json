@@ -1,0 +1,121 @@
+{
+  "rate_pairs_per_sec": 2.66,
+  "note": "Derived from cached top-100 MedCPT Cross-Encoder permutations (no raw logit ties expected; zero missing pairs)",
+  "rows": [
+    {
+      "k": 10,
+      "est_cpu_sec_per_query_at_2_66_pps": 3.76,
+      "test_ndcg_at_10": 0.4869,
+      "test_ci_95": [
+        0.4291,
+        0.5481
+      ],
+      "test_p_at_10": 0.2867,
+      "all_ndcg_at_10": 0.4756,
+      "all_ci_95": [
+        0.4272,
+        0.5256
+      ],
+      "all_p_at_10": 0.2787,
+      "paired_diff_cross_minus_s1": 0.0101,
+      "paired_ci_95": [
+        -0.0084,
+        0.0263
+      ],
+      "paired_p_value": 0.2567,
+      "paired_sig": false
+    },
+    {
+      "k": 20,
+      "est_cpu_sec_per_query_at_2_66_pps": 7.52,
+      "test_ndcg_at_10": 0.5471,
+      "test_ci_95": [
+        0.4886,
+        0.6035
+      ],
+      "test_p_at_10": 0.3422,
+      "all_ndcg_at_10": 0.5181,
+      "all_ci_95": [
+        0.4649,
+        0.5729
+      ],
+      "all_p_at_10": 0.3267,
+      "paired_diff_cross_minus_s1": 0.0702,
+      "paired_ci_95": [
+        0.0339,
+        0.1094
+      ],
+      "paired_p_value": 0.001,
+      "paired_sig": true
+    },
+    {
+      "k": 30,
+      "est_cpu_sec_per_query_at_2_66_pps": 11.28,
+      "test_ndcg_at_10": 0.5566,
+      "test_ci_95": [
+        0.5034,
+        0.6105
+      ],
+      "test_p_at_10": 0.36,
+      "all_ndcg_at_10": 0.5151,
+      "all_ci_95": [
+        0.4662,
+        0.567
+      ],
+      "all_p_at_10": 0.3333,
+      "paired_diff_cross_minus_s1": 0.0798,
+      "paired_ci_95": [
+        0.0412,
+        0.1177
+      ],
+      "paired_p_value": 0.001,
+      "paired_sig": true
+    },
+    {
+      "k": 50,
+      "est_cpu_sec_per_query_at_2_66_pps": 18.8,
+      "test_ndcg_at_10": 0.5311,
+      "test_ci_95": [
+        0.4755,
+        0.5886
+      ],
+      "test_p_at_10": 0.3422,
+      "all_ndcg_at_10": 0.5084,
+      "all_ci_95": [
+        0.4575,
+        0.558
+      ],
+      "all_p_at_10": 0.3373,
+      "paired_diff_cross_minus_s1": 0.0543,
+      "paired_ci_95": [
+        0.0143,
+        0.0921
+      ],
+      "paired_p_value": 0.007,
+      "paired_sig": true
+    },
+    {
+      "k": 100,
+      "est_cpu_sec_per_query_at_2_66_pps": 37.59,
+      "test_ndcg_at_10": 0.5238,
+      "test_ci_95": [
+        0.4688,
+        0.5833
+      ],
+      "test_p_at_10": 0.3444,
+      "all_ndcg_at_10": 0.5003,
+      "all_ci_95": [
+        0.4519,
+        0.5488
+      ],
+      "all_p_at_10": 0.3387,
+      "paired_diff_cross_minus_s1": 0.047,
+      "paired_ci_95": [
+        0.0069,
+        0.0844
+      ],
+      "paired_p_value": 0.019,
+      "paired_sig": true
+    }
+  ]
+}

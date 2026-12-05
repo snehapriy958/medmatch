@@ -128,7 +128,8 @@ DATASET_SPECS: dict[str, DatasetSpec] = {
         supported_verdict_classes=("Eligible", "Possibly Eligible", "Not Eligible"),
         citation=(
             "Koopman & Zuccon, 'A Test Collection for Matching Patients to Clinical Trials', "
-            "SIGIR 2016; https://data.csiro.au/collection/csiro:17152"
+            "SIGIR 2016 (CSIRO csiro:17152 v4 / collection 22333); "
+            "https://data.csiro.au/collection/csiro:17152"
         ),
         relevant_definition=(
             "qrel >= 1 (Would consider [1] or Highly likely to refer [2]; "
