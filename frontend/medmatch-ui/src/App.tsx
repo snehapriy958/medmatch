@@ -1,24 +1,26 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
 import { AuthProvider } from "./context/AuthContext";
 import ProtectedRoute from "./auth/ProtectedRoute";
 import DashboardLayout from "./components/layout/DashboardLayout";
 
-import Dashboard from "./pages/Dashboard";
-import Patients from "./pages/Patients";
-import ClinicalTrials from "./pages/ClinicalTrials";
-import Matching from "./pages/Matching";
-import Reports from "./pages/Reports";
-import AuditLogs from "./pages/AuditLogs";
-import EvaluationDashboard from "./pages/EvaluationDashboard";
-import Settings from "./pages/Settings";
-import Login from "./pages/Login";
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Patients = lazy(() => import("./pages/Patients"));
+const ClinicalTrials = lazy(() => import("./pages/ClinicalTrials"));
+const Matching = lazy(() => import("./pages/Matching"));
+const Reports = lazy(() => import("./pages/Reports"));
+const AuditLogs = lazy(() => import("./pages/AuditLogs"));
+const EvaluationDashboard = lazy(() => import("./pages/EvaluationDashboard"));
+const Settings = lazy(() => import("./pages/Settings"));
+const Login = lazy(() => import("./pages/Login"));
 
 function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <Routes>
+        <Suspense fallback={<div className="grid min-h-screen place-items-center">Loading…</div>}>
+          <Routes>
           {/* Public route */}
           <Route path="/login" element={<Login />} />
 
@@ -117,7 +119,8 @@ function App() {
               </ProtectedRoute>
             }
           />
-        </Routes>
+          </Routes>
+        </Suspense>
       </AuthProvider>
     </BrowserRouter>
   );
