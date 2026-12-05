@@ -39,6 +39,16 @@ docker compose up --build
 
 The command uses the services declared in [`docker-compose.yml`](docker-compose.yml). See [Local development](docs/runbooks/local-development.md) for setup and configuration details.
 
+## Repository map
+
+- `services/ai-service/` contains the FastAPI API, retrieval and matching services, workers, and unit tests.
+- `services/auth-service/` contains the Spring Boot identity and hospital-tenant service.
+- `frontend/medmatch-ui/` contains the React clinician and administrator interface.
+- `evaluation/` contains benchmark loaders, evaluation code, and committed result artifacts.
+- `docs/` contains architecture decisions, retrieval design, deployment guidance, and the demo script.
+- `infra/` and `k8s/` contain local proxy and Kubernetes deployment configuration.
+- `scripts/` contains repository validation and data-generation utilities.
+
 ## Design decisions
 
 - **Separate identity from AI workloads:** Spring Boot owns user authentication and JWT issuance; Python/FastAPI owns retrieval and reasoning. See [design decisions](docs/DESIGN_DECISIONS.md).
@@ -55,6 +65,7 @@ The command uses the services declared in [`docker-compose.yml`](docker-compose.
 - The production PostgreSQL hybrid scores below the in-memory hybrid: the production lexical component is PostgreSQL full-text ranking, not a true BM25 implementation. Its benchmark result is 0.4232 nDCG@10 versus 0.4768 for the in-memory hybrid (the table above).
 - LLM abstention is intentional. In the balanced test caches, model-declared abstention ranges from 72.0% to 78.7%, about three quarters, because the prompt directs the model to abstain when required clinical information is unknown. This is not a population estimate.
 - The combined baseline evaluation recorded 1 false-Eligible verdict among 170 gold Not Eligible cases. Confidence is a ranking signal, not an automatic decision rule.
+- The AI-service suite includes Postgres and Redis Testcontainers flows. Running them locally requires the AI development dependencies and an accessible Docker engine; the tests use real containers when those prerequisites are available.
 - The cross-encoder was evaluated in the in-memory harness and is not shipped in the production matching path. The dev-selected cutoff estimate is 7.52 seconds per query at 2.66 pairs per second, which is too costly for the current synchronous path. See [`trec_ct_2021_medcpt_cross_dev_selection.json`](evaluation/results/trec_ct_2021_medcpt_cross_dev_selection.json).
 - Filtered HNSW queries can return too few results for small tenants when iterative scanning is off: the benchmark's smallest tenant returned 0.97 rows on average, with Recall@100 of 0.0097. The configured `hnsw.iterative_scan = relaxed_order` fix restored 100 rows on average and Recall@100 of 0.8968 in that benchmark. See [`trec_ct_2021_hnsw_benchmark.json`](evaluation/results/trec_ct_2021_hnsw_benchmark.json) and [`trec_ct_2021_hnsw_filtered_service_verification.json`](evaluation/results/trec_ct_2021_hnsw_filtered_service_verification.json).
 
