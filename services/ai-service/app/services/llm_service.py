@@ -17,6 +17,7 @@ from tenacity import (
 
 from app.config.llm import get_llm
 from app.config.settings import settings
+from app.metrics.metrics import LLM_OVERSIZE_FALLBACKS
 from app.exceptions.llm import (
     EmptyLLMResponseError,
     InvalidLLMResponseError,
@@ -34,6 +35,10 @@ from app.schemas.trial_extraction import TrialExtraction
 T = TypeVar("T", bound=BaseModel)
 
 logger = logging.getLogger(__name__)
+
+
+class _OversizeStringValidationError(InvalidLLMResponseError):
+    """Internal signal that validation failed solely due to string_too_long."""
 
 
 def _sanitize_gemini_schema(response_schema: Any) -> Any:
@@ -271,6 +276,7 @@ class LLMService:
     def _generate_raw_json(
         self,
         prompt: str,
+        response_schema: Any = None,
     ) -> Any:
         """
         Call Gemini and parse its response as JSON.
@@ -284,17 +290,23 @@ class LLMService:
         """
 
         try:
+            config_kwargs: dict[str, Any] = {
+                "temperature": 0.0,
+                "response_mime_type": "application/json",
+                "http_options": HttpOptions(
+                    api_version="v1beta",
+                    timeout=settings.LLM_TIMEOUT_SECONDS * 1000,
+                ),
+            }
+            if response_schema is not None:
+                config_kwargs["response_schema"] = _sanitize_gemini_schema(
+                    response_schema
+                )
+
             response = self.client.models.generate_content(
                 model=settings.LLM_MODEL,
                 contents=prompt,
-                config=GenerateContentConfig(
-                    temperature=0.0,
-                    response_mime_type="application/json",
-                    http_options=HttpOptions(
-                        api_version="v1beta",
-                        timeout=settings.LLM_TIMEOUT_SECONDS * 1000,
-                    ),
-                ),
+                config=GenerateContentConfig(**config_kwargs),
             )
 
         except Exception as exc:
@@ -381,6 +393,7 @@ class LLMService:
 
         data = self._generate_raw_json(
             prompt=prompt,
+            response_schema=response_model,
         )
 
         try:
@@ -460,106 +473,130 @@ class LLMService:
         return {k: v for k, v in normalized.items() if k in allowed_fields}
 
     @staticmethod
-    def parse_eligibility_results(
-        data: Any,
-    ) -> list[EligibilityResponse]:
-        """Validate and normalize raw JSON array output into EligibilityResponse items."""
-        if not isinstance(
-            data,
-            list,
-        ):
-            logger.error(
-                "Gemini eligibility response must be a JSON array. "
-                "actual_type=%s",
-                type(
-                    data
-                ).__name__,
-            )
+    def _is_oversize_string_only_error(exc: ValidationError) -> bool:
+        errors = exc.errors()
+        return bool(errors) and all(err.get("type") == "string_too_long" for err in errors)
 
+    @staticmethod
+    def _build_oversize_fallback_result(
+        normalized_item: dict[str, Any],
+        exc: ValidationError,
+    ) -> EligibilityResponse:
+        trial_ids = normalized_item.get("trial_ids_evaluated")
+        field_details = ", ".join(
+            f"{'.'.join(str(p) for p in err.get('loc', ())) or 'field'} "
+            f"({len(str(err.get('input', '')))} chars)"
+            for err in exc.errors()
+        )
+        logger.warning(
+            "Returning Possibly Eligible fallback abstention for trial=%s due to oversized LLM field(s): %s",
+            trial_ids,
+            field_details,
+        )
+        LLM_OVERSIZE_FALLBACKS.inc()
+        return EligibilityResponse(
+            eligibility=EligibilityStatus.POSSIBLY_ELIGIBLE,
+            confidence=0.0,
+            trial_ids_evaluated=trial_ids,
+            summary="",
+            missing_information=[
+                "Manual clinical review required because the automated LLM output exceeded length limits."
+            ],
+            recommendation=(
+                "Review trial eligibility manually; automated LLM output exceeded field length limits."
+            ),
+            reasoning=(
+                f"Fallback abstention after retry: LLM response field(s) exceeded schema max_length "
+                f"({field_details}). Manual clinical review required."
+            )[:3000],
+        )
+
+    @staticmethod
+    def _parse_eligibility_items(
+        data: Any,
+        *,
+        allow_oversize_fallback: bool,
+    ) -> list[EligibilityResponse]:
+        """Validate raw JSON array output into EligibilityResponse items."""
+        if not isinstance(data, list):
+            logger.error(
+                "Gemini eligibility response must be a JSON array. actual_type=%s",
+                type(data).__name__,
+            )
             raise InvalidLLMResponseError(
                 "LLM returned an invalid eligibility response. "
                 "Expected a JSON array containing one result per trial."
             )
 
         if not data:
-            logger.error(
-                "Gemini returned an empty eligibility response array."
-            )
+            logger.error("Gemini returned an empty eligibility response array.")
+            raise InvalidLLMResponseError("LLM returned no eligibility evaluations.")
 
-            raise InvalidLLMResponseError(
-                "LLM returned no eligibility evaluations."
-            )
+        results: list[EligibilityResponse] = []
+        oversize_exc: ValidationError | None = None
 
-        results: list[
-            EligibilityResponse
-        ] = []
-
-        for index, item in enumerate(
-            data
-        ):
-            if not isinstance(
-                item,
-                dict,
-            ):
+        for index, item in enumerate(data):
+            if not isinstance(item, dict):
                 logger.error(
-                    "Eligibility result at index %d "
-                    "is not a JSON object. "
-                    "actual_type=%s",
+                    "Eligibility result at index %d is not a JSON object. actual_type=%s",
                     index,
-                    type(
-                        item
-                    ).__name__,
+                    type(item).__name__,
                 )
-
-                raise InvalidLLMResponseError(
-                    "LLM returned an invalid eligibility result."
-                )
+                raise InvalidLLMResponseError("LLM returned an invalid eligibility result.")
 
             try:
                 normalized_item = LLMService._normalize_eligibility_item(item)
-                result = (
-                    EligibilityResponse.model_validate(
-                        normalized_item
-                    )
-                )
-
+                result = EligibilityResponse.model_validate(normalized_item)
             except ValidationError as exc:
                 logger.error(
-                    "Eligibility result validation failed "
-                    "at index %d. errors=%s",
+                    "Eligibility result validation failed at index %d. errors=%s",
                     index,
                     exc.errors(),
                 )
-
-                raise InvalidLLMResponseError(
-                    "LLM returned an invalid eligibility result."
-                ) from exc
-
-            if (
-                len(
-                    result.trial_ids_evaluated
+                trial_ids = normalized_item.get("trial_ids_evaluated")
+                has_single_trial_id = (
+                    isinstance(trial_ids, list)
+                    and len(trial_ids) == 1
+                    and isinstance(trial_ids[0], str)
+                    and bool(trial_ids[0])
                 )
-                != 1
-            ):
+                if LLMService._is_oversize_string_only_error(exc) and has_single_trial_id:
+                    if allow_oversize_fallback:
+                        results.append(LLMService._build_oversize_fallback_result(normalized_item, exc))
+                        continue
+                    oversize_exc = exc
+                    continue
+
+                raise InvalidLLMResponseError("LLM returned an invalid eligibility result.") from exc
+
+            if len(result.trial_ids_evaluated) != 1:
                 logger.error(
-                    "Eligibility result at index %d contains "
-                    "%d trial IDs instead of exactly one.",
+                    "Eligibility result at index %d contains %d trial IDs instead of exactly one.",
                     index,
-                    len(
-                        result.trial_ids_evaluated
-                    ),
+                    len(result.trial_ids_evaluated),
                 )
-
                 raise InvalidLLMResponseError(
-                    "Each eligibility result must correspond "
-                    "to exactly one clinical trial."
+                    "Each eligibility result must correspond to exactly one clinical trial."
                 )
 
-            results.append(
-                result
-            )
+            results.append(result)
+
+        if oversize_exc is not None:
+            raise _OversizeStringValidationError(
+                "LLM returned an oversized string field in an eligibility result."
+            ) from oversize_exc
 
         return results
+
+    @staticmethod
+    def parse_eligibility_results(
+        data: Any,
+    ) -> list[EligibilityResponse]:
+        """Validate and normalize raw JSON array output into EligibilityResponse items."""
+        return LLMService._parse_eligibility_items(
+            data,
+            allow_oversize_fallback=False,
+        )
 
     def evaluate_eligibility(
         self,
@@ -569,21 +606,37 @@ class LLMService:
         Evaluate patient eligibility using Gemini.
 
         Gemini must return one independent eligibility result for
-        each evaluated clinical trial.
+        each evaluated clinical trial. If validation fails solely due
+        to string_too_long, retries once and then falls back to
+        Possibly Eligible (confidence 0.0) for the affected trial(s).
         """
 
         data = self._generate_raw_json(
             prompt=prompt,
+            response_schema=list[_LLMEligibilityItem],
         )
 
-        results = self.parse_eligibility_results(data)
+        try:
+            results = self._parse_eligibility_items(
+                data,
+                allow_oversize_fallback=False,
+            )
+        except _OversizeStringValidationError:
+            logger.warning(
+                "Eligibility validation failed solely due to string_too_long; retrying LLM call once."
+            )
+            retry_data = self._generate_raw_json(
+                prompt=prompt,
+                response_schema=list[_LLMEligibilityItem],
+            )
+            results = self._parse_eligibility_items(
+                retry_data,
+                allow_oversize_fallback=True,
+            )
 
         logger.info(
-            "Eligibility evaluation completed successfully. "
-            "result_count=%d",
-            len(
-                results
-            ),
+            "Eligibility evaluation completed successfully. result_count=%d",
+            len(results),
         )
 
         return results

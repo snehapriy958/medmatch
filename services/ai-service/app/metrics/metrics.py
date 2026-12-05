@@ -57,6 +57,11 @@ LLM_REQUESTS = Counter(
     "LLM requests"
 )
 
+LLM_OVERSIZE_FALLBACKS = Counter(
+    "medmatch_ai_llm_oversize_fallbacks_total",
+    "Per-trial Possibly Eligible fallbacks triggered by oversized LLM string fields",
+)
+
 # ==========================================================
 # Cache Metrics
 # ==========================================================
