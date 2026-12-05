@@ -51,18 +51,23 @@ def main() -> int:
 
     dev_run = next(run for run in dev["runs"] if run["config"] == "bm25_dedup_stop")
     table_cases = [
-        ("dev BM25 nDCG@10 and CI", dev_name, dev_run["retrieval"]),
-        ("held-out dense nDCG@10 and CI", test_name, next(r for r in test["runs"] if r["config"] == "dense_minilm" and r["split"] == "test")["retrieval"]),
-        ("held-out hybrid nDCG@10 and CI", test_name, next(r for r in test["runs"] if r["config"] == "hybrid_rrf_dedup_stop" and r["split"] == "test")["retrieval"]),
+        ("dev BM25", dev_name, "dev", dev_run["retrieval"], "runs[config=bm25_dedup_stop,split=dev]"),
+        ("held-out dense", test_name, "test", next(r for r in test["runs"] if r["config"] == "dense_minilm" and r["split"] == "test")["retrieval"], "runs[config=dense_minilm,split=test]"),
+        ("held-out hybrid", test_name, "test", next(r for r in test["runs"] if r["config"] == "hybrid_rrf_dedup_stop" and r["split"] == "test")["retrieval"], "runs[config=hybrid_rrf_dedup_stop,split=test]"),
     ]
-    for label, source, retrieval in table_cases:
+    for label, source, split, retrieval, json_prefix in table_cases:
+        topics = dev["split"]["dev_topic_count"] if split == "dev" else dev["split"]["test_topic_count"]
+        ok &= emit(f"{label} corpus", f"{corpus:,}", source, "corpus_size_total", corpus)
+        ok &= emit(f"{label} topics", str(topics), source, "split.dev_topic_count" if split == "dev" else "split.test_topic_count", topics)
         score = retrieval["ndcg_at_10"]
         ci = retrieval["ci_95"]["ndcg_at_10"]
         display = f"{score:.4f} {format_ci(ci)}"
-        ok &= emit(label, display, source, "runs[config,split].retrieval.ndcg_at_10 + ci_95.ndcg_at_10", {"ndcg_at_10": score, "ci_95": ci})
+        ok &= emit(f"{label} nDCG@10 and CI", display, source, f"{json_prefix}.retrieval.ndcg_at_10 + ci_95.ndcg_at_10", {"ndcg_at_10": score, "ci_95": ci})
 
     for config, label in (("production_dense", "production dense nDCG@10 and CI"), ("production_hybrid", "production hybrid nDCG@10 and CI")):
         retrieval = production["runs"][config]["retrieval"]
+        ok &= emit(f"{label} corpus", f"{production['database_stats']['total_trials_loaded']:,}", production_name, "database_stats.total_trials_loaded", production["database_stats"]["total_trials_loaded"])
+        ok &= emit(f"{label} topics", str(production["num_test_topics"]), production_name, "num_test_topics", production["num_test_topics"])
         score = retrieval["ndcg_at_10"]
         ci = retrieval["ci_95"]["ndcg_at_10"]
         display = f"{score:.4f} {format_ci(ci)}"
@@ -121,7 +126,7 @@ def main() -> int:
     documented_tokens = {
         "10", "100", "95%", "2021", "2016", f"{corpus:,}", str(dev_topics), str(test_topics),
         f"{dev_run['retrieval']['ndcg_at_10']:.4f}",
-        *(f"{bound:.4f}" for _, _, retrieval in table_cases for bound in [retrieval["ndcg_at_10"], *retrieval["ci_95"]["ndcg_at_10"]]),
+        *(f"{bound:.4f}" for _, _, _, retrieval, _ in table_cases for bound in [retrieval["ndcg_at_10"], *retrieval["ci_95"]["ndcg_at_10"]]),
         *(f"{bound:.4f}" for config in ("production_dense", "production_hybrid") for bound in [production["runs"][config]["retrieval"]["ndcg_at_10"], *production["runs"][config]["retrieval"]["ci_95"]["ndcg_at_10"]]),
         f"{trec_stage2['stage2_isolated']['verdict_metrics']['abstention_rate']*100:.1f}%",
         f"{sigir_test['stage2_isolated']['verdict_metrics']['abstention_rate']*100:.1f}%",
