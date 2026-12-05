@@ -589,6 +589,11 @@ def _local_setting(name: str) -> str:
     return ""
 
 
+def _compose_project_name() -> str:
+    """Use Compose's configured project name, then the repository folder, then medmatch."""
+    configured = _local_setting("COMPOSE_PROJECT_NAME").strip()
+    return configured or REPO_ROOT.name or "medmatch"
+
 def bootstrap_demo_admin() -> None:
     """Create the local demo hospital/admin only in an explicit non-production environment."""
     environment = _local_setting("ENVIRONMENT").strip().lower()
@@ -616,7 +621,7 @@ def bootstrap_demo_admin() -> None:
         "docker",
         "compose",
         "-p",
-        REPO_ROOT.name,
+        _compose_project_name(),
         "exec",
         "-T",
         "postgres",

@@ -35,7 +35,7 @@ def test_demo_admin_bootstrap_creates_local_hospital_and_system_admin(monkeypatc
         "docker",
         "compose",
         "-p",
-        "medmatch-main",
+        seed_demo_data._compose_project_name(),
         "exec",
         "-T",
     ]
