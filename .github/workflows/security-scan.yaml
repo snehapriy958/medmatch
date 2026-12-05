@@ -78,6 +78,7 @@ jobs:
           ignore-unfixed: true
           format: "sarif"
           output: "trivy-results.sarif"
+          limit-severities-for-sarif: true
           # Fail only when a Critical vulnerability has a published fix.
           exit-code: "1"
 
