@@ -16,6 +16,19 @@
 | `trial_B_KRAS_G12C_sotorasib_demo.pdf` | DEMO-B | Stage IV NSCLC, KRAS G12C | Sotorasib 960 mg PO daily |
 | `trial_C_PDL1_pembrolizumab_demo.pdf` | DEMO-C | Stage IV NSCLC, PD-L1 TPS ≥ 50% | Pembrolizumab 200 mg IV q3w |
 
+Additional generated synthetic fixtures:
+
+- `trial_D_ALK_alectinib_demo.pdf`
+- `trial_E_HER2_trastuzumab_deruxtecan_demo.pdf`
+- `trial_F_TNBC_sacituzumab_demo.pdf`
+- `trial_G_MSI_H_colorectal_nivolumab_demo.pdf`
+- `trial_H_BRAF_melanoma_dabrafenib_demo.pdf`
+- `trial_I_BRCA_ovarian_olaparib_demo.pdf`
+- `trial_J_mCRPC_prostate_lutetium_demo.pdf`
+- `trial_K_CLL_zanubrutinib_demo.pdf`
+- `trial_L_T2DM_tirzepatide_cardiorenal_demo.pdf`
+- `trial_M_HTN_baxdrostat_demo.pdf`
+
 ---
 
 ## Important Disclaimers
