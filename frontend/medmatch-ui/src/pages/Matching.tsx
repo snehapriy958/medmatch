@@ -364,6 +364,7 @@ export default function Matching() {
     const payload = {
       patient_note: values.patient_note,
       limit: toApiLimit(values.limit),
+      ...(mode === "evaluate" && selectedPatientId ? { patient_id: selectedPatientId } : {}),
       ...(mode === "evaluate" && selectedNoteId ? { note_id: selectedNoteId } : {}),
     };
 

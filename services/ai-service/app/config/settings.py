@@ -213,6 +213,12 @@ class Settings(BaseSettings):
         description="Ask the eligibility model for criterion-level source quotes when explicitly enabled.",
     )
 
+    EVIDENCE_MIN_QUOTE_LENGTH: int = Field(
+        default=20,
+        ge=1,
+        description="Minimum normalized character length for grounded evidence quotes.",
+    )
+
     HNSW_M: int = Field(
         default=16,
         ge=4,

@@ -38,6 +38,11 @@ class MatchingRequest(BaseModel):
         examples=[10],
     )
 
+    patient_id: UUID | None = Field(
+        default=None,
+        description="Patient whose saved note is being evaluated.",
+    )
+
     note_id: UUID | None = Field(
         default=None,
         description="Optional saved patient note used as the evidence source.",
@@ -127,5 +132,6 @@ def evaluate_patient_eligibility(
         hospital_id=hospital_id,
         current_user=current_user,
         limit=body.limit,
+        patient_id=body.patient_id,
         note_id=body.note_id,
     )

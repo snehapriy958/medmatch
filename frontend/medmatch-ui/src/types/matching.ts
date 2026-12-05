@@ -5,6 +5,7 @@
 export interface MatchingRequest {
   patient_note: string; // required, 20–10,000 chars
   limit?: number; // 1–100, backend default if omitted
+  patient_id?: string; // patient owning the saved note, when selected
   note_id?: string; // optional saved note used to validate evidence quotes
 }
 

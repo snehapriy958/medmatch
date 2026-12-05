@@ -7,7 +7,8 @@ from app.cache.cache_service import CacheService
 from app.config.settings import settings
 from app.metrics.metrics import (
     EMBEDDING_REQUESTS,
-    EVIDENCE_GROUNDING_RATE,
+    EVIDENCE_DROPPED,
+    EVIDENCE_GROUNDED,
     LLM_CACHE_HITS,
     LLM_CACHE_MISSES,
     LLM_REQUESTS,
@@ -199,11 +200,16 @@ class MatchingService:
         patient_note: str,
         hospital_id: UUID,
         note_id: UUID | None,
+        patient_id: UUID | None,
     ) -> UUID | None:
-        if note_id is None or self.patient_note_repository is None:
+        if (
+            note_id is None
+            or patient_id is None
+            or self.patient_note_repository is None
+        ):
             return None
         note = self.patient_note_repository.get_by_id(note_id, hospital_id)
-        if note is None:
+        if note is None or note.patient_id != patient_id:
             return None
         if self._normalize_evidence_text(note.note) != self._normalize_evidence_text(patient_note):
             return None
@@ -216,30 +222,33 @@ class MatchingService:
         *,
         patient_note: str,
         verified_note_id: UUID | None,
+        note_id_was_supplied: bool,
     ) -> None:
         normalized_note = cls._normalize_evidence_text(patient_note)
-        verdict_count = 0
-        grounded_count = 0
         for result in results:
             for verdict in result.criterion_verdicts:
-                verdict_count += 1
                 quote = verdict.evidence_quote
                 normalized_quote = (
                     cls._normalize_evidence_text(quote)
                     if quote is not None
                     else ""
                 )
-                if normalized_quote and normalized_quote in normalized_note:
+                source_note_verified = (
+                    not note_id_was_supplied or verified_note_id is not None
+                )
+                if (
+                    source_note_verified
+                    and len(normalized_quote) >= settings.EVIDENCE_MIN_QUOTE_LENGTH
+                    and normalized_quote in normalized_note
+                ):
                     verdict.grounded = True
                     verdict.note_id = verified_note_id
-                    grounded_count += 1
+                    EVIDENCE_GROUNDED.inc()
                 else:
                     verdict.evidence_quote = None
                     verdict.note_id = None
                     verdict.grounded = False
-        EVIDENCE_GROUNDING_RATE.set(
-            grounded_count / verdict_count if verdict_count else 0.0
-        )
+                    EVIDENCE_DROPPED.inc()
 
     def _log_matching_audit(
         self,
@@ -654,6 +663,7 @@ class MatchingService:
         hospital_id: UUID,
         current_user: dict,
         limit: int = 10,
+        patient_id: UUID | None = None,
         note_id: UUID | None = None,
     ) -> EligibilityEvaluationResponse:
         """
@@ -682,6 +692,7 @@ class MatchingService:
             patient_note=patient_note,
             hospital_id=validated_hospital_id,
             note_id=note_id,
+            patient_id=patient_id,
         )
 
         MATCH_REQUESTS.inc()
@@ -850,6 +861,7 @@ class MatchingService:
                         response.results,
                         patient_note=patient_note,
                         verified_note_id=verified_note_id,
+                        note_id_was_supplied=note_id is not None,
                     )
 
                     for evaluation in response.results:
@@ -941,6 +953,7 @@ class MatchingService:
                     llm_results,
                     patient_note=patient_note,
                     verified_note_id=verified_note_id,
+                    note_id_was_supplied=note_id is not None,
                 )
 
                 response = (
