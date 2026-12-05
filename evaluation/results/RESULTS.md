@@ -201,7 +201,7 @@ All runs below used `gemini:gemini-2.5-flash`, `temperature = 0.0`, `--llm-rpm 1
 | **SIGIR Full (`n = 150`)** | 3-class (`50/50/50`) | 0.4667 `[0.3867, 0.5467]` | 0.4036 `[0.3366, 0.4726]` | 0.7867 (`118/150`) | `Elig` 0.750/0.060 (`50`), `Poss` 0.381/0.900 (`50`), `NotElig` 0.786/0.440 (`50`) | 568,005 / 46,247 / 614,252 | `120 / 30 / 40 / 0` |
 | **TREC 2021 (`n = 150`)** | Binary (`75 Elig / 75 Not Elig`) + abstention | Decided: **0.9048** `[0.8095, 0.9762]` (Exact: `0.2533`) | Decided: **0.7730** `[0.4684, 0.9477]` | 0.7200 (`108/150`: `68` Elig, `40` Not Elig) | Decided (`n=42`): `Elig` **1.000**/0.4286 (`7`), `NotElig` 0.8974/**1.0000** (`35`) | 768,593 / 60,165 / 828,758 | `150 / 0 / 57 / 0` |
 
-- **TREC CT 2021 Excluded Class (`grade == 1`) Breakdown (`excluded_grade1_breakdown`):** Among `8` sampled grade-1 excluded trials, **`recall_as_not_eligible = 0.2500`** (`2` predicted `Not Eligible`, `6` predicted `Possibly Eligible`, and `0` predicted `Eligible`). Across all `75` gold `Not Eligible` pairs in TREC 2021 (`confusion_matrix`: `[[3, 68, 4], [0, 40, 35]]`) and all `50` in SIGIR 2016 (`confusion_matrix`: `[[3, 45, 2], [1, 45, 4], [0, 28, 22]]`), Gemini 2.5 Flash produced **zero** false-positive `Eligible` verdicts on `Not Eligible` trials.
+- **TREC CT 2021 Excluded Class (`grade == 1`) Breakdown (`excluded_grade1_breakdown`):** Among `8` sampled grade-1 excluded trials, **`recall_as_not_eligible = 0.2500`** (`2` predicted `Not Eligible`, `6` predicted `Possibly Eligible`, and `0` predicted `Eligible`). Across all `75` gold `Not Eligible` pairs in TREC 2021 (`confusion_matrix`: `[[3, 68, 4], [0, 40, 35]]`) and all `50` in SIGIR 2016 (`confusion_matrix`: `[[3, 45, 2], [1, 45, 4], [0, 28, 22]]`), Gemini 2.5 Flash produced `0 / 125` false-positive `Eligible` verdicts on `Not Eligible` trials on those `test` slices. *(Superseded by Section 15: adding the `45` gold `Not Eligible` pairs from `trec_ct_2021 dev baseline` brings the combined baseline false-`Eligible` count to **`1 / 170`** = `0.59%`, Wilson 95% CI `[0.0010, 0.0326]`; topic `27` / `NCT04269330`, gold relevance `0`.)*
 
 Sources: [sigir_2016_stage2_30.json](./sigir_2016_stage2_30.json), [sigir_2016_stage2_150.json](./sigir_2016_stage2_150.json), [trec_ct_2021_stage2_150.json](./trec_ct_2021_stage2_150.json).
 
@@ -361,4 +361,56 @@ PostgreSQL chose the HNSW `Nested Loop` in `natural_planner` even at `2%` select
 | Exact `pgvector_hybrid` *(Sec. 12)* | 0.4232 `[0.3567, 0.4890]` | 0.2711 | 0.2447 `[0.1819, 0.3070]` | 0.5346 | 1740.28ms / 2114.32ms | — |
 | **`hnsw_hybrid_ef40`** | 0.4176 `[0.3525, 0.4828]` | **0.2778** | 0.2398 `[0.1736, 0.3066]` | 0.5186 | **916.46ms** / 1245.47ms | `-0.0056` `[-0.0330, +0.0167]`, `p = 0.6823` (`+0.0614` vs HNSW dense, `p=0.016`) |
 | **`hnsw_hybrid_ef100`** | **0.4218** `[0.3562, 0.4873]` | 0.2733 | **0.2431** `[0.1794, 0.3060]` | 0.5295 | **892.00ms** / 1177.34ms | `-0.0014` `[-0.0278, +0.0185]`, `p = 0.8961` (`+0.0618` vs HNSW dense, `p=0.015`) |
+
+---
+
+## 18. HNSW `iterative_scan` Fix Verification Through `MatchingService` & Compose Mount
+
+Sources: [trec_ct_2021_hnsw_filtered_service_verification.json](./trec_ct_2021_hnsw_filtered_service_verification.json), [matching_repository.py](../../services/ai-service/app/repositories/matching_repository.py), [settings.py](../../services/ai-service/app/config/settings.py), and [docker-compose.yml](../../docker-compose.yml).
+
+- **Production fix (`RETRIEVAL_MODE = "dense"` unchanged):** `HNSW_EF_SEARCH` default raised from `40` to **`100`** (and clamped to `max(HNSW_EF_SEARCH, limit, 1)`), and `HNSW_ITERATIVE_SCAN` (default **`"relaxed_order"`**) is applied transaction-locally (`set_config(..., true)`) whenever an HNSW index exists on `trial_embeddings`, a `hospital_id` filter is used, and `pg_extension.extversion >= 0.8` (`pgvector 0.8.5` verified).
+- **Isolated fresh-container `MatchingService._retrieve_matching_criteria(limit=100)` verification (`375,580` trials split `40/30/18/10/2%` across 5 hospitals, Alembic `0010` active):**
+
+| Hospital Partition | Exact `MatchingService` `p50 / p95` (`mean_rows`) | New-Default HNSW `MatchingService` `p50 / p95` (`mean_rows`) | Recall@10 vs Exact | Recall@100 vs Exact | Before Fix (`ef=40, iter=off`) |
+|---|---|---|---|---|---|
+| **`HOSP_02` (`2%`, `7,510` rows)** | 645.29ms / 749.41ms (`100.0`) | **224.97ms / 509.36ms (`100.0`)** | **0.9947** | **0.9000** | `mean_rows = 0.97`, `R@10 = 0.0973`, `R@100 = 0.0097` |
+| **`HOSP_40` (`40%`, `150,240` rows)** | 1938.30ms / 2600.09ms (`100.0`) | **73.67ms / 102.67ms (`100.0`)** | **0.9867** | **0.9427** | `mean_rows = 15.72`, `R@10 = 0.8867`, `R@100 = 0.1572` |
+
+*(Note: exact baseline rows had `enable_indexscan=off` + `enable_bitmapscan=off`, disabling B-tree join lookups on `criteria_embeddings` as well as vector index scans.)*
+
+- **Container `/api/evaluation/summary` verification:** Added `./evaluation/results:/app/evaluation/results:ro` to `ai-service` in [docker-compose.yml](../../docker-compose.yml). Rebuilt `medmatch_v2-ai-service` and verified `GET /api/evaluation/summary` inside `docker compose run` returned **HTTP `200`** with `available = True`, `retrieval_rows = 12`, `stage2_rows = 2`, and `default_production_retrieval_mode = "dense"`.
+
+---
+
+## 19. `string_too_long` Validation Failure Investigation (`trec_ct_2021` Dev Baseline)
+
+- **Offending cache entry:** `evaluation/.cache/llm/d874239b65b87ddd4797cd6abf99a2d898f87c01de09cc6fe09b3709cae7e874.json` (dev topic `7`, `NCT04123509`), raw `eligibility = "Possibly Eligible"`, `confidence = 0.85`, field **`EligibilityResponse.reasoning`** in [eligibility.py](../../services/ai-service/app/schemas/eligibility.py#L93-L97).
+- **Length vs limit:** `13,707` characters vs `max_length = 3000`. Across all `394` cached items, non-failing `reasoning` strings (`393/394`) have median `430` chars, `p95 = 665` chars, `p99 = 1,253` chars, and maximum `1,722` chars. The single `13,707`-char outlier resulted from `gemini-2.5-flash` at `temperature = 0.0` entering a degenerate token-repetition loop (`"properly securely nicely safely..."`).
+- **Assessment & recommendation:** This is a production reliability risk (`LLMService.evaluate_eligibility` passes `_LLMEligibilityItem` without `maxLength`, so uncaught repetition triggers `ValidationError` -> `InvalidLLMResponseError`, failing the API call), **not** a too-strict `max_length = 3000` limit. Validation was intentionally **not** loosened; the recommended production fix is bounding/handling degenerate repetition retries cleanly rather than accepting `13k`-char loop garbage.
+
+---
+
+## 20. Calibration Resume Blocker & Cache-Only Confidence-Threshold Analysis
+
+Source: [stage2_confidence_threshold_analysis.json](./stage2_confidence_threshold_analysis.json).
+
+- **Quota blocker:** Pre-flight check on Gemini Free Tier returned `429 RESOURCE_EXHAUSTED` (`quotaId: GenerateRequestsPerDayPerProjectPerModel-FreeTier`, `limit: 500`, `retryDelay: 2223s`). Per quota gating, calibration runs `(i) trec_ct_2021 dev variant` (`87` pairs left after `3/90` cached), `(ii) sigir_2016 dev baseline/variant`, and `(4c) test-150` were not started.
+- **Combined baseline false-`Eligible` rate across evaluated `Not Eligible` trials:** **`1 / 170`** (`0.59%`, Wilson 95% CI `[0.0010, 0.0326]`): `0 / 75` (`trec_ct_2021 test`) + `0 / 50` (`sigir_2016 test`) + `1 / 45` (`trec_ct_2021 dev baseline`, topic `27` / `NCT04269330`, gold relevance `0`), superseding the earlier `0 / 125` note in Section 8.
+- **Dev confidence-threshold sweep (`trec_ct_2021 dev baseline`, `n = 90`: `45 Elig / 45 NotElig`):** Rule promotes schema-valid `Possibly Eligible` to `Eligible` when `confidence >= T`:
+
+| Threshold / Rule (Dev `n=90`) | `Eligible` Prec (Wilson 95% CI) | `Eligible` Recall (Wilson 95% CI) | Auto-Decided Share | False-`Elig` on `Not Elig` |
+|---|---|---|---|---|
+| `verdict_only_baseline` (`no promotion`) | `0.6667` `[0.2077, 0.9385]` (`2/3`) | `0.0444` `[0.0123, 0.1483]` | `25.56%` (`23/90`) | **`1`** |
+| `T >= 0.50` | `0.6515` `[0.5311, 0.7552]` (`43/66`) | `0.9556` `[0.8517, 0.9877]` | `95.56%` (`86/90`) | `23` |
+| **`T >= 0.60` (Dev max-F1 = `0.7843`)** | `0.7018` `[0.5734, 0.8047]` (`40/57`) | `0.8889` `[0.7650, 0.9516]` | `85.56%` (`77/90`) | `17` |
+| `T >= 0.70` | `0.7632` `[0.6079, 0.8701]` (`29/38`) | `0.6444` `[0.4984, 0.7678]` | `64.44%` (`58/90`) | `9` |
+| `T >= 0.75` | `0.7714` `[0.6098, 0.8793]` (`27/35`) | `0.6000` `[0.4545, 0.7298]` | `61.11%` (`55/90`) | `8` |
+| `T >= 0.80` | `0.7600` `[0.5657, 0.8850]` (`19/25`) | `0.4222` `[0.2897, 0.5670]` | `50.00%` (`45/90`) | `6` |
+| `T >= 0.85` | **`0.7778`** `[0.4526, 0.9368]` (`7/9`) | `0.1556` `[0.0775, 0.2878]` | `32.22%` (`29/90`) | `2` |
+| `T >= 0.90` / **`T >= 0.95` (Dev min-FP)** | `0.6667` `[0.2077, 0.9385]` (`2/3`) | `0.0444` `[0.0123, 0.1483]` | `25.56%` (`23/90`) | **`1`** |
+
+- **Held-out 150-pair test cache evaluation (run once for dev-selected `T = 0.60` and `T = 0.95`):**
+  - `trec_ct_2021` (`n=150`): `T = 0.60` -> `Prec = 0.7778` (`70/90`), `Recall = 0.9333` (`70/75`), `Auto = 86.00%` (`129/150`), False-`Elig` = **`20`**; `T = 0.95` (identical to baseline) -> `Prec = 1.0000` (`3/3`), `Recall = 0.0400` (`3/75`), `Auto = 28.00%` (`42/150`), False-`Elig` = **`0`**.
+  - `sigir_2016` (`n=150`): `T = 0.60` -> `Prec = 0.4688` (`45/96`), `Recall = 0.9000` (`45/50`), `Auto = 82.67%` (`124/150`), False-`Elig` on `Not Eligible` = **`15`** (`51` vs all non-`Eligible`); `T = 0.95` (identical to baseline) -> `Prec = 0.7500` (`3/4`), `Recall = 0.0600` (`3/50`), `Auto = 21.33%` (`32/150`), False-`Elig` on `Not Eligible` = **`0`** (`1` vs gold `Possibly Eligible`).
+
 
