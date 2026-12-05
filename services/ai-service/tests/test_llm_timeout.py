@@ -89,6 +89,7 @@ class TestLLMTimeout(unittest.TestCase):
             _, kwargs = mock_client.models.generate_content.call_args
             config = kwargs.get("config")
             self.assertIsInstance(config, GenerateContentConfig)
+            self.assertIsNone(config.response_schema)
             self.assertIsNotNone(config.http_options)
             self.assertEqual(
                 config.http_options.timeout,

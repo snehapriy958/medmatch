@@ -393,7 +393,6 @@ class LLMService:
 
         data = self._generate_raw_json(
             prompt=prompt,
-            response_schema=response_model,
         )
 
         try:
@@ -613,7 +612,6 @@ class LLMService:
 
         data = self._generate_raw_json(
             prompt=prompt,
-            response_schema=list[_LLMEligibilityItem],
         )
 
         try:
@@ -627,7 +625,6 @@ class LLMService:
             )
             retry_data = self._generate_raw_json(
                 prompt=prompt,
-                response_schema=list[_LLMEligibilityItem],
             )
             results = self._parse_eligibility_items(
                 retry_data,

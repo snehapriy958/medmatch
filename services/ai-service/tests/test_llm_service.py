@@ -8,6 +8,7 @@ from app.exceptions.llm import (
 from app.schemas.eligibility import (
     EligibilityResponse,
 )
+from app.schemas.trial_extraction import TrialExtraction
 from app.services.llm_service import LLMService
 
 
@@ -76,6 +77,7 @@ def test_evaluate_eligibility_returns_valid_result():
         results[0].trial_ids_evaluated
         == [trial_id]
     )
+    service._generate_raw_json.assert_called_once_with(prompt="Test prompt")
 
 
 def test_evaluate_eligibility_rejects_non_list_response():
@@ -251,3 +253,13 @@ def test_evaluate_eligibility_still_raises_when_oversize_accompanies_other_valid
 
     assert service._generate_raw_json.call_count == 1
     assert LLM_OVERSIZE_FALLBACKS._value.get() == before_counter
+
+
+def test_trial_extraction_does_not_pass_optional_response_schema():
+    service = make_service()
+    service._generate_raw_json = Mock(return_value={"title": "Test trial"})
+
+    result = service._generate_json("Test prompt", TrialExtraction)
+
+    assert result.title == "Test trial"
+    service._generate_raw_json.assert_called_once_with(prompt="Test prompt")
