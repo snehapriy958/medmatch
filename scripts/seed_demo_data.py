@@ -41,6 +41,18 @@ SYSTEM_ADMIN_PASSWORD = "password123"
 
 HOSPITALS_TO_ENSURE = [
     {
+        "code": "HOSP001",
+        "name": "Apollo Test Hospital",
+        "address": "Local synthetic demo tenant",
+        "active": True,
+    },
+    {
+        "code": "HOSP002",
+        "name": "Manipal Advanced Hospital",
+        "address": "100 Example Street, Example City, EX 00000",
+        "active": True,
+    },
+    {
         "code": "FORTIS001",
         "name": "Fortis Oncology & Research Institute",
         "address": '100 Example Street, Example City, EX 00000',
@@ -573,7 +585,10 @@ def login(client: httpx.Client, email: str, password: str = DEFAULT_PASSWORD) ->
         f"{AUTH_BASE}/auth/login",
         json={"email": email, "password": password},
     )
-    resp.raise_for_status()
+    if resp.status_code != 200:
+        message = f"Login failed: HTTP {resp.status_code} for {email}"
+        print(message)
+        raise RuntimeError(message)
     return resp.json()
 
 
@@ -647,6 +662,16 @@ def bootstrap_demo_admin() -> None:
 
 
 def ensure_hospitals(client: httpx.Client, sys_headers: dict[str, str]) -> dict[str, str]:
+    required_codes = {u["hospital_code"] for u in USERS_TO_ENSURE}
+    required_codes.add("HOSP001")  # SYSTEM_ADMIN bootstrap tenant
+    configured_codes = {hospital["code"] for hospital in HOSPITALS_TO_ENSURE}
+    unconfigured_codes = required_codes - configured_codes
+    if unconfigured_codes:
+        raise RuntimeError(
+            "No hospital definition exists for user tenant(s): "
+            + ", ".join(sorted(unconfigured_codes))
+        )
+
     resp = client.get(f"{AUTH_BASE}/hospitals", headers=sys_headers)
     resp.raise_for_status()
     hospitals = {h["code"]: h["id"] for h in resp.json()}
@@ -658,9 +683,17 @@ def ensure_hospitals(client: httpx.Client, sys_headers: dict[str, str]) -> dict[
                 hospitals[created["code"]] = created["id"]
                 print(f"Created hospital {h['code']} ({created['id']})")
             else:
-                print(f"Failed hospital {h['code']}: {r.status_code} {r.text}")
+                raise RuntimeError(
+                    f"Could not ensure hospital {h['code']}: HTTP {r.status_code}"
+                )
         else:
             print(f"Hospital {h['code']} already exists ({hospitals[h['code']]})")
+    missing_codes = required_codes - hospitals.keys()
+    if missing_codes:
+        raise RuntimeError(
+            "Cannot create users because required hospital(s) are missing: "
+            + ", ".join(sorted(missing_codes))
+        )
     return hospitals
 
 
@@ -671,11 +704,16 @@ def ensure_users(
 ) -> None:
     created = 0
     existing = 0
+    missing_hospitals = sorted(
+        {u["hospital_code"] for u in USERS_TO_ENSURE} - hospitals.keys()
+    )
+    if missing_hospitals:
+        raise RuntimeError(
+            "Cannot create users because required hospital(s) are missing: "
+            + ", ".join(missing_hospitals)
+        )
     for u in USERS_TO_ENSURE:
         hospital_id = hospitals.get(u["hospital_code"])
-        if not hospital_id:
-            print(f"Skipping user {u['email']}: hospital {u['hospital_code']} missing")
-            continue
         payload = {
             "firstName": u["firstName"],
             "lastName": u["lastName"],
@@ -688,11 +726,27 @@ def ensure_users(
         r = client.post(f"{AUTH_BASE}/auth/register", json=payload, headers=sys_headers)
         if r.status_code in (200, 201):
             created += 1
-        elif r.status_code in (400, 409) and ("exist" in r.text.lower() or "already" in r.text.lower() or "duplicate" in r.text.lower() or r.status_code == 409):
+        elif r.status_code in (400, 409) and (
+            "exist" in r.text.lower()
+            or "already" in r.text.lower()
+            or "duplicate" in r.text.lower()
+            or r.status_code == 409
+        ):
             existing += 1
         else:
-            print(f"  User {u['email']} -> {r.status_code}: {r.text[:160]}")
+            raise RuntimeError(
+                f"Could not ensure user {u['email']}: HTTP {r.status_code}"
+            )
     print(f"Users ensured: {created} created, {existing} already existed")
+
+
+def ensure_demo_accounts(
+    client: httpx.Client, sys_headers: dict[str, str]
+) -> dict[str, str]:
+    """Ensure every user tenant exists before registering any demo users."""
+    hospitals = ensure_hospitals(client, sys_headers)
+    ensure_users(client, sys_headers, hospitals)
+    return hospitals
 
 
 def upload_pdf_and_wait(
@@ -924,8 +978,7 @@ def main() -> None:
             sys_auth = login(client, SYSTEM_ADMIN_EMAIL, SYSTEM_ADMIN_PASSWORD)
 
         sys_headers = {"Authorization": f"Bearer {sys_auth['accessToken']}"}
-        hospitals = ensure_hospitals(client, sys_headers)
-        ensure_users(client, sys_headers, hospitals)
+        ensure_demo_accounts(client, sys_headers)
 
         clinician_logins = {
             "HOSP001": 'demo-contact-002@example.com',
