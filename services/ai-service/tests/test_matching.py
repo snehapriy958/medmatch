@@ -4,9 +4,11 @@ from uuid import UUID, uuid4
 import pytest
 
 from app.schemas.eligibility import (
+    CriterionVerdict,
     EligibilityResponse,
     EligibilityStatus,
 )
+from app.metrics.metrics import EVIDENCE_DROPPED, EVIDENCE_GROUNDED
 from app.services.matching_service import MatchingService
 
 
@@ -488,3 +490,74 @@ def test_evaluate_eligibility_returns_safe_abstention_for_missing_trial(
     assert result.confidence == 0.0
 
     assert result.trial_ids_evaluated == []
+
+@pytest.mark.parametrize(
+    ("quote", "note_owner_matches", "should_ground"),
+    [
+        ("no fever", True, False),
+        ("patient reports no fever or chills", True, False),
+        ("no fever or chills and no cough", False, False),
+        ("no fever   or\nchills and no cough", True, True),
+    ],
+    ids=["short-generic", "case-changed", "another-patient", "whitespace-only-difference"],
+)
+def test_evidence_quotes_require_length_case_and_patient_ownership(
+    monkeypatch, quote, note_owner_matches, should_ground,
+):
+    service, _, _, _, _, llm_service, _ = build_service()
+    note_id = uuid4()
+    evaluated_patient_id = uuid4()
+    note_owner_id = evaluated_patient_id if note_owner_matches else uuid4()
+    note_text = "Patient reports no fever\n  or chills and no cough."
+    service.patient_note_repository = Mock()
+    service.patient_note_repository.get_by_id.return_value = Mock(
+        id=note_id,
+        patient_id=note_owner_id,
+        note=note_text,
+    )
+    service.cache = Mock()
+    service.cache.get.return_value = None
+
+    monkeypatch.setattr(
+        service,
+        "_retrieve_matching_criteria",
+        Mock(return_value=[build_retrieved_criterion(TRIAL_ID_1)]),
+    )
+    monkeypatch.setattr(
+        service,
+        "_get_complete_trial_criteria",
+        Mock(return_value=[{
+            "id": str(uuid4()),
+            "trial_id": str(TRIAL_ID_1),
+            "criteria_type": "Inclusion",
+            "description": "No fever or chills.",
+        }]),
+    )
+    result = build_eligibility_result(TRIAL_ID_1)
+    result.criterion_verdicts = [
+        CriterionVerdict(
+            criterion="No fever or chills",
+            verdict="satisfied",
+            evidence_quote=quote,
+            note_id=uuid4(),
+        ),
+    ]
+    llm_service.evaluate_eligibility.return_value = [result]
+    grounded_before = EVIDENCE_GROUNDED._value.get()
+    dropped_before = EVIDENCE_DROPPED._value.get()
+
+    response = service.evaluate_eligibility(
+        patient_note=note_text,
+        hospital_id=HOSPITAL_ID,
+        current_user=build_current_user(),
+        patient_id=evaluated_patient_id,
+        note_id=note_id,
+    )
+
+    verdict = response.results[0].criterion_verdicts[0]
+    assert verdict.grounded is should_ground
+    assert verdict.evidence_quote == (quote if should_ground else None)
+    assert verdict.note_id == (note_id if should_ground else None)
+    service.patient_note_repository.get_by_id.assert_called_once_with(note_id, HOSPITAL_ID)
+    assert EVIDENCE_GROUNDED._value.get() - grounded_before == int(should_ground)
+    assert EVIDENCE_DROPPED._value.get() - dropped_before == int(not should_ground)

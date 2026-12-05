@@ -137,4 +137,4 @@ $$\text{GS} = \max\left(0.0, \; w_1 \cdot \text{CSR} + w_2 \cdot \text{CVR} + w_
 
 ## 4. Benchmark Guardrail Statement
 
-The mathematical formulas above are implemented in [`scripts/grounding_metrics.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/grounding_metrics.py). In strict compliance with capstone guidelines, **no empirical performance claims, macro-averages on un-ingested clinical datasets, or comparative RAG-vs-NON-RAG percentages are asserted** in this document.
+The mathematical formulas above are implemented in [`scripts/grounding_metrics.py`](../../scripts/grounding_metrics.py). In strict compliance with capstone guidelines, **no empirical performance claims, macro-averages on un-ingested clinical datasets, or comparative RAG-vs-NON-RAG percentages are asserted** in this document.

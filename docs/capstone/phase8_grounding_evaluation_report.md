@@ -10,7 +10,7 @@ The goal is **not** to tune or improve the model prematurely. The objective is t
 
 ## 2. Audit Findings
 
-The audit documented in [`docs/capstone/phase8_grounding_audit.md`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/phase8_grounding_audit.md) identified the information boundaries, entry points, and structural constraints across Phase 6 reasoning and Phase 7 RAG evaluation:
+The audit documented in [`docs/capstone/phase8_grounding_audit.md`](phase8_grounding_audit.md) identified the information boundaries, entry points, and structural constraints across Phase 6 reasoning and Phase 7 RAG evaluation:
 
 1. **Patient Fact Ingestion**: Patient facts enter criterion reasoning via the normalized `PatientClinicalProfile` (`ClinicalFact` objects) and free-text notes. In production/Phase 6, patient assertions are bound to fact IDs.
 2. **Trial Evidence Ingestion**: Protocol criteria enter via structured `TrialCriterion` objects. In RAG configurations (E6–E8), retrieved evidence chunks enter with provenance (`chunk_id`, `criterion_id`, `rank`, `score`, `method`). In NON-RAG (E5), retrieved chunks are strictly prohibited.
@@ -29,7 +29,7 @@ The audit documented in [`docs/capstone/phase8_grounding_audit.md`](file:///c:/D
 
 ## 3. Canonical Grounding Schema
 
-The canonical schema is implemented in [`scripts/grounding_schema.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/grounding_schema.py) using strongly typed Pydantic models:
+The canonical schema is implemented in [`scripts/grounding_schema.py`](../../scripts/grounding_schema.py) using strongly typed Pydantic models:
 
 - **Enums**:
   - `SupportStatus`: `SUPPORTED`, `PARTIALLY_SUPPORTED`, `UNSUPPORTED`, `CONTRADICTED`, `INSUFFICIENT_EVIDENCE`. (Never collapsed into `PASS`/`FAIL`/`UNKNOWN`).
@@ -47,7 +47,7 @@ The canonical schema is implemented in [`scripts/grounding_schema.py`](file:///c
 
 ## 4. Claim Extraction Contract
 
-The claim extraction contract is specified in [`docs/capstone/phase8_claim_extraction_specification.md`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/phase8_claim_extraction_specification.md) and implemented in [`scripts/claim_extractor.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/claim_extractor.py).
+The claim extraction contract is specified in [`docs/capstone/phase8_claim_extraction_specification.md`](phase8_claim_extraction_specification.md) and implemented in [`scripts/claim_extractor.py`](../../scripts/claim_extractor.py).
 
 - **Deterministic Rule-Based Architecture**: Eliminates circular LLM evaluation dependency. Claims are extracted using rule-based proposition boundary segmentation, syntactic clauses, and typed pattern detectors.
 - **Atomic Disaggregation**: Splits compound conjunctions ("The patient has hypertension and type 2 diabetes") into atomic claims:
@@ -65,7 +65,7 @@ The claim extraction contract is specified in [`docs/capstone/phase8_claim_extra
 
 ## 5. Evidence Support Policy
 
-Documented in [`docs/capstone/phase8_grounding_policy.md`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/phase8_grounding_policy.md) and enforced by [`scripts/grounding_validator.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/grounding_validator.py):
+Documented in [`docs/capstone/phase8_grounding_policy.md`](phase8_grounding_policy.md) and enforced by [`scripts/grounding_validator.py`](../../scripts/grounding_validator.py):
 
 - **`SUPPORTED`**: Direct entailment where the claimed clinical entity, relation, and value are verified in patient facts, clinical notes, or protocol evidence.
 - **`PARTIALLY_SUPPORTED`**: Multi-token or compound proposition where some clinical entities are verified, but secondary constraints remain unevidenced.
@@ -81,7 +81,7 @@ Documented in [`docs/capstone/phase8_grounding_policy.md`](file:///c:/Developers
 
 ## 6. Provenance & Citation Validation
 
-The research validator in [`scripts/grounding_validator.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/grounding_validator.py) audits every citation link without assuming correctness:
+The research validator in [`scripts/grounding_validator.py`](../../scripts/grounding_validator.py) audits every citation link without assuming correctness:
 
 1. **Source Existence**: Confirms whether cited `source_id` exists in available patient facts or protocol evidence pool.
 2. **Span Fidelity**:
@@ -95,7 +95,7 @@ The research validator in [`scripts/grounding_validator.py`](file:///c:/Develope
 
 ## 7. Hallucination Error Taxonomy
 
-The complete taxonomy is specified in [`docs/capstone/phase8_hallucination_error_taxonomy.md`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/phase8_hallucination_error_taxonomy.md), defining operational criteria, detection mechanisms, and research interpretations for ten categories:
+The complete taxonomy is specified in [`docs/capstone/phase8_hallucination_error_taxonomy.md`](phase8_hallucination_error_taxonomy.md), defining operational criteria, detection mechanisms, and research interpretations for ten categories:
 
 | ID | Name | Operational Definition | Severity / Research Impact |
 |:---|:---|:---|:---|
@@ -114,7 +114,7 @@ The complete taxonomy is specified in [`docs/capstone/phase8_hallucination_error
 
 ## 8. Grounding Metrics Specification
 
-The metrics engine is specified in [`docs/capstone/phase8_metrics_specification.md`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/phase8_metrics_specification.md) and implemented in [`scripts/grounding_metrics.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/grounding_metrics.py):
+The metrics engine is specified in [`docs/capstone/phase8_metrics_specification.md`](phase8_metrics_specification.md) and implemented in [`scripts/grounding_metrics.py`](../../scripts/grounding_metrics.py):
 
 $$\text{Claim Support Rate (CSR)} = \frac{N_{\text{supported}}}{N_{\text{evaluable}}}$$
 
@@ -139,7 +139,7 @@ $$\text{Hallucination Rate (HR)} = \frac{N_{\text{unsupported}} + N_{\text{contr
 
 ## 9. Experiment Matrix (G1–G4 Grounding Evaluation)
 
-Documented in [`docs/capstone/phase8_experiment_matrix.md`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/phase8_experiment_matrix.md) and implemented in [`scripts/grounding_experiment.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/grounding_experiment.py):
+Documented in [`docs/capstone/phase8_experiment_matrix.md`](phase8_experiment_matrix.md) and implemented in [`scripts/grounding_experiment.py`](../../scripts/grounding_experiment.py):
 
 - **G1 (NON-RAG Grounding)**:
   - Input: Patient clinical profile + criterion text only.
@@ -160,7 +160,7 @@ Documented in [`docs/capstone/phase8_experiment_matrix.md`](file:///c:/Developer
 
 ## 10. Synthetic Development Fixtures
 
-Located in [`data/fixtures/phase8/grounding_fixtures.json`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/data/fixtures/phase8/grounding_fixtures.json), with documentation in [`data/fixtures/phase8/README.md`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/data/fixtures/phase8/README.md).
+Located in [`data/fixtures/phase8/grounding_fixtures.json`](../../data/fixtures/phase8/grounding_fixtures.json), with documentation in [`data/fixtures/phase8/README.md`](../../data/fixtures/phase8/README.md).
 
 Contains **16 canonical test cases** explicitly covering:
 1. `case-01-fully-supported`: Fully supported reasoning with valid citation span.
@@ -248,7 +248,7 @@ In adherence to scientific integrity principles:
 
 ## 14. Reproducibility
 
-Documented in [`docs/capstone/phase8_reproducibility.md`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/phase8_reproducibility.md):
+Documented in [`docs/capstone/phase8_reproducibility.md`](phase8_reproducibility.md):
 
 - Evaluator version: `1.0.0-phase8-research`
 - Schema version: `1.0.0`
@@ -285,14 +285,14 @@ Phase 8 terminates at the **reproducible hallucination and evidence-grounding ev
 
 | Item | Description | Status | Evidence |
 |:---|:---|:---|:---|
-| **A** | **Grounding Schema** | **PASS** | [`scripts/grounding_schema.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/grounding_schema.py) implements `GroundingClaim`, `GroundingEvidence`, `CitationValidationRecord`, `GroundingEvaluation`, and enums without string collapse. |
-| **B** | **Claim Extraction** | **PASS** | [`scripts/claim_extractor.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/claim_extractor.py) and [`docs/capstone/phase8_claim_extraction_specification.md`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/phase8_claim_extraction_specification.md) provide deterministic proposition extraction across all 6 claim types without LLM circularity. |
-| **C** | **Evidence Support Policy** | **PASS** | [`docs/capstone/phase8_grounding_policy.md`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/phase8_grounding_policy.md) operationalizes `SUPPORTED`, `PARTIALLY_SUPPORTED`, `UNSUPPORTED`, `CONTRADICTED`, `INSUFFICIENT_EVIDENCE` while preserving Phase 6 semantics. |
-| **D** | **Provenance Validation** | **PASS** | [`scripts/grounding_validator.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/grounding_validator.py) audits source existence, exact character offsets, entity references, and retrieval method metadata. Tested in `test_provenance_validation.py`. |
-| **E** | **Hallucination Taxonomy** | **PASS** | [`docs/capstone/phase8_hallucination_error_taxonomy.md`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/phase8_hallucination_error_taxonomy.md) specifies H1–H10 with operational criteria, detection rules, examples, and non-examples. |
-| **F** | **Metrics** | **PASS** | [`scripts/grounding_metrics.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/grounding_metrics.py) and [`docs/capstone/phase8_metrics_specification.md`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/phase8_metrics_specification.md) define CSR, UCR, CR, CVR, EC, GS, and HR with zero-denominator safety. |
-| **G** | **RAG/NON-RAG Methodology** | **PASS** | [`docs/capstone/phase8_experiment_matrix.md`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/phase8_experiment_matrix.md) and [`scripts/grounding_experiment.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/grounding_experiment.py) isolate G1–G4 under identical controls with strict anti-leakage guards. |
-| **H** | **Development Fixtures** | **PASS** | Exactly 16 test cases in [`data/fixtures/phase8/grounding_fixtures.json`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/data/fixtures/phase8/grounding_fixtures.json) covering all required error modes; documented in [`data/fixtures/phase8/README.md`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/data/fixtures/phase8/README.md). |
+| **A** | **Grounding Schema** | **PASS** | [`scripts/grounding_schema.py`](../../scripts/grounding_schema.py) implements `GroundingClaim`, `GroundingEvidence`, `CitationValidationRecord`, `GroundingEvaluation`, and enums without string collapse. |
+| **B** | **Claim Extraction** | **PASS** | [`scripts/claim_extractor.py`](../../scripts/claim_extractor.py) and [`docs/capstone/phase8_claim_extraction_specification.md`](phase8_claim_extraction_specification.md) provide deterministic proposition extraction across all 6 claim types without LLM circularity. |
+| **C** | **Evidence Support Policy** | **PASS** | [`docs/capstone/phase8_grounding_policy.md`](phase8_grounding_policy.md) operationalizes `SUPPORTED`, `PARTIALLY_SUPPORTED`, `UNSUPPORTED`, `CONTRADICTED`, `INSUFFICIENT_EVIDENCE` while preserving Phase 6 semantics. |
+| **D** | **Provenance Validation** | **PASS** | [`scripts/grounding_validator.py`](../../scripts/grounding_validator.py) audits source existence, exact character offsets, entity references, and retrieval method metadata. Tested in `test_provenance_validation.py`. |
+| **E** | **Hallucination Taxonomy** | **PASS** | [`docs/capstone/phase8_hallucination_error_taxonomy.md`](phase8_hallucination_error_taxonomy.md) specifies H1–H10 with operational criteria, detection rules, examples, and non-examples. |
+| **F** | **Metrics** | **PASS** | [`scripts/grounding_metrics.py`](../../scripts/grounding_metrics.py) and [`docs/capstone/phase8_metrics_specification.md`](phase8_metrics_specification.md) define CSR, UCR, CR, CVR, EC, GS, and HR with zero-denominator safety. |
+| **G** | **RAG/NON-RAG Methodology** | **PASS** | [`docs/capstone/phase8_experiment_matrix.md`](phase8_experiment_matrix.md) and [`scripts/grounding_experiment.py`](../../scripts/grounding_experiment.py) isolate G1–G4 under identical controls with strict anti-leakage guards. |
+| **H** | **Development Fixtures** | **PASS** | Exactly 16 test cases in [`data/fixtures/phase8/grounding_fixtures.json`](../../data/fixtures/phase8/grounding_fixtures.json) covering all required error modes; documented in [`data/fixtures/phase8/README.md`](../../data/fixtures/phase8/README.md). |
 | **I** | **Tests** | **PASS** | 36 Phase 8 tests passing (`tests/grounding_evaluation/`), 210 total research tests passing across all phases, 45 production AI service tests passing. |
 | **J** | **Production Isolation** | **PASS** | `git diff --stat services/` is completely empty. No production services import Phase 8 code. |
 | **K** | **Benchmark Guardrail** | **PASS** | Grounding harness refuses to report empirical claims without an ingested benchmark (`has_validated_benchmark() == False`). |

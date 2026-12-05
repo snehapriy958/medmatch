@@ -1,0 +1,249 @@
+{
+  "schema_version": "1c",
+  "generated_at": "2026-12-04T19:59:36.940961+00:00",
+  "partial": false,
+  "interrupted_error": null,
+  "dataset": "trec_ct_2021",
+  "dataset_citation": "Roberts et al., Overview of the TREC 2021 Clinical Trials Track (NIST SP 500-335); https://www.trec-cds.org/2021.html",
+  "relevant_definition": "qrel >= 2 (Eligible only; qrel=1 Excluded is non-relevant for Recall/MRR and receives partial gain=1 for graded nDCG@10)",
+  "qrel_semantics": {
+    "0": "Not Relevant",
+    "1": "Excluded (Ineligible)",
+    "2": "Eligible"
+  },
+  "corpus_size_total": 375580,
+  "corpus_size_used": 375580,
+  "judged_trials_count": 26162,
+  "corpus_subset_requested": null,
+  "num_topics_total": 75,
+  "num_test_topics_evaluated": 45,
+  "num_llm_topics_evaluated": 45,
+  "max_topics_llm": 0,
+  "num_qrels": 35832,
+  "split": {
+    "split_file": "C:\\Developers\\Sneha\\Projects\\MEDMATCH_V2\\evaluation\\splits\\trec_ct_2021_split_seed42.json",
+    "seed": 42,
+    "dev_ratio": 0.4,
+    "dev_topic_count": 30,
+    "test_topic_count": 45,
+    "dev_topic_ids": [
+      "11",
+      "16",
+      "17",
+      "23",
+      "26",
+      "27",
+      "28",
+      "30",
+      "36",
+      "37",
+      "42",
+      "45",
+      "46",
+      "49",
+      "51",
+      "54",
+      "55",
+      "56",
+      "57",
+      "6",
+      "60",
+      "61",
+      "62",
+      "63",
+      "64",
+      "67",
+      "68",
+      "69",
+      "7",
+      "74"
+    ],
+    "test_topic_ids": [
+      "1",
+      "10",
+      "12",
+      "13",
+      "14",
+      "15",
+      "18",
+      "19",
+      "2",
+      "20",
+      "21",
+      "22",
+      "24",
+      "25",
+      "29",
+      "3",
+      "31",
+      "32",
+      "33",
+      "34",
+      "35",
+      "38",
+      "39",
+      "4",
+      "40",
+      "41",
+      "43",
+      "44",
+      "47",
+      "48",
+      "5",
+      "50",
+      "52",
+      "53",
+      "58",
+      "59",
+      "65",
+      "66",
+      "70",
+      "71",
+      "72",
+      "73",
+      "75",
+      "8",
+      "9"
+    ]
+  },
+  "top_k": 500,
+  "min_relevance": 2,
+  "medcpt_enabled": false,
+  "with_llm": true,
+  "checkpoint_file": "evaluation\\.cache\\trec_ct_2021\\stage2_isolated_ckpt.jsonl",
+  "llm_usage_summary": {
+    "live_calls": 150,
+    "cache_hits": 0,
+    "total_requests": 150,
+    "approx_input_tokens": 768593,
+    "approx_output_tokens": 60165,
+    "approx_total_tokens": 828758,
+    "retries": 57,
+    "errors": 0
+  },
+  "dev_threshold_sweep": null,
+  "runs": [],
+  "paired_comparisons": [],
+  "stage2_isolated": {
+    "mode": "stage2_isolated",
+    "reasoning": "gemini:gemini-2.5-flash",
+    "note": "This sample is class-balanced across gold verdict classes, so accuracy does not reflect real-world prevalence; per-class recall and macro-F1 are the headline numbers.",
+    "seed": 42,
+    "sample_size_requested": 150,
+    "sample_size_evaluated": 150,
+    "gold_class_distribution": {
+      "Eligible": 75,
+      "Not Eligible": 75
+    },
+    "excluded_grade1_breakdown": {
+      "total_grade1_excluded": 8,
+      "recall_as_not_eligible": 0.25,
+      "predicted_distribution": {
+        "Eligible": 0,
+        "Possibly Eligible": 6,
+        "Not Eligible": 2
+      }
+    },
+    "verdict_metrics": {
+      "mode": "binary_with_abstention",
+      "skipped": false,
+      "total": 150,
+      "decided_count": 42,
+      "abstention_count": 108,
+      "abstention_rate": 0.72,
+      "abstention_breakdown": {
+        "on_eligible": 68,
+        "on_not_eligible": 40
+      },
+      "accuracy": 0.9048,
+      "macro_f1": 0.773,
+      "overall_exact_accuracy": 0.2533,
+      "labels": [
+        "Eligible",
+        "Not Eligible"
+      ],
+      "per_class": {
+        "Eligible": {
+          "precision": 1.0,
+          "recall": 0.4286,
+          "f1": 0.6,
+          "support": 7
+        },
+        "Not Eligible": {
+          "precision": 0.8974,
+          "recall": 1.0,
+          "f1": 0.9459,
+          "support": 35
+        }
+      },
+      "confusion_matrix": [
+        [
+          3,
+          68,
+          4
+        ],
+        [
+          0,
+          40,
+          35
+        ]
+      ],
+      "confusion_matrix_row_labels": [
+        "Eligible",
+        "Not Eligible"
+      ],
+      "confusion_matrix_col_labels": [
+        "Eligible",
+        "Possibly Eligible",
+        "Not Eligible"
+      ],
+      "confusion_matrix_dict": {
+        "Eligible": {
+          "Eligible": 3,
+          "Possibly Eligible": 68,
+          "Not Eligible": 4
+        },
+        "Not Eligible": {
+          "Eligible": 0,
+          "Possibly Eligible": 40,
+          "Not Eligible": 35
+        }
+      },
+      "ci_95": {
+        "accuracy": [
+          0.8095,
+          0.9762
+        ],
+        "macro_f1": [
+          0.4684,
+          0.9477
+        ],
+        "per_class_recall": {
+          "Eligible": [
+            0.0,
+            0.8333
+          ],
+          "Not Eligible": [
+            1.0,
+            1.0
+          ]
+        },
+        "bootstrap_resamples": 1000
+      }
+    },
+    "llm_usage": {
+      "provider": "gemini",
+      "model": "gemini-2.5-flash",
+      "live_calls": 150,
+      "cache_hits": 0,
+      "total_requests": 150,
+      "approx_input_tokens": 768593,
+      "approx_output_tokens": 60165,
+      "approx_total_tokens": 828758,
+      "rate_limit_sleep_seconds": 1234.731,
+      "retries": 57,
+      "errors": 0,
+      "resumed_from_checkpoint": 0
+    }
+  }
+}

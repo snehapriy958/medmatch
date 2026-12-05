@@ -210,7 +210,17 @@ data/raw/
 data/processed/
 data/annotations/
 data/evaluation/runs/
+evaluation/data/
+evaluation/.cache/
+*.checkpoint.jsonl
+*.npy
 *.tar.gz
 *.zip
 *.parquet
+
+# Local test and review scratch
+.pytest-*/
+services/ai-service/.pytest-*/
+scratch/
+llm_diff.txt
 

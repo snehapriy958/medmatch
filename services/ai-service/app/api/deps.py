@@ -26,6 +26,7 @@ from app.repositories.criteria_embedding_repository import (
     CriteriaEmbeddingRepository,
 )
 from app.repositories.matching_repository import MatchingRepository
+from app.repositories.match_repository import MatchRepository
 from app.repositories.patient_note_embedding_repository import (
     PatientNoteEmbeddingRepository,
 )
@@ -299,6 +300,12 @@ def get_hospital_repository(
 ) -> HospitalRepository:
     return HospitalRepository(db)
 
+def get_match_repository(
+    db: Annotated[Session, Depends(get_db)],
+) -> MatchRepository:
+    return MatchRepository(db)
+
+
 def get_matching_service(
     repository: Annotated[
         MatchingRepository,
@@ -324,6 +331,10 @@ def get_matching_service(
         AuditService,
         Depends(get_audit_service),
     ],
+    patient_note_repository: Annotated[
+        PatientNoteRepository,
+        Depends(get_patient_note_repository),
+    ],
 ) -> MatchingService:
 
     return MatchingService(
@@ -333,6 +344,7 @@ def get_matching_service(
         embedding_service=embedding_service,
         llm_service=llm_service,
         audit_service=audit_service,
+        patient_note_repository=patient_note_repository,
     )
 
 

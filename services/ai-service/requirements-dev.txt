@@ -1,3 +1,5 @@
 -r requirements.txt
 pytest
 pytest-mock
+ir-measures
+testcontainers[postgres,redis]

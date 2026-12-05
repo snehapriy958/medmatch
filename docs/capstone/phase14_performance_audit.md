@@ -131,10 +131,10 @@ The following baseline compiles all known performance measurements and estimates
 
 ### 4.1. SentenceTransformer (`all-MiniLM-L6-v2`)
 - **Initialization Lifecycle**:
-  - Implemented as a singleton in [`services/ai-service/app/embeddings/model.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/services/ai-service/app/embeddings/model.py) using thread-safe double-checked locking (`_lock = Lock()`).
+  - Implemented as a singleton in [`services/ai-service/app/embeddings/model.py`](../../services/ai-service/app/embeddings/model.py) using thread-safe double-checked locking (`_lock = Lock()`).
   - **Lifecycle Breakdown**:
     1. *Container Startup*: Fast (~1–3s to launch Python interpreter and dependencies).
-    2. *FastAPI Lifespan*: Runs `init_db()` in [`app/main.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/services/ai-service/app/main.py). The embedding model is **not** loaded during lifespan.
+    2. *FastAPI Lifespan*: Runs `init_db()` in [`app/main.py`](../../services/ai-service/app/main.py). The embedding model is **not** loaded during lifespan.
     3. *FastAPI Readiness*: Responds HTTP 200 on `/api/health/ready` before the model is loaded.
     4. *Model Initialization / First Request*: Triggered lazily on the first client call to `/api/matching/search` or `/api/matching/evaluate`.
   - **Cold-Start Latency**: A ~73-second warm-up delay on low-resource CPU containers was **OBSERVED** in the Phase 13.0 production readiness matrix (`phase13_production_readiness_matrix.md` L32). Because the model is not pre-warmed during startup, the initial client request absorbing model initialization suffers this cold-start delay.
@@ -147,7 +147,7 @@ The following baseline compiles all known performance measurements and estimates
   - Memory is duplicated across processes: `ai-service` and `celery-worker` maintain separate in-memory model instances (**DERIVED FROM CONFIGURATION**).
 
 ### 4.2. Google Gemini (`gemini-2.5-flash`)
-- **Integration**: Synchronous HTTPS calls via `google-genai` SDK v2.20.0 in [`services/ai-service/app/services/llm_service.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/services/ai-service/app/services/llm_service.py).
+- **Integration**: Synchronous HTTPS calls via `google-genai` SDK v2.20.0 in [`services/ai-service/app/services/llm_service.py`](../../services/ai-service/app/services/llm_service.py).
 - **Timeout Enforcement**: Explicit 60-second client-level timeout (`HttpOptions(timeout=60000)`) verified in Phase 13.5 (**DERIVED FROM CONFIGURATION**).
 - **Retry Policy**: Tenacity retries up to 3 attempts with exponential backoff (`min=2s, max=10s`). Maximum theoretical retry duration under consecutive timeouts is $\approx 180$ seconds (**DERIVED FROM CONFIGURATION**).
 - **Latency Distribution**: Empirical P50/P95/P99 latency histograms for Gemini calls in this repository are **NOT MEASURED**.
@@ -157,7 +157,7 @@ The following baseline compiles all known performance measurements and estimates
 ## 5. Retrieval Performance Audit
 
 ### 5.1. Production Query Architecture
-Production retrieval is implemented in [`MatchingRepository.find_similar_criteria`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/services/ai-service/app/repositories/matching_repository.py):
+Production retrieval is implemented in [`MatchingRepository.find_similar_criteria`](../../services/ai-service/app/repositories/matching_repository.py):
 ```sql
 WITH ranked_trials AS (
     SELECT
@@ -220,10 +220,10 @@ ORDER BY distance ASC, trial_id ASC, id ASC;
 
 | Location | Pattern | Evidence / Code Path | Status |
 | :--- | :--- | :--- | :--- |
-| `MatchingService._get_complete_trial_criteria` | N+1 criteria queries | Loops over `trial_ids` executing `list_by_trial(UUID(trial_id))` ([`matching_service.py:L268-275`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/services/ai-service/app/services/matching_service.py#L268-L275)) | **CODE-PATH VERIFIED** |
-| `TrialService.process_pdf` | Repeated single-row inserts & flushes | Iterates over criteria calling `create_trial_embedding` with explicit `flush()` per item ([`trial_service.py:L431-436`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/services/ai-service/app/services/trial_service.py#L431-L436)) | **CODE-PATH VERIFIED** |
-| `AuditLogRepository.findTop50...` | Unindexed sort on `created_at` | `ORDER BY created_at DESC LIMIT 50`; `audit_logs` has no index on `created_at` ([`V4__create_audit_logs_table.sql`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/services/auth-service/src/main/resources/db/migration/V4__create_audit_logs_table.sql)) | **CODE-PATH VERIFIED** |
-| `AuditLogRepository.countByAction` | Unindexed filter on `action` | `WHERE action = ...`; `audit_logs` has no index on `action` ([`V4__create_audit_logs_table.sql`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/services/auth-service/src/main/resources/db/migration/V4__create_audit_logs_table.sql)) | **CODE-PATH VERIFIED** |
+| `MatchingService._get_complete_trial_criteria` | N+1 criteria queries | Loops over `trial_ids` executing `list_by_trial(UUID(trial_id))` ([`matching_service.py:L268-275`](../../services/ai-service/app/services/matching_service.py#L268-L275)) | **CODE-PATH VERIFIED** |
+| `TrialService.process_pdf` | Repeated single-row inserts & flushes | Iterates over criteria calling `create_trial_embedding` with explicit `flush()` per item ([`trial_service.py:L431-436`](../../services/ai-service/app/services/trial_service.py#L431-L436)) | **CODE-PATH VERIFIED** |
+| `AuditLogRepository.findTop50...` | Unindexed sort on `created_at` | `ORDER BY created_at DESC LIMIT 50`; `audit_logs` has no index on `created_at` ([`V4__create_audit_logs_table.sql`](../../services/auth-service/src/main/resources/db/migration/V4__create_audit_logs.sql)) | **CODE-PATH VERIFIED** |
+| `AuditLogRepository.countByAction` | Unindexed filter on `action` | `WHERE action = ...`; `audit_logs` has no index on `action` ([`V4__create_audit_logs_table.sql`](../../services/auth-service/src/main/resources/db/migration/V4__create_audit_logs.sql)) | **CODE-PATH VERIFIED** |
 
 ---
 
@@ -243,7 +243,7 @@ ORDER BY distance ASC, trial_id ASC, id ASC;
 ## 8. Celery Throughput & Worker Scaling Audit
 
 - **Solo Pool Serialization**:
-  - Worker runs with `--pool=solo --concurrency=1` ([`infra/kubernetes/worker/deployment.yaml`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/infra/kubernetes/worker/deployment.yaml)).
+  - Worker runs with `--pool=solo --concurrency=1` ([`infra/kubernetes/worker/deployment.yaml`](../../infra/kubernetes/worker/deployment.yaml)).
   - Single process and single thread: tasks execute strictly sequentially (**DERIVED FROM CONFIGURATION**).
   - During I/O-bound Gemini extraction (estimated 3–12s), the worker thread blocks, preventing concurrent task execution.
 - **RWO Storage Lock on Scaling**:

@@ -200,6 +200,71 @@ class Settings(BaseSettings):
         ),
     )
 
+    RETRIEVAL_MODE: Literal["dense", "hybrid"] = Field(
+        default="dense",
+        description=(
+            "Stage-1 clinical trial retrieval strategy: 'dense' (default) "
+            "or 'hybrid' (dense + Postgres tsvector fused with RRF k=60)."
+        ),
+    )
+
+    EVIDENCE_GROUNDING_PROMPT_ENABLED: bool = Field(
+        default=False,
+        description="Ask the eligibility model for criterion-level source quotes when explicitly enabled.",
+    )
+
+    EVIDENCE_MIN_QUOTE_LENGTH: int = Field(
+        default=20,
+        ge=1,
+        description="Minimum normalized character length for grounded evidence quotes.",
+    )
+
+    HNSW_M: int = Field(
+        default=16,
+        ge=4,
+        le=128,
+        description="pgvector HNSW graph max connections per layer (m).",
+    )
+
+    HNSW_EF_CONSTRUCTION: int = Field(
+        default=64,
+        ge=8,
+        le=512,
+        description="pgvector HNSW index build candidate list size (ef_construction).",
+    )
+
+    HNSW_EF_SEARCH: int = Field(
+        default=100,
+        ge=1,
+        le=1000,
+        description="pgvector HNSW runtime query search list size (hnsw.ef_search).",
+    )
+
+    HNSW_ITERATIVE_SCAN: Literal["off", "relaxed_order", "strict_order"] = Field(
+        default="relaxed_order",
+        description=(
+            "pgvector >= 0.8.0 hnsw.iterative_scan mode applied transaction-locally "
+            "for HNSW queries filtered by hospital_id."
+        ),
+    )
+
+    ENABLE_MEDCPT: bool = Field(
+        default=False,
+        description=(
+            "Enable biomedical MedCPT bi-encoder for dense retrieval."
+        ),
+    )
+
+    MEDCPT_QUERY_ENCODER: str = Field(
+        default="ncbi/MedCPT-Query-Encoder",
+        min_length=1,
+    )
+
+    MEDCPT_ARTICLE_ENCODER: str = Field(
+        default="ncbi/MedCPT-Article-Encoder",
+        min_length=1,
+    )
+
     # ==========================================================
     # Redis
     # ==========================================================

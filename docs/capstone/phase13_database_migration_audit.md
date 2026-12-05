@@ -153,7 +153,7 @@ A precise audit of Git tracking at checkpoint `0d64976` reveals:
 
 ### 4.1 Packaging Mechanism & Alignment with Git State
 
-In [kustomization.yaml](file:///C:/Developers/Sneha/Projects/MEDMATCH_V2/kustomization.yaml) (lines 102–109):
+In [kustomization.yaml](../../kustomization.yaml) (lines 102–109):
 ```yaml
 configMapGenerator:
   - name: auth-migration-sql
@@ -164,7 +164,7 @@ configMapGenerator:
       - services/auth-service/src/main/resources/db/migration/V4__create_audit_logs_table.sql
 ```
 
-The `auth-migrate` Job ([infra/kubernetes/auth-service/migrate-job.yaml](file:///C:/Developers/Sneha/Projects/MEDMATCH_V2/infra/kubernetes/auth-service/migrate-job.yaml)) mounts this ConfigMap:
+The `auth-migrate` Job ([infra/kubernetes/auth-service/migrate-job.yaml](../../infra/kubernetes/auth-service/migrate-job.yaml)) mounts this ConfigMap:
 ```yaml
 volumeMounts:
   - name: flyway-sql
@@ -327,7 +327,7 @@ If `alembic upgrade head` is executed against a clean database in the current wo
 
 ## 10. Test Coverage Audit
 
-Existing migration tests in [tests/production_engineering/test_production_engineering_baseline.py](file:///C:/Developers/Sneha/Projects/MEDMATCH_V2/tests/production_engineering/test_production_engineering_baseline.py):
+Existing migration tests in [tests/production_engineering/test_production_engineering_baseline.py](../../tests/production_engineering/test_production_engineering_baseline.py):
 - `test_alembic_single_head_in_ai_service`: Asserts `6f0604b23df6` exists. (Passes, but does not test clean-clone graph resolution).
 - `test_root_alembic_disconnected_versions`: Asserts root contains 3 disconnected files. (Passes).
 - `test_flyway_version_collision_hazard`: Asserts that duplicate version prefixes exist on disk. (Passes, verifying local working-tree collision hazard).

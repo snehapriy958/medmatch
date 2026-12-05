@@ -1,0 +1,366 @@
+{
+  "schema_version": "1c",
+  "generated_at": "2026-12-03T19:35:25.873374+00:00",
+  "partial": false,
+  "interrupted_error": null,
+  "dataset": "tiny_fixture",
+  "dataset_citation": "Synthetic XML smoke-test fixture following TREC CT 2021/2022 qrel semantics.",
+  "relevant_definition": "qrel >= 2 (Eligible only; qrel=1 Excluded gets partial gain=1 for nDCG@10)",
+  "qrel_semantics": {
+    "0": "Not Relevant",
+    "1": "Excluded (Ineligible)",
+    "2": "Eligible"
+  },
+  "corpus_size_total": 6,
+  "corpus_size_used": 6,
+  "judged_trials_count": 6,
+  "corpus_subset_requested": null,
+  "num_topics_total": 3,
+  "num_test_topics_evaluated": 2,
+  "num_llm_topics_evaluated": 0,
+  "max_topics_llm": 20,
+  "num_qrels": 10,
+  "split": {
+    "split_file": "C:\\Developers\\Sneha\\Projects\\MEDMATCH_V2\\evaluation\\splits\\tiny_fixture_split_seed42.json",
+    "seed": 42,
+    "dev_ratio": 0.4,
+    "dev_topic_count": 1,
+    "test_topic_count": 2,
+    "dev_topic_ids": [
+      "2"
+    ],
+    "test_topic_ids": [
+      "1",
+      "3"
+    ]
+  },
+  "top_k": 50,
+  "min_relevance": 2,
+  "medcpt_enabled": false,
+  "with_llm": false,
+  "checkpoint_file": null,
+  "llm_usage_summary": null,
+  "dev_threshold_sweep": {
+    "evaluated_split": "dev",
+    "evaluated_queries": 1,
+    "applies_to": "dense_retrieval_only",
+    "distance_metric": "cosine_distance (1 - cosine_similarity), matching production trial_embeddings/criteria_embeddings pgvector <= SIMILARITY_THRESHOLD",
+    "default_threshold": 0.75,
+    "recommended_threshold": 0.55,
+    "recommended_metrics": {
+      "threshold": 0.55,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "avg_candidates_kept": 1.0
+    },
+    "curve": [
+      {
+        "threshold": 0.1,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "avg_candidates_kept": 0.0
+      },
+      {
+        "threshold": 0.15,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "avg_candidates_kept": 0.0
+      },
+      {
+        "threshold": 0.2,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "avg_candidates_kept": 0.0
+      },
+      {
+        "threshold": 0.25,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "avg_candidates_kept": 0.0
+      },
+      {
+        "threshold": 0.3,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "avg_candidates_kept": 0.0
+      },
+      {
+        "threshold": 0.35,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "avg_candidates_kept": 0.0
+      },
+      {
+        "threshold": 0.4,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "avg_candidates_kept": 1.0
+      },
+      {
+        "threshold": 0.45,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "avg_candidates_kept": 1.0
+      },
+      {
+        "threshold": 0.5,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "avg_candidates_kept": 1.0
+      },
+      {
+        "threshold": 0.55,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "avg_candidates_kept": 1.0
+      },
+      {
+        "threshold": 0.6,
+        "precision": 0.3333,
+        "recall": 1.0,
+        "f1": 0.5,
+        "avg_candidates_kept": 3.0
+      },
+      {
+        "threshold": 0.65,
+        "precision": 0.25,
+        "recall": 1.0,
+        "f1": 0.4,
+        "avg_candidates_kept": 4.0
+      },
+      {
+        "threshold": 0.7,
+        "precision": 0.25,
+        "recall": 1.0,
+        "f1": 0.4,
+        "avg_candidates_kept": 4.0
+      },
+      {
+        "threshold": 0.75,
+        "precision": 0.2,
+        "recall": 1.0,
+        "f1": 0.3333,
+        "avg_candidates_kept": 5.0
+      },
+      {
+        "threshold": 0.8,
+        "precision": 0.1667,
+        "recall": 1.0,
+        "f1": 0.2857,
+        "avg_candidates_kept": 6.0
+      },
+      {
+        "threshold": 0.85,
+        "precision": 0.1667,
+        "recall": 1.0,
+        "f1": 0.2857,
+        "avg_candidates_kept": 6.0
+      },
+      {
+        "threshold": 0.9,
+        "precision": 0.1667,
+        "recall": 1.0,
+        "f1": 0.2857,
+        "avg_candidates_kept": 6.0
+      },
+      {
+        "threshold": 0.95,
+        "precision": 0.1667,
+        "recall": 1.0,
+        "f1": 0.2857,
+        "avg_candidates_kept": 6.0
+      },
+      {
+        "threshold": 1.0,
+        "precision": 0.1667,
+        "recall": 1.0,
+        "f1": 0.2857,
+        "avg_candidates_kept": 6.0
+      }
+    ]
+  },
+  "runs": [
+    {
+      "config": "bm25",
+      "split": "test",
+      "reasoning": "none",
+      "skipped": false,
+      "topics_evaluated": 2,
+      "index_time_seconds": 0.0004,
+      "query_time_seconds": 0.0003,
+      "embedding_metadata": null,
+      "retrieval": {
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "recall_at_50": 1.0,
+        "mrr": 1.0,
+        "ndcg_at_10": 1.0,
+        "ci_95": {
+          "recall_at_10": [
+            1.0,
+            1.0
+          ],
+          "recall_at_20": [
+            1.0,
+            1.0
+          ],
+          "recall_at_50": [
+            1.0,
+            1.0
+          ],
+          "mrr": [
+            1.0,
+            1.0
+          ],
+          "ndcg_at_10": [
+            1.0,
+            1.0
+          ]
+        },
+        "bootstrap_resamples": 1000,
+        "evaluated_queries": 2,
+        "ndcg_evaluated_queries": 2,
+        "min_relevance": 2
+      },
+      "verdict_metrics": null,
+      "llm_usage": null
+    },
+    {
+      "config": "dense_minilm",
+      "split": "test",
+      "reasoning": "none",
+      "skipped": false,
+      "topics_evaluated": 2,
+      "index_time_seconds": 18.0626,
+      "query_time_seconds": 0.0321,
+      "embedding_metadata": {
+        "model_key": "all-MiniLM-L6-v2",
+        "query_encoder": "sentence-transformers/all-MiniLM-L6-v2",
+        "article_encoder": "sentence-transformers/all-MiniLM-L6-v2",
+        "pooling": "mean",
+        "max_token_length": 512,
+        "embedded_fields": [
+          "title",
+          "condition",
+          "phase",
+          "brief_summary",
+          "eligibility_text"
+        ]
+      },
+      "retrieval": {
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "recall_at_50": 1.0,
+        "mrr": 1.0,
+        "ndcg_at_10": 1.0,
+        "ci_95": {
+          "recall_at_10": [
+            1.0,
+            1.0
+          ],
+          "recall_at_20": [
+            1.0,
+            1.0
+          ],
+          "recall_at_50": [
+            1.0,
+            1.0
+          ],
+          "mrr": [
+            1.0,
+            1.0
+          ],
+          "ndcg_at_10": [
+            1.0,
+            1.0
+          ]
+        },
+        "bootstrap_resamples": 1000,
+        "evaluated_queries": 2,
+        "ndcg_evaluated_queries": 2,
+        "min_relevance": 2
+      },
+      "verdict_metrics": null,
+      "llm_usage": null
+    },
+    {
+      "config": "hybrid_rrf",
+      "split": "test",
+      "reasoning": "none",
+      "skipped": false,
+      "topics_evaluated": 2,
+      "index_time_seconds": 18.063,
+      "query_time_seconds": 0.0668,
+      "embedding_metadata": {
+        "model_key": "all-MiniLM-L6-v2",
+        "query_encoder": "sentence-transformers/all-MiniLM-L6-v2",
+        "article_encoder": "sentence-transformers/all-MiniLM-L6-v2",
+        "pooling": "mean",
+        "max_token_length": 512,
+        "embedded_fields": [
+          "title",
+          "condition",
+          "phase",
+          "brief_summary",
+          "eligibility_text"
+        ]
+      },
+      "retrieval": {
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "recall_at_50": 1.0,
+        "mrr": 1.0,
+        "ndcg_at_10": 1.0,
+        "ci_95": {
+          "recall_at_10": [
+            1.0,
+            1.0
+          ],
+          "recall_at_20": [
+            1.0,
+            1.0
+          ],
+          "recall_at_50": [
+            1.0,
+            1.0
+          ],
+          "mrr": [
+            1.0,
+            1.0
+          ],
+          "ndcg_at_10": [
+            1.0,
+            1.0
+          ]
+        },
+        "bootstrap_resamples": 1000,
+        "evaluated_queries": 2,
+        "ndcg_evaluated_queries": 2,
+        "min_relevance": 2
+      },
+      "verdict_metrics": null,
+      "llm_usage": null
+    },
+    {
+      "config": "dense_medcpt",
+      "split": "test",
+      "reasoning": "none",
+      "skipped": true,
+      "reason": "MedCPT disabled (set ENABLE_MEDCPT=true or pass --enable-medcpt).",
+      "retrieval": null,
+      "verdict_metrics": null
+    }
+  ],
+  "stage2_isolated": null
+}

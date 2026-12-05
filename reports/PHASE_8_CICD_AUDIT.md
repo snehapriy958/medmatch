@@ -57,7 +57,7 @@ flowchart TD
 - **Previous State:** The previous `.github/workflows/ci.yaml` executed `python -m compileall app` for the `ai-service` job, but **never ran `pytest`**.
 - **Impact:** Python regressions, breaking changes to embedding models, token validation failures, and broken tenant isolation would pass CI undetected as long as the Python syntax was valid.
 - **Remediation Applied:**
-  Updated [.github/workflows/ci.yaml](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/.github/workflows/ci.yaml) to run the full automated test suite:
+  Updated [.github/workflows/ci.yaml](../.github/workflows/ci.yaml) to run the full automated test suite:
   ```yaml
       - name: Run Unit Tests
         env:

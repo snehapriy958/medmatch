@@ -1,0 +1,251 @@
+{
+  "schema_version": "1c",
+  "generated_at": "2026-12-04T18:39:54.702045+00:00",
+  "partial": false,
+  "interrupted_error": null,
+  "dataset": "sigir_2016",
+  "dataset_citation": "Koopman & Zuccon, 'A Test Collection for Matching Patients to Clinical Trials', SIGIR 2016; https://data.csiro.au/collection/csiro:17152",
+  "relevant_definition": "qrel >= 1 (Would consider [1] or Highly likely to refer [2]; nDCG@10 uses graded gains {0, 1, 2})",
+  "qrel_semantics": {
+    "0": "Would not refer this patient for this clinical trial",
+    "1": "Would consider referring this patient to this clinical trial upon further investigation",
+    "2": "Highly likely to refer this patient for this clinical trial"
+  },
+  "corpus_size_total": 204855,
+  "corpus_size_used": 204855,
+  "judged_trials_count": 3171,
+  "corpus_subset_requested": null,
+  "num_topics_total": 60,
+  "num_test_topics_evaluated": 36,
+  "num_llm_topics_evaluated": 36,
+  "max_topics_llm": 0,
+  "num_qrels": 3506,
+  "split": {
+    "split_file": "C:\\Developers\\Sneha\\Projects\\MEDMATCH_V2\\evaluation\\splits\\sigir_2016_split_seed42.json",
+    "seed": 42,
+    "dev_ratio": 0.4,
+    "dev_topic_count": 24,
+    "test_topic_count": 36,
+    "dev_topic_ids": [
+      "201412",
+      "201413",
+      "201418",
+      "201419",
+      "20142",
+      "201424",
+      "201427",
+      "201428",
+      "201429",
+      "20143",
+      "201430",
+      "20149",
+      "20151",
+      "201510",
+      "201512",
+      "201515",
+      "201517",
+      "201523",
+      "201527",
+      "201528",
+      "20154",
+      "20155",
+      "20158",
+      "20159"
+    ],
+    "test_topic_ids": [
+      "20141",
+      "201410",
+      "201411",
+      "201414",
+      "201415",
+      "201416",
+      "201417",
+      "201420",
+      "201421",
+      "201422",
+      "201423",
+      "201425",
+      "201426",
+      "20144",
+      "20145",
+      "20146",
+      "20147",
+      "20148",
+      "201511",
+      "201513",
+      "201514",
+      "201516",
+      "201518",
+      "201519",
+      "20152",
+      "201520",
+      "201521",
+      "201522",
+      "201524",
+      "201525",
+      "201526",
+      "201529",
+      "20153",
+      "201530",
+      "20156",
+      "20157"
+    ]
+  },
+  "top_k": 500,
+  "min_relevance": 1,
+  "medcpt_enabled": false,
+  "with_llm": true,
+  "checkpoint_file": "evaluation\\.cache\\sigir_2016\\stage2_isolated_ckpt.jsonl",
+  "llm_usage_summary": {
+    "live_calls": 30,
+    "cache_hits": 0,
+    "total_requests": 30,
+    "approx_input_tokens": 142173,
+    "approx_output_tokens": 11377,
+    "approx_total_tokens": 153550,
+    "retries": 12,
+    "errors": 0
+  },
+  "dev_threshold_sweep": null,
+  "runs": [],
+  "paired_comparisons": [],
+  "stage2_isolated": {
+    "mode": "stage2_isolated",
+    "reasoning": "gemini:gemini-2.5-flash",
+    "note": "This sample is class-balanced across gold verdict classes, so accuracy does not reflect real-world prevalence; per-class recall and macro-F1 are the headline numbers.",
+    "seed": 42,
+    "sample_size_requested": 30,
+    "sample_size_evaluated": 30,
+    "gold_class_distribution": {
+      "Eligible": 10,
+      "Not Eligible": 10,
+      "Possibly Eligible": 10
+    },
+    "excluded_grade1_breakdown": {
+      "total_grade1_excluded": 10,
+      "recall_as_not_eligible": 0.2,
+      "predicted_distribution": {
+        "Eligible": 0,
+        "Possibly Eligible": 8,
+        "Not Eligible": 2
+      }
+    },
+    "verdict_metrics": {
+      "accuracy": 0.4333,
+      "macro_f1": 0.3889,
+      "total": 30,
+      "row_labels": [
+        "Eligible",
+        "Possibly Eligible",
+        "Not Eligible"
+      ],
+      "col_labels": [
+        "Eligible",
+        "Possibly Eligible",
+        "Not Eligible"
+      ],
+      "per_class": {
+        "Eligible": {
+          "precision": 1.0,
+          "recall": 0.1,
+          "f1": 0.1818,
+          "support": 10
+        },
+        "Possibly Eligible": {
+          "precision": 0.3478,
+          "recall": 0.8,
+          "f1": 0.4848,
+          "support": 10
+        },
+        "Not Eligible": {
+          "precision": 0.6667,
+          "recall": 0.4,
+          "f1": 0.5,
+          "support": 10
+        }
+      },
+      "confusion_matrix": [
+        [
+          1,
+          9,
+          0
+        ],
+        [
+          0,
+          8,
+          2
+        ],
+        [
+          0,
+          6,
+          4
+        ]
+      ],
+      "confusion_matrix_dict": {
+        "Eligible": {
+          "Eligible": 1,
+          "Possibly Eligible": 9,
+          "Not Eligible": 0
+        },
+        "Possibly Eligible": {
+          "Eligible": 0,
+          "Possibly Eligible": 8,
+          "Not Eligible": 2
+        },
+        "Not Eligible": {
+          "Eligible": 0,
+          "Possibly Eligible": 6,
+          "Not Eligible": 4
+        }
+      },
+      "mode": "three_class",
+      "skipped": false,
+      "labels": [
+        "Eligible",
+        "Possibly Eligible",
+        "Not Eligible"
+      ],
+      "abstention_count": 23,
+      "abstention_rate": 0.7667,
+      "ci_95": {
+        "accuracy": [
+          0.2667,
+          0.6
+        ],
+        "macro_f1": [
+          0.2055,
+          0.5558
+        ],
+        "per_class_recall": {
+          "Eligible": [
+            0.0,
+            0.3333
+          ],
+          "Possibly Eligible": [
+            0.5,
+            1.0
+          ],
+          "Not Eligible": [
+            0.1111,
+            0.75
+          ]
+        },
+        "bootstrap_resamples": 1000
+      }
+    },
+    "llm_usage": {
+      "provider": "gemini",
+      "model": "gemini-2.5-flash",
+      "live_calls": 30,
+      "cache_hits": 0,
+      "total_requests": 30,
+      "approx_input_tokens": 142173,
+      "approx_output_tokens": 11377,
+      "approx_total_tokens": 153550,
+      "rate_limit_sleep_seconds": 241.288,
+      "retries": 12,
+      "errors": 0,
+      "resumed_from_checkpoint": 0
+    }
+  }
+}

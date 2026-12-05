@@ -1,0 +1,85 @@
+{
+  "schema_version": "task1b_hnsw_filtered_service_v1",
+  "generated_at": "2026-12-05T08:11:16Z",
+  "pgvector_version": "0.8.5",
+  "alembic_head": "0010",
+  "hnsw_index_build_seconds": 258.358,
+  "settings_verified": {
+    "RETRIEVAL_MODE": "dense",
+    "HNSW_M": 16,
+    "HNSW_EF_CONSTRUCTION": 64,
+    "HNSW_EF_SEARCH": 100,
+    "HNSW_ITERATIVE_SCAN": "relaxed_order"
+  },
+  "total_trials_loaded": 375580,
+  "hospital_distribution": {
+    "HOSP_40": 150240,
+    "HOSP_30": 112680,
+    "HOSP_18": 67600,
+    "HOSP_10": 37550,
+    "HOSP_02": 7510
+  },
+  "hospitals": {
+    "HOSP_02": {
+      "label": "Small Hospital (2%)",
+      "row_count": 7510,
+      "exact_via_matching_service": {
+        "latency_ms": {
+          "count": 75,
+          "min_ms": 589.059,
+          "mean_ms": 657.672,
+          "p50_ms": 645.287,
+          "p95_ms": 749.409,
+          "max_ms": 833.095
+        },
+        "min_returned_rows": 100,
+        "mean_returned_rows": 100.0
+      },
+      "hnsw_via_matching_service_new_defaults": {
+        "latency_ms": {
+          "count": 225,
+          "min_ms": 170.43,
+          "mean_ms": 268.608,
+          "p50_ms": 224.968,
+          "p95_ms": 509.359,
+          "max_ms": 985.248
+        },
+        "recall_at_10_vs_exact": 0.9947,
+        "recall_at_100_vs_exact": 0.9,
+        "min_returned_rows": 100,
+        "mean_returned_rows": 100.0
+      }
+    },
+    "HOSP_40": {
+      "label": "Large Hospital (40%)",
+      "row_count": 150240,
+      "exact_via_matching_service": {
+        "latency_ms": {
+          "count": 75,
+          "min_ms": 1582.581,
+          "mean_ms": 2059.87,
+          "p50_ms": 1938.303,
+          "p95_ms": 2600.09,
+          "max_ms": 3489.266
+        },
+        "min_returned_rows": 100,
+        "mean_returned_rows": 100.0
+      },
+      "hnsw_via_matching_service_new_defaults": {
+        "latency_ms": {
+          "count": 225,
+          "min_ms": 59.348,
+          "mean_ms": 77.269,
+          "p50_ms": 73.667,
+          "p95_ms": 102.667,
+          "max_ms": 113.525
+        },
+        "recall_at_10_vs_exact": 0.9867,
+        "recall_at_100_vs_exact": 0.9427,
+        "min_returned_rows": 100,
+        "mean_returned_rows": 100.0
+      }
+    }
+  },
+  "elapsed_seconds": 555.38
+}

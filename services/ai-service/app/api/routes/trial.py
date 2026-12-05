@@ -23,7 +23,7 @@ from app.api.deps import (
 )
 from app.celery.tasks import process_trial
 from app.config.rate_limit import limiter
-from app.services.task_registry import record_task_tenant
+from app.services.task_registry import get_task_tenant, record_task_tenant
 from app.schemas.trial import (
     TrialCreate,
     TrialResponse,
@@ -48,7 +48,7 @@ router = APIRouter(
 def create_trial(
     request: Request,
     trial: TrialCreate,
-    _: Annotated[
+    current_user: Annotated[
         dict[str, Any],
         Depends(require_admin_or_researcher()),
     ],
@@ -67,6 +67,7 @@ def create_trial(
     return service.create_trial(
         trial_data=trial,
         hospital_id=hospital_id,
+        current_user=current_user,
     )
 
 
@@ -110,10 +111,29 @@ def get_trial_upload_status(
         dict[str, Any],
         Depends(require_admin_or_researcher()),
     ],
+    hospital_id: Annotated[
+        UUID,
+        Depends(get_current_hospital_id),
+    ],
 ) -> dict[str, Any]:
     """
     Retrieve the status of an asynchronous trial PDF upload.
+    Enforces hospital tenant isolation.
     """
+
+    task_tenant = get_task_tenant(task_id)
+
+    if task_tenant is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Task not found.",
+        )
+
+    if str(task_tenant).lower() != str(hospital_id).lower():
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access forbidden: task belongs to another hospital tenant.",
+        )
 
     task_result = AsyncResult(
         task_id,
@@ -126,7 +146,13 @@ def get_trial_upload_status(
     }
 
     if task_result.successful():
-        response["result"] = task_result.result
+        res = task_result.result
+        if isinstance(res, dict):
+            response["result"] = {
+                k: v for k, v in res.items() if k != "hospital_id"
+            }
+        else:
+            response["result"] = res
 
     elif task_result.failed():
         response["error"] = (
@@ -179,12 +205,16 @@ def get_trial(
     "/{trial_id}",
     response_model=TrialResponse,
 )
+@router.put(
+    "/{trial_id}",
+    response_model=TrialResponse,
+)
 @limiter.limit("20/minute")
 def update_trial(
     request: Request,
     trial_id: UUID,
     trial: TrialUpdate,
-    _: Annotated[
+    current_user: Annotated[
         dict[str, Any],
         Depends(require_admin_or_researcher()),
     ],
@@ -205,6 +235,7 @@ def update_trial(
         trial_id=trial_id,
         hospital_id=hospital_id,
         trial_data=trial,
+        current_user=current_user,
     )
 
     if updated_trial is None:
@@ -224,7 +255,7 @@ def update_trial(
 def delete_trial(
     request: Request,
     trial_id: UUID,
-    _: Annotated[
+    current_user: Annotated[
         dict[str, Any],
         Depends(require_admin_or_researcher()),
     ],
@@ -244,6 +275,7 @@ def delete_trial(
     deleted = service.delete_trial(
         trial_id=trial_id,
         hospital_id=hospital_id,
+        current_user=current_user,
     )
 
     if not deleted:

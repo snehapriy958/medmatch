@@ -23,6 +23,8 @@ from typing import Any
 from app.schemas.evaluation import (
     AblationItem,
     AblationSpecification,
+    BenchmarkRetrievalRow,
+    BenchmarkStage2Row,
     CompletenessItem,
     ControlledSameRunExperiment,
     CoveragePhaseItem,
@@ -32,6 +34,7 @@ from app.schemas.evaluation import (
     EvaluationOverviewResponse,
     EvaluationPerformanceResponse,
     EvaluationSafetyResponse,
+    EvaluationSummaryResponse,
     ExecutiveHighlight,
     ExperimentItem,
     ExperimentSpecification,
@@ -557,6 +560,224 @@ class EvaluationService:
                 "Performance Methodology Guardrail: Phase 14.1 is a frozen historical reference (128.32 ms). Phase 14.2 percentage improvements (79.15% criteria, 58.71% pipeline) are computed strictly against the same-run controlled baseline (121.55 ms -> 25.34 ms). Cross-run comparisons must never be computed.",
                 "Unmeasured Latency Notice: Gemini LLM inference and network socket transmission are NOT MEASURED in benchmark numbers.",
             ],
+        )
+
+    def _find_eval_results_dir(self) -> Path:
+        if env_root := os.getenv("MEDMATCH_ROOT"):
+            candidate = Path(env_root).resolve() / "evaluation" / "results"
+            if candidate.exists():
+                return candidate
+        for base in [Path.cwd().resolve(), Path(__file__).resolve()] + list(
+            Path(__file__).resolve().parents
+        ):
+            candidate = base / "evaluation" / "results"
+            if candidate.exists():
+                return candidate
+        raise FileNotFoundError("evaluation/results directory could not be located.")
+
+    def _load_eval_json(self, results_dir: Path, filename: str) -> dict[str, Any]:
+        target = results_dir / filename
+        if not target.exists():
+            raise FileNotFoundError(f"Evaluation benchmark artifact missing: {target}")
+        with open(target, "r", encoding="utf-8") as f:
+            return json.load(f)
+
+    def get_benchmark_summary(self) -> EvaluationSummaryResponse:
+        """
+        Return read-only verified public benchmark retrieval, Stage-2 LLM verdict,
+        and production PostgreSQL evaluation rows grounded in evaluation/results/.
+
+        Degrades cleanly when evaluation/results/ is not mounted/present (e.g.
+        inside minimal production container images).
+        """
+        from app.config.settings import settings
+
+        default_mode = str(getattr(settings, "RETRIEVAL_MODE", "dense"))
+        try:
+            results_dir = self._find_eval_results_dir()
+            trec_v2 = self._load_eval_json(results_dir, "trec_ct_2021_hybrid_v2.json")
+            cross_abl = self._load_eval_json(
+                results_dir, "trec_ct_2021_medcpt_cross_cutoff_ablation.json"
+            )
+            prod_pg = self._load_eval_json(
+                results_dir, "trec_ct_2021_production_pgvector.json"
+            )
+            sigir_v4 = self._load_eval_json(
+                results_dir, "sigir_2016_v4_retrieval.json"
+            )
+            sigir_s2 = self._load_eval_json(results_dir, "sigir_2016_stage2_150.json")
+            trec_s2 = self._load_eval_json(
+                results_dir, "trec_ct_2021_stage2_150.json"
+            )
+        except FileNotFoundError as exc:
+            logger.warning("Benchmark summary artifacts unavailable: %s", exc)
+            return EvaluationSummaryResponse(
+                available=False,
+                message=(
+                    f"Evaluation benchmark artifacts unavailable ({exc}). "
+                    "Mount ./evaluation/results:/app/evaluation/results:ro or copy "
+                    "evaluation/results/*.json and RESULTS.md into the runtime image "
+                    "(do not bake evaluation/data/ or evaluation/.cache/)."
+                ),
+                default_production_retrieval_mode=default_mode,
+                retrieval_rows=[],
+                stage2_rows=[],
+                caveats=[
+                    "Benchmark summary is unavailable because evaluation/results/ is not mounted or bundled in this container image."
+                ],
+            )
+
+        retrieval_rows: list[BenchmarkRetrievalRow] = []
+
+        for run in trec_v2.get("runs", []):
+            if run.get("split") != "test":
+                continue
+            m = run["retrieval"]
+            ci = m.get("ci_95", {})
+            retrieval_rows.append(
+                BenchmarkRetrievalRow(
+                    dataset="trec_ct_2021",
+                    environment="In-Memory Harness",
+                    config=str(run.get("config")),
+                    split="test (45)",
+                    queries=int(m.get("evaluated_queries", 45)),
+                    ndcg_at_10=float(m["ndcg_at_10"]),
+                    ndcg_at_10_ci=[float(x) for x in ci.get("ndcg_at_10", [])],
+                    p_at_10=float(m["precision_at_10"]),
+                    recall_at_100=float(m["recall_at_100"]),
+                    recall_at_100_ci=[float(x) for x in ci.get("recall_at_100", [])],
+                    mrr=float(m["mrr"]),
+                    note="top_k=500, full trial text (with eligibility_text)",
+                )
+            )
+
+        for row in cross_abl.get("rows", []):
+            k = int(row["k"])
+            if k not in (30, 100):
+                continue
+            retrieval_rows.append(
+                BenchmarkRetrievalRow(
+                    dataset="trec_ct_2021",
+                    environment="In-Memory Harness",
+                    config=f"medcpt_cross_top{k}",
+                    split="test (45)",
+                    queries=45,
+                    ndcg_at_10=float(row["test_ndcg_at_10"]),
+                    ndcg_at_10_ci=[float(x) for x in row.get("test_ci_95", [])],
+                    p_at_10=float(row["test_p_at_10"]),
+                    recall_at_100=0.2453,
+                    recall_at_100_ci=[0.1943, 0.2980],
+                    mrr=0.5277 if k == 100 else None,
+                    note=f"Reranks top-{k} Stage-1 hybrid (~{row['est_cpu_sec_per_query_at_2_66_pps']:.2f}s/q CPU)",
+                )
+            )
+
+        for key, cfg_label in [
+            ("production_dense", "production_dense"),
+            ("production_hybrid", "production_hybrid (RRF k=60 + SQL BM25)"),
+        ]:
+            run_data = prod_pg["runs"][key]
+            m = run_data["retrieval"]
+            ci = m.get("ci_95", {})
+            lat = run_data.get("latency_ms", {})
+            retrieval_rows.append(
+                BenchmarkRetrievalRow(
+                    dataset="trec_ct_2021",
+                    environment="Production PostgreSQL (pgvector + BM25)",
+                    config=cfg_label,
+                    split="test (45)",
+                    queries=int(m.get("evaluated_queries", 45)),
+                    ndcg_at_10=float(m["ndcg_at_10"]),
+                    ndcg_at_10_ci=[float(x) for x in ci.get("ndcg_at_10", [])],
+                    p_at_10=float(m["precision_at_10"]),
+                    recall_at_100=float(m["recall_at_100"]),
+                    recall_at_100_ci=[float(x) for x in ci.get("recall_at_100", [])],
+                    mrr=float(m["mrr"]),
+                    p50_ms=float(lat.get("p50_ms")) if lat.get("p50_ms") is not None else None,
+                    p95_ms=float(lat.get("p95_ms")) if lat.get("p95_ms") is not None else None,
+                    note="pgvector:pg17, 375,580 trials, limit=100, similarity_threshold=0.75",
+                )
+            )
+
+        for run in sigir_v4.get("runs", []):
+            if run.get("split") != "test":
+                continue
+            m = run["retrieval"]
+            ci = m.get("ci_95", {})
+            retrieval_rows.append(
+                BenchmarkRetrievalRow(
+                    dataset="sigir_2016_v4",
+                    environment="In-Memory Harness",
+                    config=str(run.get("config")),
+                    split="test (36)",
+                    queries=int(m.get("evaluated_queries", 36)),
+                    ndcg_at_10=float(m["ndcg_at_10"]),
+                    ndcg_at_10_ci=[float(x) for x in ci.get("ndcg_at_10", [])],
+                    p_at_10=float(m["precision_at_10"]),
+                    recall_at_100=float(m["recall_at_100"]),
+                    recall_at_100_ci=[float(x) for x in ci.get("recall_at_100", [])],
+                    mrr=float(m["mrr"]),
+                    note="CSIRO v4 qrels (59/60 judged; 82%-94% top-10 unjudged)",
+                )
+            )
+
+        sigir_vm = sigir_s2["stage2_isolated"]["verdict_metrics"]
+        sigir_ci = sigir_vm["ci_95"]
+        sigir_use = sigir_s2["stage2_isolated"]["llm_usage"]
+
+        trec_vm = trec_s2["stage2_isolated"]["verdict_metrics"]
+        trec_ci = trec_vm["ci_95"]
+        trec_use = trec_s2["stage2_isolated"]["llm_usage"]
+
+        stage2_rows = [
+            BenchmarkStage2Row(
+                dataset="sigir_2016",
+                run_label="SIGIR Stage-2 Balanced (n=150)",
+                model=str(sigir_s2["stage2_isolated"]["reasoning"]),
+                sample_size=int(sigir_s2["stage2_isolated"]["sample_size_evaluated"]),
+                class_balance="3-class (50 Eligible / 50 Possibly / 50 Not Eligible)",
+                accuracy=float(sigir_vm["accuracy"]),
+                accuracy_ci=[float(x) for x in sigir_ci["accuracy"]],
+                macro_f1=float(sigir_vm["macro_f1"]),
+                macro_f1_ci=[float(x) for x in sigir_ci["macro_f1"]],
+                abstention_rate=float(sigir_vm["abstention_rate"]),
+                abstention_breakdown="118/150 (117 model-declared, 1 duplicate-ID validator fallback, 0 errors)",
+                false_positive_eligible_on_not_eligible=0,
+                retries=int(sigir_use["retries"]),
+                errors=int(sigir_use["errors"]),
+            ),
+            BenchmarkStage2Row(
+                dataset="trec_ct_2021",
+                run_label="TREC CT 2021 Stage-2 Balanced (n=150)",
+                model=str(trec_s2["stage2_isolated"]["reasoning"]),
+                sample_size=int(trec_s2["stage2_isolated"]["sample_size_evaluated"]),
+                class_balance="Binary + abstention (75 Eligible / 75 Not Eligible)",
+                accuracy=float(trec_vm["accuracy"]),
+                accuracy_ci=[float(x) for x in trec_ci["accuracy"]],
+                macro_f1=float(trec_vm["macro_f1"]),
+                macro_f1_ci=[float(x) for x in trec_ci["macro_f1"]],
+                abstention_rate=float(trec_vm["abstention_rate"]),
+                abstention_breakdown="108/150 (all 108 model-declared; 68 on Elig, 40 on Not Elig; 0 errors)",
+                false_positive_eligible_on_not_eligible=0,
+                retries=int(trec_use["retries"]),
+                errors=int(trec_use["errors"]),
+            ),
+        ]
+
+        caveats = [
+            "In-memory harness runs evaluate top-500 over full trial text (including eligibility criteria), whereas the production PostgreSQL path caps queries at limit=100, filters dense candidates by SIMILARITY_THRESHOLD=0.75, and indexes trials metadata without criteria in search_vector.",
+            "TREC CT 2021 averages ~74 eligible trials per topic, so Recall@10/20/50 are mathematically capped below 1.0; nDCG@10 (linear gain) and Recall@100 are the headline retrieval metrics.",
+            "Stage-2 LLM samples are class-balanced rather than real-world prevalent; false-positive Eligible verdicts on gold Not Eligible trials are 0/125 across the two 150-pair test runs and 1/170 combined with the trec_ct_2021 dev baseline (0.59%, Wilson 95% CI 0.10%-3.26%), alongside a 72.0%-78.7% model-declared 'Possibly Eligible' abstention rate.",
+            "Confidence thresholding at 0.60 produced 17-20 false Eligibles on dev/test (17/45 TREC dev, 20/75 TREC test, 15/50 SIGIR test), so confidence is a ranking signal, not an auto-decision rule.",
+            "Eval abstention rate is not the same as production failure rate (eval runs collapse unexpected/duplicate/omitted ID issues into abstention rather than propagating InvalidLLMResponseError).",
+            f"Production default RETRIEVAL_MODE remains '{getattr(settings, 'RETRIEVAL_MODE', 'dense')}' unless explicitly configured to 'hybrid'.",
+        ]
+
+        return EvaluationSummaryResponse(
+            default_production_retrieval_mode=str(getattr(settings, "RETRIEVAL_MODE", "dense")),
+            retrieval_rows=retrieval_rows,
+            stage2_rows=stage2_rows,
+            caveats=caveats,
         )
 
 

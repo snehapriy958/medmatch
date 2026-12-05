@@ -1,6 +1,19 @@
 from app.rag.prompt_builder import PromptBuilder
 
 
+def test_evidence_prompt_instruction_is_opt_in(monkeypatch):
+    from app.config.settings import settings
+
+    monkeypatch.setattr(settings, "EVIDENCE_GROUNDING_PROMPT_ENABLED", False)
+    default_prompt = PromptBuilder.build_matching_prompt("Patient note.", [])
+    assert "OPTIONAL EVIDENCE METADATA" not in default_prompt
+
+    monkeypatch.setattr(settings, "EVIDENCE_GROUNDING_PROMPT_ENABLED", True)
+    enabled_prompt = PromptBuilder.build_matching_prompt("Patient note.", [])
+    assert "OPTIONAL EVIDENCE METADATA" in enabled_prompt
+    assert "Do not paraphrase or invent quotes" in enabled_prompt
+
+
 def test_build_matching_prompt_includes_patient_note():
     patient_note = (
         "54-year-old male with Stage II colon cancer."

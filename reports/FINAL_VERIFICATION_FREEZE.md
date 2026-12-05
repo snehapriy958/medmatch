@@ -177,11 +177,11 @@ NEEDS_REVIEW      |    0     |     0      |      9
 
 ## 6. DELIVERABLE ARTIFACTS IN REPOSITORY
 
-1. [reports/FINAL_VERIFICATION_FREEZE.md](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/reports/FINAL_VERIFICATION_FREEZE.md) — This master freeze report.
-2. [reports/FINAL_PRODUCTION_READINESS_AUDIT.md](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/reports/FINAL_PRODUCTION_READINESS_AUDIT.md) — Comprehensive multi-dimensional engineering audit report.
-3. [research/MEDMATCH_RESEARCH_EVIDENCE.md](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/research/MEDMATCH_RESEARCH_EVIDENCE.md) — Research paper with formal epistemic logic proofs and mathematical formulations.
-4. [reports/CLINICAL_MATCHING_EVALUATION.md](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/reports/CLINICAL_MATCHING_EVALUATION.md) — Detailed 30-case clinical evaluation report.
-5. [reports/SECURITY_RISK_REGISTER.md](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/reports/SECURITY_RISK_REGISTER.md) — Formal DevSecOps risk register (SEC-01 through SEC-06).
-6. [reports/RELIABILITY_TEST_REPORT.md](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/reports/RELIABILITY_TEST_REPORT.md) — Live staging fault injection and resilience report.
-7. [evaluation/run_expanded_evaluation.py](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/evaluation/run_expanded_evaluation.py) — Reproducible benchmark runner.
-8. [tests/reliability/test_live_reliability.py](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/tests/reliability/test_live_reliability.py) — 7-check live staging resilience test suite.
+1. [reports/FINAL_VERIFICATION_FREEZE.md](FINAL_VERIFICATION_FREEZE.md) — This master freeze report.
+2. [reports/FINAL_PRODUCTION_READINESS_AUDIT.md](FINAL_PRODUCTION_READINESS_AUDIT.md) — Comprehensive multi-dimensional engineering audit report.
+3. [research/MEDMATCH_RESEARCH_EVIDENCE.md](../research/MEDMATCH_RESEARCH_EVIDENCE.md) — Research paper with formal epistemic logic proofs and mathematical formulations.
+4. [reports/CLINICAL_MATCHING_EVALUATION.md](CLINICAL_MATCHING_EVALUATION.md) — Detailed 30-case clinical evaluation report.
+5. [reports/SECURITY_RISK_REGISTER.md](SECURITY_RISK_REGISTER.md) — Formal DevSecOps risk register (SEC-01 through SEC-06).
+6. [reports/RELIABILITY_TEST_REPORT.md](RELIABILITY_TEST_REPORT.md) — Live staging fault injection and resilience report.
+7. [evaluation/run_expanded_evaluation.py](../evaluation/run_expanded_evaluation.py) — Reproducible benchmark runner.
+8. [tests/reliability/test_live_reliability.py](../tests/reliability/test_live_reliability.py) — 7-check live staging resilience test suite.

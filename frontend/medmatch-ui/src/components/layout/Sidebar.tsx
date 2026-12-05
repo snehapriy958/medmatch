@@ -6,10 +6,10 @@ import {
   Search,
   FileText,
   ShieldCheck,
+  BarChart3,
   Settings,
   Cross,
   X,
-  BarChart3,
 } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext";

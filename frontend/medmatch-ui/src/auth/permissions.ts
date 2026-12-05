@@ -7,8 +7,8 @@ export type AppRoute =
   | "/matching"
   | "/reports"
   | "/audit"
-  | "/settings"
-  | "/evaluation";
+  | "/evaluation"
+  | "/settings";
 
 /*
  * Centralized frontend route-access matrix.
@@ -86,6 +86,14 @@ const ROUTE_ACCESS: Record<AppRoute, readonly UserRole[]> = {
   ],
 
   /*
+   * Admin-restricted research evaluation & benchmark summary.
+   */
+  "/evaluation": [
+    "SYSTEM_ADMIN",
+    "HOSPITAL_ADMIN",
+  ],
+
+  /*
    * Account/application settings.
    */
   "/settings": [
@@ -95,15 +103,6 @@ const ROUTE_ACCESS: Record<AppRoute, readonly UserRole[]> = {
     "PHYSICIAN",
     "TRIAL_SPONSOR",
     "PATIENT",
-  ],
-
-  /*
-   * Research evaluation & performance dashboard.
-   */
-  "/evaluation": [
-    "SYSTEM_ADMIN",
-    "HOSPITAL_ADMIN",
-    "RESEARCH_COORDINATOR",
   ],
 };
 

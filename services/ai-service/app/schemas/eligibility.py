@@ -1,4 +1,5 @@
 from enum import Enum
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -11,6 +12,18 @@ class EligibilityStatus(str, Enum):
     ELIGIBLE = "Eligible"
     NOT_ELIGIBLE = "Not Eligible"
     POSSIBLY_ELIGIBLE = "Possibly Eligible"
+
+
+class CriterionVerdict(BaseModel):
+    """One criterion assessment and its optional source-note evidence."""
+
+    criterion: str = Field(min_length=1)
+    verdict: str = Field(min_length=1)
+    evidence_quote: str | None = None
+    note_id: UUID | None = None
+    grounded: bool = False
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class EligibilityResponse(BaseModel):
@@ -88,6 +101,12 @@ class EligibilityResponse(BaseModel):
         default_factory=list,
         max_length=50,
         description="Legacy failed criteria.",
+    )
+
+    criterion_verdicts: list[CriterionVerdict] = Field(
+        default_factory=list,
+        max_length=100,
+        description="Criterion-level verdicts with server-validated note evidence.",
     )
 
     reasoning: str = Field(

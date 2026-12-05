@@ -1,4 +1,5 @@
 import logging
+import re
 from uuid import UUID
 
 from app.cache.cache_keys import CacheKeys
@@ -6,6 +7,8 @@ from app.cache.cache_service import CacheService
 from app.config.settings import settings
 from app.metrics.metrics import (
     EMBEDDING_REQUESTS,
+    EVIDENCE_DROPPED,
+    EVIDENCE_GROUNDED,
     LLM_CACHE_HITS,
     LLM_CACHE_MISSES,
     LLM_REQUESTS,
@@ -19,6 +22,7 @@ from app.metrics.metrics import (
 from app.rag.prompt_builder import PromptBuilder
 from app.repositories.hospital_repository import HospitalRepository
 from app.repositories.matching_repository import MatchingRepository
+from app.repositories.patient_note_repository import PatientNoteRepository
 from app.repositories.trial_criteria_repository import (
     TrialCriteriaRepository,
 )
@@ -36,6 +40,123 @@ from app.services.embedding_service import EmbeddingService
 from app.services.llm_service import LLMService
 
 logger = logging.getLogger(__name__)
+
+
+def validate_llm_trial_results(
+    llm_results: list[EligibilityResponse],
+    expected_trial_ids: set[str],
+) -> None:
+    """
+    Validate that Gemini returned exactly one evaluation for
+    every retrieved clinical trial.
+
+    The validation prevents:
+    - hallucinated trial IDs
+    - duplicate trial evaluations
+    - missing trial evaluations
+    """
+
+    returned_trial_ids: list[str] = []
+
+    for result in llm_results:
+
+        if len(
+            result.trial_ids_evaluated
+        ) != 1:
+            raise ValueError(
+                "Each eligibility result must correspond "
+                "to exactly one clinical trial."
+            )
+
+        trial_id = (
+            result.trial_ids_evaluated[0]
+        )
+
+        returned_trial_ids.append(
+            trial_id
+        )
+
+    returned_trial_id_set = set(
+        returned_trial_ids
+    )
+
+    unexpected_trial_ids = (
+        returned_trial_id_set
+        - expected_trial_ids
+    )
+
+    if unexpected_trial_ids:
+
+        logger.error(
+            "LLM returned trial IDs that were not retrieved: %s",
+            sorted(unexpected_trial_ids),
+        )
+
+        raise ValueError(
+            "LLM returned an evaluation for an unexpected "
+            "clinical trial."
+        )
+
+    if len(returned_trial_ids) != len(
+        returned_trial_id_set
+    ):
+
+        logger.error(
+            "LLM returned duplicate eligibility evaluations. "
+            "trial_ids=%s",
+            returned_trial_ids,
+        )
+
+        raise ValueError(
+            "LLM returned duplicate clinical trial evaluations."
+        )
+
+    missing_trial_ids = (
+        expected_trial_ids
+        - returned_trial_id_set
+    )
+
+    if missing_trial_ids:
+
+        logger.error(
+            "LLM did not evaluate all retrieved trials. "
+            "missing_trial_ids=%s",
+            sorted(missing_trial_ids),
+        )
+
+        raise ValueError(
+            "LLM did not return an eligibility evaluation for "
+            "every retrieved clinical trial."
+        )
+
+
+def fuse_rrf_candidates(
+    dense_rows: list[dict],
+    lexical_rows: list[dict],
+    limit: int,
+    k: int = 60,
+) -> list[tuple[UUID, float]]:
+    """Fuse dense and lexical trial rankings with Reciprocal Rank Fusion (1 / (k + rank))."""
+    scores: dict[UUID, float] = {}
+    best_rank: dict[UUID, int] = {}
+
+    for rank, row in enumerate(dense_rows, start=1):
+        tid = row["trial_id"]
+        scores[tid] = scores.get(tid, 0.0) + (1.0 / (k + rank))
+        if tid not in best_rank or rank < best_rank[tid]:
+            best_rank[tid] = rank
+
+    for rank, row in enumerate(lexical_rows, start=1):
+        tid = row["trial_id"]
+        scores[tid] = scores.get(tid, 0.0) + (1.0 / (k + rank))
+        if tid not in best_rank or rank < best_rank[tid]:
+            best_rank[tid] = rank
+
+    ordered = sorted(
+        scores.items(),
+        key=lambda item: (-item[1], best_rank[item[0]], str(item[0])),
+    )
+    return ordered[: max(1, min(limit, 100))]
 
 
 class MatchingService:
@@ -56,6 +177,7 @@ class MatchingService:
         embedding_service: EmbeddingService,
         llm_service: LLMService,
         audit_service: AuditService,
+        patient_note_repository: PatientNoteRepository | None = None,
     ) -> None:
         self.repository = repository
         self.trial_criteria_repository = (
@@ -65,7 +187,68 @@ class MatchingService:
         self.embedding_service = embedding_service
         self.llm_service = llm_service
         self.audit_service = audit_service
+        self.patient_note_repository = patient_note_repository
         self.cache = CacheService()
+
+    @staticmethod
+    def _normalize_evidence_text(value: str) -> str:
+        return re.sub(r"\s+", " ", value).strip()
+
+    def _verify_source_note(
+        self,
+        *,
+        patient_note: str,
+        hospital_id: UUID,
+        note_id: UUID | None,
+        patient_id: UUID | None,
+    ) -> UUID | None:
+        if (
+            note_id is None
+            or patient_id is None
+            or self.patient_note_repository is None
+        ):
+            return None
+        note = self.patient_note_repository.get_by_id(note_id, hospital_id)
+        if note is None or note.patient_id != patient_id:
+            return None
+        if self._normalize_evidence_text(note.note) != self._normalize_evidence_text(patient_note):
+            return None
+        return note.id
+
+    @classmethod
+    def _ground_criterion_evidence(
+        cls,
+        results: list[EligibilityResponse],
+        *,
+        patient_note: str,
+        verified_note_id: UUID | None,
+        note_id_was_supplied: bool,
+    ) -> None:
+        normalized_note = cls._normalize_evidence_text(patient_note)
+        for result in results:
+            for verdict in result.criterion_verdicts:
+                quote = verdict.evidence_quote
+                normalized_quote = (
+                    cls._normalize_evidence_text(quote)
+                    if quote is not None
+                    else ""
+                )
+                source_note_verified = (
+                    not note_id_was_supplied or verified_note_id is not None
+                )
+                if (
+                    source_note_verified
+                    and len(normalized_quote) >= settings.EVIDENCE_MIN_QUOTE_LENGTH
+                    and normalized_quote in normalized_note
+                ):
+                    verdict.grounded = True
+                    verdict.note_id = verified_note_id
+                    EVIDENCE_GROUNDED.inc()
+                else:
+                    verdict.evidence_quote = None
+                    verdict.note_id = None
+                    verdict.grounded = False
+                    EVIDENCE_DROPPED.inc()
 
     def _log_matching_audit(
         self,
@@ -164,8 +347,14 @@ class MatchingService:
 
         limit = max(1, min(limit, 100))
 
+        retrieval_mode = getattr(settings, "RETRIEVAL_MODE", "dense")
+        cache_note = (
+            f"{hospital_id}:{patient_note}"
+            if retrieval_mode == "dense"
+            else f"{hospital_id}:{retrieval_mode}:{patient_note}"
+        )
         cache_key = CacheKeys.retrieval(
-            patient_note=f"{hospital_id}:{patient_note}",
+            patient_note=cache_note,
             top_k=limit,
         )
 
@@ -212,6 +401,56 @@ class MatchingService:
             if criterion["distance"]
             <= settings.SIMILARITY_THRESHOLD
         ]
+
+        if retrieval_mode == "hybrid":
+            try:
+                lexical_trials = self.repository.find_lexical_trials(
+                    query_text=patient_note,
+                    hospital_id=hospital_id,
+                    limit=limit,
+                )
+            except Exception as exc:
+                logger.warning(
+                    "Lexical retrieval stage failed (hospital=%s); falling back to dense retrieval.",
+                    hospital_id,
+                    exc_info=exc,
+                )
+                lexical_trials = None
+
+            if lexical_trials is not None:
+                fused_pairs = fuse_rrf_candidates(
+                    dense_rows=filtered_results,
+                    lexical_rows=lexical_trials,
+                    limit=limit,
+                    k=60,
+                )
+                dense_by_trial: dict[UUID, dict] = {}
+                for row in filtered_results:
+                    tid = row["trial_id"]
+                    if tid not in dense_by_trial:
+                        dense_by_trial[tid] = row
+
+                missing_ids = [tid for tid, _ in fused_pairs if tid not in dense_by_trial]
+                hydrated_by_trial: dict[UUID, dict] = {}
+                if missing_ids:
+                    hydrated_rows = self.repository.get_representative_criteria_for_trials(
+                        trial_ids=missing_ids,
+                        embedding=embedding,
+                        hospital_id=hospital_id,
+                    )
+                    for row in hydrated_rows:
+                        tid = row["trial_id"]
+                        if tid not in hydrated_by_trial:
+                            hydrated_by_trial[tid] = row
+
+                fused_results: list[dict] = []
+                for tid, rrf_score in fused_pairs:
+                    row = dense_by_trial.get(tid) or hydrated_by_trial.get(tid)
+                    if row is not None:
+                        enriched = dict(row)
+                        enriched["rrf_score"] = rrf_score
+                        fused_results.append(enriched)
+                filtered_results = fused_results
 
         self.cache.set(
             key=cache_key,
@@ -325,85 +564,11 @@ class MatchingService:
         """
         Validate that Gemini returned exactly one evaluation for
         every retrieved clinical trial.
-
-        The validation prevents:
-        - hallucinated trial IDs
-        - duplicate trial evaluations
-        - missing trial evaluations
         """
-
-        returned_trial_ids: list[str] = []
-
-        for result in llm_results:
-
-            if len(
-                result.trial_ids_evaluated
-            ) != 1:
-                raise ValueError(
-                    "Each eligibility result must correspond "
-                    "to exactly one clinical trial."
-                )
-
-            trial_id = (
-                result.trial_ids_evaluated[0]
-            )
-
-            returned_trial_ids.append(
-                trial_id
-            )
-
-        returned_trial_id_set = set(
-            returned_trial_ids
+        validate_llm_trial_results(
+            llm_results=llm_results,
+            expected_trial_ids=expected_trial_ids,
         )
-
-        unexpected_trial_ids = (
-            returned_trial_id_set
-            - expected_trial_ids
-        )
-
-        if unexpected_trial_ids:
-
-            logger.error(
-                "LLM returned trial IDs that were not retrieved: %s",
-                sorted(unexpected_trial_ids),
-            )
-
-            raise ValueError(
-                "LLM returned an evaluation for an unexpected "
-                "clinical trial."
-            )
-
-        if len(returned_trial_ids) != len(
-            returned_trial_id_set
-        ):
-
-            logger.error(
-                "LLM returned duplicate eligibility evaluations. "
-                "trial_ids=%s",
-                returned_trial_ids,
-            )
-
-            raise ValueError(
-                "LLM returned duplicate clinical trial evaluations."
-            )
-
-        missing_trial_ids = (
-            expected_trial_ids
-            - returned_trial_id_set
-        )
-
-        if missing_trial_ids:
-
-            logger.error(
-                "LLM did not evaluate all retrieved trials. "
-                "missing_trial_ids=%s",
-                sorted(missing_trial_ids),
-            )
-
-            raise ValueError(
-                "LLM did not return an eligibility evaluation for "
-                "every retrieved clinical trial."
-            )
 
     def find_matching_criteria(
         self,
@@ -461,9 +626,10 @@ class MatchingService:
 
         ranked_results = sorted(
             best_by_trial.values(),
-            key=lambda result: result[
-                "distance"
-            ],
+            key=lambda result: (
+                -float(result["rrf_score"]) if "rrf_score" in result else 0.0,
+                result["distance"],
+            ),
         )
 
         ranked_results = ranked_results[
@@ -471,7 +637,9 @@ class MatchingService:
         ]
 
         matches = [
-            MatchingResult(**result)
+            MatchingResult(
+                **{k: v for k, v in result.items() if k != "rrf_score"}
+            )
             for result in ranked_results
         ]
 
@@ -495,6 +663,8 @@ class MatchingService:
         hospital_id: UUID,
         current_user: dict,
         limit: int = 10,
+        patient_id: UUID | None = None,
+        note_id: UUID | None = None,
     ) -> EligibilityEvaluationResponse:
         """
         Evaluate patient eligibility using condition-aware semantic
@@ -517,6 +687,12 @@ class MatchingService:
                 hospital_id=hospital_id,
                 current_user=current_user,
             )
+        )
+        verified_note_id = self._verify_source_note(
+            patient_note=patient_note,
+            hospital_id=validated_hospital_id,
+            note_id=note_id,
+            patient_id=patient_id,
         )
 
         MATCH_REQUESTS.inc()
@@ -651,7 +827,7 @@ class MatchingService:
                 )
 
                 cache_key = CacheKeys.llm(
-                    f"{validated_hospital_id}:{prompt}",
+                    f"{validated_hospital_id}:{verified_note_id or ''}:{prompt}",
                 )
 
                 cached_result = (
@@ -680,6 +856,12 @@ class MatchingService:
                         expected_trial_ids=(
                             expected_trial_ids
                         ),
+                    )
+                    self._ground_criterion_evidence(
+                        response.results,
+                        patient_note=patient_note,
+                        verified_note_id=verified_note_id,
+                        note_id_was_supplied=note_id is not None,
                     )
 
                     for evaluation in response.results:
@@ -766,6 +948,13 @@ class MatchingService:
                             )
                         ]
                     )
+
+                self._ground_criterion_evidence(
+                    llm_results,
+                    patient_note=patient_note,
+                    verified_note_id=verified_note_id,
+                    note_id_was_supplied=note_id is not None,
+                )
 
                 response = (
                     EligibilityEvaluationResponse(

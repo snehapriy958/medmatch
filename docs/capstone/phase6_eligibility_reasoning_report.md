@@ -41,7 +41,7 @@ In the current production platform (`services/ai-service/app/services/matching_s
 
 ## 3. Canonical Research Model & Schemas
 
-Defined in [`scripts/eligibility_schema.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/eligibility_schema.py):
+Defined in [`scripts/eligibility_schema.py`](../../scripts/eligibility_schema.py):
 
 ### 3.1 3-Valued Truth States (`CriterionEvaluationStatus`)
 - **`PASS`**: Clinical evidence definitively satisfies the criterion.
@@ -57,7 +57,7 @@ Defined in [`scripts/eligibility_schema.py`](file:///c:/Developers/Sneha/Project
 
 ## 4. Evidence Grounding & Mandatory Citation Policy
 
-Enforced by [`docs/capstone/eligibility_evidence_policy.md`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/eligibility_evidence_policy.md):
+Enforced by [`docs/capstone/eligibility_evidence_policy.md`](eligibility_evidence_policy.md):
 - **Mandatory Citation Invariant:** Any `PASS` or `FAIL` criterion evaluation **must** cite at least one verified evidence snippet or patient fact reference.
 - **Unsupported Assertion Rejection:** Any evaluation attempting to emit `PASS` or `FAIL` without evidence is rejected by `validate_eligibility.py` or safely demoted to `UNKNOWN`.
 - **Silence Rule:** *Absence of evidence is NEVER evidence of absence.* If a medical condition is unmentioned in the chart, it is classified as `UNKNOWN`, not `ABSENT`.
@@ -66,7 +66,7 @@ Enforced by [`docs/capstone/eligibility_evidence_policy.md`](file:///c:/Develope
 
 ## 5. Negation, Assertion & Uncertainty Semantics
 
-Implemented in [`scripts/eligibility_reasoner.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/eligibility_reasoner.py):
+Implemented in [`scripts/eligibility_reasoner.py`](../../scripts/eligibility_reasoner.py):
 - Evaluates clinical assertion states from Phase 4 facts (`PRESENT`, `ABSENT`, `POSSIBLE`).
 - **Inclusion Criteria:**
   - `PRESENT` $\to$ `PASS` (Supported requirement)
@@ -109,7 +109,7 @@ Implemented in [`scripts/eligibility_reasoner.py`](file:///c:/Developers/Sneha/P
 
 ## 8. Deterministic Trial-Level Aggregation
 
-Implemented in [`scripts/eligibility_aggregator.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/eligibility_aggregator.py):
+Implemented in [`scripts/eligibility_aggregator.py`](../../scripts/eligibility_aggregator.py):
 The LLM is completely excluded from determining final trial-level eligibility. Aggregation is executed via pure, side-effect-free code:
 
 $$\text{TrialStatus} = \begin{cases} 
@@ -123,8 +123,8 @@ $$\text{TrialStatus} = \begin{cases}
 
 ## 9. Evaluation Methodology & Error Taxonomy
 
-- **Evaluation Design ([`phase6_eligibility_evaluation.md`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/phase6_eligibility_evaluation.md)):** Defines precision, recall, macro-F1, $3 \times 3$ confusion matrix across `{PASS, FAIL, UNKNOWN}`, trial-level macro-F1, and evidence grounding rates.
-- **Error Taxonomy ([`eligibility_reasoning_error_taxonomy.md`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/eligibility_reasoning_error_taxonomy.md)):** Details 15 failure classes distinguishing reasoning errors (evidence omission, incorrect negation, unit mismatch) from upstream retrieval errors.
+- **Evaluation Design ([`phase6_eligibility_evaluation.md`](phase6_eligibility_evaluation.md)):** Defines precision, recall, macro-F1, $3 \times 3$ confusion matrix across `{PASS, FAIL, UNKNOWN}`, trial-level macro-F1, and evidence grounding rates.
+- **Error Taxonomy ([`eligibility_reasoning_error_taxonomy.md`](eligibility_reasoning_error_taxonomy.md)):** Details 15 failure classes distinguishing reasoning errors (evidence omission, incorrect negation, unit mismatch) from upstream retrieval errors.
 - **Empirical Status:** Empirical benchmark scoring remains **PENDING** real benchmark dataset ingestion. The Phase 2 6-patient synthetic fixture is NOT cited as empirical evidence.
 
 ---

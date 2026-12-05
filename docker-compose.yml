@@ -9,6 +9,8 @@ services:
 
     container_name: medmatch-postgres
 
+    shm_size: 1gb
+
     environment:
       POSTGRES_DB: medmatch
       POSTGRES_USER: postgres
@@ -233,6 +235,7 @@ services:
     volumes:
       - ./services/auth-service/src/main/resources/keys:/app/keys:ro
       - uploads_data:/app/uploads
+      - ./evaluation/results:/app/evaluation/results:ro
 
     depends_on:
       postgres:

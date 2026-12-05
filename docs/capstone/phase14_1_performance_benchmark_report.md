@@ -68,7 +68,7 @@ The following matrix provides the definitive, required classification of all per
 
 ### 3.1. Benchmark 1: Embedding Latency & Batch Throughput
 
-- **Harness Script**: [benchmark_embedding.py](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/performance/benchmark_embedding.py)
+- **Harness Script**: [benchmark_embedding.py](../../scripts/performance/benchmark_embedding.py)
 - **Model**: `sentence-transformers/all-MiniLM-L6-v2` (384 dimensions)
 - **Execution Target**: In-process CPU inference (`torch` 2.6.0 CPU)
 
@@ -105,7 +105,7 @@ Evaluated across batch sizes 1, 4, 8, 16, and 32:
 
 ### 3.2. Benchmark 2: Vector Retrieval & EXPLAIN Analysis
 
-- **Harness Script**: [benchmark_retrieval.py](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/performance/benchmark_retrieval.py)
+- **Harness Script**: [benchmark_retrieval.py](../../scripts/performance/benchmark_retrieval.py)
 - **Database**: PostgreSQL 17.10 + pgvector 0.8.5
 - **Corpus Target**: Isolated unlogged table (`perf_isolated_vector_corpus`)
 - **Query Operator**: Cosine distance (`<=>`), 384 dimensions, `LIMIT 5`
@@ -149,7 +149,7 @@ Execution Time: 23.850 ms
 
 ### 3.3. Benchmark 3: In-Process FastAPI Matching Benchmark
 
-- **Harness Script**: [benchmark_matching.py](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/performance/benchmark_matching.py)
+- **Harness Script**: [benchmark_matching.py](../../scripts/performance/benchmark_matching.py)
 - **Scope**: In-process application benchmark (FastAPI ASGI / TestClient / service layer)
 - **Real External HTTP Benchmark**: **NOT MEASURED** (P50/P95/P99 marked NOT MEASURED)
 
@@ -179,7 +179,7 @@ For a representative clinical note evaluated against **5 candidate trials** with
 
 ### 3.4. Benchmark 4: Local Trial Ingestion Stages Benchmark
 
-- **Harness Script**: [benchmark_ingestion.py](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/performance/benchmark_ingestion.py)
+- **Harness Script**: [benchmark_ingestion.py](../../scripts/performance/benchmark_ingestion.py)
 - **Scope**: Local deterministic ingestion pipeline (PDF extraction + text cleaning + embedding + DB persistence)
 - **Full Gemini Extraction**: **NOT MEASURED**
 
@@ -204,7 +204,7 @@ Evaluated with a synthetic clinical trial protocol PDF (6 criteria, structured s
 
 ### 3.5. Benchmark 5: Celery Worker Scheduling & Serialization Microbenchmark
 
-- **Harness Script**: [benchmark_celery.py](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/performance/benchmark_celery.py)
+- **Harness Script**: [benchmark_celery.py](../../scripts/performance/benchmark_celery.py)
 - **Worker Configuration**: `--pool=solo --concurrency=1`, `worker_prefetch_multiplier=1`
 - **Broker / Backend**: Redis 8-alpine on `localhost:6380`
 - **Task Executed**: `synthetic_solo_worker_scheduling` (controlled 100 ms synthetic sleep task)
@@ -241,7 +241,7 @@ In the earlier uncorrected run, Task 1 exhibited a ~9.55s queue wait because the
 
 ### 3.6. Benchmark 6: Database Connection Pool Scope Distinction
 
-- **Harness Script**: [benchmark_db_pool.py](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/performance/benchmark_db_pool.py)
+- **Harness Script**: [benchmark_db_pool.py](../../scripts/performance/benchmark_db_pool.py)
 - **Database**: PostgreSQL 17.10 on port 5434
 
 #### Clear Distinction of Pool Configurations:
@@ -280,7 +280,7 @@ With production pool settings (30 connections per engine), 3 `ai-service` replic
 
 ### 3.7. Benchmark 7: Process Memory & Resource Profiling
 
-- **Harness Script**: [benchmark_resources.py](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/performance/benchmark_resources.py)
+- **Harness Script**: [benchmark_resources.py](../../scripts/performance/benchmark_resources.py)
 - **Environment**: Windows 11 host (16-core CPU, 64-bit Python 3.13.14)
 
 #### Measured Local Process Working Set (RSS):
@@ -304,7 +304,7 @@ With production pool settings (30 connections per engine), 3 `ai-service` replic
 
 ### 3.8. Benchmark 8: Gemini LLM Latency
 
-- **Harness Script**: [benchmark_gemini.py](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/performance/benchmark_gemini.py)
+- **Harness Script**: [benchmark_gemini.py](../../scripts/performance/benchmark_gemini.py)
 - **Target Model**: `gemini-2.5-flash`
 - **Status**: **NOT MEASURED**
 
@@ -342,24 +342,24 @@ Every finding from the Phase 14.0 Performance Audit has been re-evaluated agains
 The following files were created in Phase 14.1 without modifying any production application source code, database migrations, Kubernetes manifests, or Docker configuration:
 
 1. **Core Benchmark Harness & Utilities**:
-   - [`scripts/performance/harness.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/performance/harness.py): Windows ctypes process memory profiling, nearest-rank percentile calculations, environment metadata capture.
-   - [`tests/performance/test_benchmark_harness.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/tests/performance/test_benchmark_harness.py): Unit test suite for the benchmark harness utilities (5/5 PASS).
+   - [`scripts/performance/harness.py`](../../scripts/performance/harness.py): Windows ctypes process memory profiling, nearest-rank percentile calculations, environment metadata capture.
+   - [`tests/performance/test_benchmark_harness.py`](../../tests/performance/test_benchmark_harness.py): Unit test suite for the benchmark harness utilities (5/5 PASS).
 2. **Benchmark Execution Suites**:
-   - [`scripts/performance/benchmark_embedding.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/performance/benchmark_embedding.py): Embedding latency & batch throughput suite.
-   - [`scripts/performance/benchmark_retrieval.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/performance/benchmark_retrieval.py): Raw pgvector unindexed distance scan & EXPLAIN suite.
-   - [`scripts/performance/benchmark_matching.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/performance/benchmark_matching.py): In-process FastAPI matching benchmark with qualified N+1 criteria loading.
-   - [`scripts/performance/benchmark_ingestion.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/performance/benchmark_ingestion.py): Local trial ingestion stages benchmark.
-   - [`scripts/performance/benchmark_celery.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/performance/benchmark_celery.py): Celery worker scheduling & serialization microbenchmark.
-   - [`scripts/performance/benchmark_db_pool.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/performance/benchmark_db_pool.py): Single-engine database connection pool benchmark.
-   - [`scripts/performance/benchmark_resources.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/performance/benchmark_resources.py): Process memory and resource profiling benchmark.
-   - [`scripts/performance/benchmark_gemini.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/performance/benchmark_gemini.py): Gemini LLM status reporting script.
-   - [`scripts/performance/run_all_benchmarks.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/performance/run_all_benchmarks.py): Master benchmark runner and CSV / JSON exporter.
+   - [`scripts/performance/benchmark_embedding.py`](../../scripts/performance/benchmark_embedding.py): Embedding latency & batch throughput suite.
+   - [`scripts/performance/benchmark_retrieval.py`](../../scripts/performance/benchmark_retrieval.py): Raw pgvector unindexed distance scan & EXPLAIN suite.
+   - [`scripts/performance/benchmark_matching.py`](../../scripts/performance/benchmark_matching.py): In-process FastAPI matching benchmark with qualified N+1 criteria loading.
+   - [`scripts/performance/benchmark_ingestion.py`](../../scripts/performance/benchmark_ingestion.py): Local trial ingestion stages benchmark.
+   - [`scripts/performance/benchmark_celery.py`](../../scripts/performance/benchmark_celery.py): Celery worker scheduling & serialization microbenchmark.
+   - [`scripts/performance/benchmark_db_pool.py`](../../scripts/performance/benchmark_db_pool.py): Single-engine database connection pool benchmark.
+   - [`scripts/performance/benchmark_resources.py`](../../scripts/performance/benchmark_resources.py): Process memory and resource profiling benchmark.
+   - [`scripts/performance/benchmark_gemini.py`](../../scripts/performance/benchmark_gemini.py): Gemini LLM status reporting script.
+   - [`scripts/performance/run_all_benchmarks.py`](../../scripts/performance/run_all_benchmarks.py): Master benchmark runner and CSV / JSON exporter.
 3. **Results & Documentation**:
-   - [`results/phase14/benchmark_results.json`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/results/phase14/benchmark_results.json): Structured JSON results.
-   - [`results/phase14/benchmark_completeness_matrix.csv`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/results/phase14/benchmark_completeness_matrix.csv): 14-row Completeness Matrix CSV.
-   - [`results/phase14/embedding_benchmark.csv`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/results/phase14/embedding_benchmark.csv): Embedding latency distribution CSV.
-   - [`results/phase14/retrieval_benchmark.csv`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/results/phase14/retrieval_benchmark.csv): Pgvector scaling and EXPLAIN CSV.
-   - [`results/phase14/matching_benchmark.csv`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/results/phase14/matching_benchmark.csv): Matching pipeline component CSV.
-   - [`results/phase14/ingestion_benchmark.csv`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/results/phase14/ingestion_benchmark.csv): Ingestion stages CSV.
-   - [`results/phase14/celery_benchmark.csv`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/results/phase14/celery_benchmark.csv): Celery microbenchmark timestamps & interval overlap CSV.
-   - [`docs/capstone/phase14_1_performance_benchmark_report.md`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/phase14_1_performance_benchmark_report.md): This report.
+   - [`results/phase14/benchmark_results.json`](../../results/phase14/benchmark_results.json): Structured JSON results.
+   - [`results/phase14/benchmark_completeness_matrix.csv`](../../results/phase14/benchmark_completeness_matrix.csv): 14-row Completeness Matrix CSV.
+   - [`results/phase14/embedding_benchmark.csv`](../../results/phase14/embedding_benchmark.csv): Embedding latency distribution CSV.
+   - [`results/phase14/retrieval_benchmark.csv`](../../results/phase14/retrieval_benchmark.csv): Pgvector scaling and EXPLAIN CSV.
+   - [`results/phase14/matching_benchmark.csv`](../../results/phase14/matching_benchmark.csv): Matching pipeline component CSV.
+   - [`results/phase14/ingestion_benchmark.csv`](../../results/phase14/ingestion_benchmark.csv): Ingestion stages CSV.
+   - [`results/phase14/celery_benchmark.csv`](../../results/phase14/celery_benchmark.csv): Celery microbenchmark timestamps & interval overlap CSV.
+   - [`docs/capstone/phase14_1_performance_benchmark_report.md`](phase14_1_performance_benchmark_report.md): This report.

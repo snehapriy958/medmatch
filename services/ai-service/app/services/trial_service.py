@@ -1,4 +1,5 @@
 import logging
+from typing import Any
 from uuid import UUID
 
 from app.models.trial import Trial
@@ -86,6 +87,7 @@ class TrialService:
         self,
         trial_data: TrialCreate,
         hospital_id: UUID,
+        current_user: dict[str, Any] | None = None,
     ) -> Trial:
         """
         Create a new clinical trial.
@@ -173,6 +175,7 @@ class TrialService:
         trial_id: UUID,
         hospital_id: UUID,
         trial_data: TrialUpdate,
+        current_user: dict[str, Any] | None = None,
     ) -> Trial | None:
         """
         Update an existing clinical trial.
@@ -254,6 +257,7 @@ class TrialService:
         self,
         trial_id: UUID,
         hospital_id: UUID,
+        current_user: dict[str, Any] | None = None,
     ) -> bool:
         """
         Delete a clinical trial.

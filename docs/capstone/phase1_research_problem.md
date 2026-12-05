@@ -133,13 +133,13 @@ The core contribution of this capstone is:
 
 ## 8. Document Cross-References
 
-- [Research Questions](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/research_questions.md)
-- [Hypotheses](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/hypotheses.md)
-- [Evaluation Methodology](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/evaluation_methodology.md)
-- [Dataset Specification](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/dataset_specification.md)
-- [Ground Truth Schema](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/ground_truth_schema.md)
-- [Metrics Specification](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/metrics_specification.md)
-- [Experiment Matrix](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/experiment_matrix.md)
-- [Error Taxonomy](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/error_taxonomy.md)
-- [Reproducibility Specification](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/reproducibility_specification.md)
+- [Research Questions](research_questions.md)
+- [Hypotheses](hypotheses.md)
+- [Evaluation Methodology](evaluation_methodology.md)
+- [Dataset Specification](dataset_specification.md)
+- [Ground Truth Schema](ground_truth_schema.md)
+- [Metrics Specification](metrics_specification.md)
+- [Experiment Matrix](experiment_matrix.md)
+- [Error Taxonomy](error_taxonomy.md)
+- [Reproducibility Specification](reproducibility_specification.md)
 

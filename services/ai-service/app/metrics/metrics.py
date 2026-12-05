@@ -57,6 +57,21 @@ LLM_REQUESTS = Counter(
     "LLM requests"
 )
 
+LLM_OVERSIZE_FALLBACKS = Counter(
+    "medmatch_ai_llm_oversize_fallbacks_total",
+    "Per-trial Possibly Eligible fallbacks triggered by oversized LLM string fields",
+)
+
+EVIDENCE_GROUNDED = Counter(
+    "medmatch_ai_evidence_grounded_total",
+    "Criterion evidence quotes validated against the evaluated patient's note",
+)
+
+EVIDENCE_DROPPED = Counter(
+    "medmatch_ai_evidence_dropped_total",
+    "Criterion evidence quotes dropped because they were missing or ungrounded",
+)
+
 # ==========================================================
 # Cache Metrics
 # ==========================================================

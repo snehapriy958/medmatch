@@ -278,3 +278,52 @@ export interface EvaluationOverviewResponse {
   evidence_classification_summary: Record<string, EvidenceType>;
   disclaimers: string[];
 }
+
+// ============================================================================
+// Public Benchmark & Production Summary (/api/evaluation/summary)
+// ============================================================================
+
+export interface BenchmarkRetrievalRow {
+  dataset: string;
+  environment: string;
+  config: string;
+  split: string;
+  queries: number;
+  ndcg_at_10: number;
+  ndcg_at_10_ci: number[];
+  p_at_10: number | null;
+  recall_at_100: number;
+  recall_at_100_ci: number[];
+  mrr: number | null;
+  p50_ms: number | null;
+  p95_ms: number | null;
+  note: string;
+}
+
+export interface BenchmarkStage2Row {
+  dataset: string;
+  run_label: string;
+  model: string;
+  sample_size: number;
+  class_balance: string;
+  accuracy: number;
+  accuracy_ci: number[];
+  macro_f1: number;
+  macro_f1_ci: number[];
+  abstention_rate: number;
+  abstention_breakdown: string;
+  false_positive_eligible_on_not_eligible: number;
+  retries: number;
+  errors: number;
+}
+
+export interface EvaluationSummaryResponse {
+  title: string;
+  available?: boolean;
+  message?: string | null;
+  source_document: string;
+  default_production_retrieval_mode: string;
+  retrieval_rows: BenchmarkRetrievalRow[];
+  stage2_rows: BenchmarkStage2Row[];
+  caveats: string[];
+}

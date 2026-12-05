@@ -1,0 +1,358 @@
+{
+  "schema_version": "task3_confidence_threshold_v1",
+  "generated_at": "2026-12-05T07:35:15Z",
+  "dev_baseline_dataset": "trec_ct_2021",
+  "dev_sample_size": 90,
+  "dev_threshold_curve": [
+    {
+      "rule": "verdict_only_baseline",
+      "threshold": null,
+      "eligible_calls": 3,
+      "eligible_tp": 2,
+      "eligible_precision": 0.6667,
+      "eligible_precision_wilson_95": [
+        0.2077,
+        0.9385
+      ],
+      "eligible_recall": 0.0444,
+      "eligible_recall_wilson_95": [
+        0.0123,
+        0.1483
+      ],
+      "auto_decided_count": 23,
+      "auto_decided_share": 0.2556,
+      "false_eligible_on_not_eligible": 1,
+      "false_eligible_on_any_non_eligible": 1
+    },
+    {
+      "rule": "eligible_or_possibly_eligible_conf_ge_0.50",
+      "threshold": 0.5,
+      "eligible_calls": 66,
+      "eligible_tp": 43,
+      "eligible_precision": 0.6515,
+      "eligible_precision_wilson_95": [
+        0.5311,
+        0.7552
+      ],
+      "eligible_recall": 0.9556,
+      "eligible_recall_wilson_95": [
+        0.8517,
+        0.9877
+      ],
+      "auto_decided_count": 86,
+      "auto_decided_share": 0.9556,
+      "false_eligible_on_not_eligible": 23,
+      "false_eligible_on_any_non_eligible": 23
+    },
+    {
+      "rule": "eligible_or_possibly_eligible_conf_ge_0.60",
+      "threshold": 0.6,
+      "eligible_calls": 57,
+      "eligible_tp": 40,
+      "eligible_precision": 0.7018,
+      "eligible_precision_wilson_95": [
+        0.5734,
+        0.8047
+      ],
+      "eligible_recall": 0.8889,
+      "eligible_recall_wilson_95": [
+        0.765,
+        0.9516
+      ],
+      "auto_decided_count": 77,
+      "auto_decided_share": 0.8556,
+      "false_eligible_on_not_eligible": 17,
+      "false_eligible_on_any_non_eligible": 17
+    },
+    {
+      "rule": "eligible_or_possibly_eligible_conf_ge_0.70",
+      "threshold": 0.7,
+      "eligible_calls": 38,
+      "eligible_tp": 29,
+      "eligible_precision": 0.7632,
+      "eligible_precision_wilson_95": [
+        0.6079,
+        0.8701
+      ],
+      "eligible_recall": 0.6444,
+      "eligible_recall_wilson_95": [
+        0.4984,
+        0.7678
+      ],
+      "auto_decided_count": 58,
+      "auto_decided_share": 0.6444,
+      "false_eligible_on_not_eligible": 9,
+      "false_eligible_on_any_non_eligible": 9
+    },
+    {
+      "rule": "eligible_or_possibly_eligible_conf_ge_0.75",
+      "threshold": 0.75,
+      "eligible_calls": 35,
+      "eligible_tp": 27,
+      "eligible_precision": 0.7714,
+      "eligible_precision_wilson_95": [
+        0.6098,
+        0.8793
+      ],
+      "eligible_recall": 0.6,
+      "eligible_recall_wilson_95": [
+        0.4545,
+        0.7298
+      ],
+      "auto_decided_count": 55,
+      "auto_decided_share": 0.6111,
+      "false_eligible_on_not_eligible": 8,
+      "false_eligible_on_any_non_eligible": 8
+    },
+    {
+      "rule": "eligible_or_possibly_eligible_conf_ge_0.80",
+      "threshold": 0.8,
+      "eligible_calls": 25,
+      "eligible_tp": 19,
+      "eligible_precision": 0.76,
+      "eligible_precision_wilson_95": [
+        0.5657,
+        0.885
+      ],
+      "eligible_recall": 0.4222,
+      "eligible_recall_wilson_95": [
+        0.2897,
+        0.567
+      ],
+      "auto_decided_count": 45,
+      "auto_decided_share": 0.5,
+      "false_eligible_on_not_eligible": 6,
+      "false_eligible_on_any_non_eligible": 6
+    },
+    {
+      "rule": "eligible_or_possibly_eligible_conf_ge_0.85",
+      "threshold": 0.85,
+      "eligible_calls": 9,
+      "eligible_tp": 7,
+      "eligible_precision": 0.7778,
+      "eligible_precision_wilson_95": [
+        0.4526,
+        0.9368
+      ],
+      "eligible_recall": 0.1556,
+      "eligible_recall_wilson_95": [
+        0.0775,
+        0.2878
+      ],
+      "auto_decided_count": 29,
+      "auto_decided_share": 0.3222,
+      "false_eligible_on_not_eligible": 2,
+      "false_eligible_on_any_non_eligible": 2
+    },
+    {
+      "rule": "eligible_or_possibly_eligible_conf_ge_0.90",
+      "threshold": 0.9,
+      "eligible_calls": 3,
+      "eligible_tp": 2,
+      "eligible_precision": 0.6667,
+      "eligible_precision_wilson_95": [
+        0.2077,
+        0.9385
+      ],
+      "eligible_recall": 0.0444,
+      "eligible_recall_wilson_95": [
+        0.0123,
+        0.1483
+      ],
+      "auto_decided_count": 23,
+      "auto_decided_share": 0.2556,
+      "false_eligible_on_not_eligible": 1,
+      "false_eligible_on_any_non_eligible": 1
+    },
+    {
+      "rule": "eligible_or_possibly_eligible_conf_ge_0.95",
+      "threshold": 0.95,
+      "eligible_calls": 3,
+      "eligible_tp": 2,
+      "eligible_precision": 0.6667,
+      "eligible_precision_wilson_95": [
+        0.2077,
+        0.9385
+      ],
+      "eligible_recall": 0.0444,
+      "eligible_recall_wilson_95": [
+        0.0123,
+        0.1483
+      ],
+      "auto_decided_count": 23,
+      "auto_decided_share": 0.2556,
+      "false_eligible_on_not_eligible": 1,
+      "false_eligible_on_any_non_eligible": 1
+    }
+  ],
+  "dev_selected_min_fp": {
+    "rule": "eligible_or_possibly_eligible_conf_ge_0.95",
+    "threshold": 0.95,
+    "eligible_calls": 3,
+    "eligible_tp": 2,
+    "eligible_precision": 0.6667,
+    "eligible_precision_wilson_95": [
+      0.2077,
+      0.9385
+    ],
+    "eligible_recall": 0.0444,
+    "eligible_recall_wilson_95": [
+      0.0123,
+      0.1483
+    ],
+    "auto_decided_count": 23,
+    "auto_decided_share": 0.2556,
+    "false_eligible_on_not_eligible": 1,
+    "false_eligible_on_any_non_eligible": 1
+  },
+  "dev_selected_max_f1": {
+    "rule": "eligible_or_possibly_eligible_conf_ge_0.60",
+    "threshold": 0.6,
+    "eligible_calls": 57,
+    "eligible_tp": 40,
+    "eligible_precision": 0.7018,
+    "eligible_precision_wilson_95": [
+      0.5734,
+      0.8047
+    ],
+    "eligible_recall": 0.8889,
+    "eligible_recall_wilson_95": [
+      0.765,
+      0.9516
+    ],
+    "auto_decided_count": 77,
+    "auto_decided_share": 0.8556,
+    "false_eligible_on_not_eligible": 17,
+    "false_eligible_on_any_non_eligible": 17
+  },
+  "test_150_once_evaluation": {
+    "thresholds_evaluated": [
+      0.6,
+      0.95
+    ],
+    "trec_ct_2021_test_150": [
+      {
+        "rule": "verdict_only_baseline",
+        "threshold": null,
+        "eligible_calls": 3,
+        "eligible_tp": 3,
+        "eligible_precision": 1.0,
+        "eligible_precision_wilson_95": [
+          0.4385,
+          1.0
+        ],
+        "eligible_recall": 0.04,
+        "eligible_recall_wilson_95": [
+          0.0137,
+          0.1111
+        ],
+        "auto_decided_count": 42,
+        "auto_decided_share": 0.28,
+        "false_eligible_on_not_eligible": 0,
+        "false_eligible_on_any_non_eligible": 0
+      },
+      {
+        "rule": "eligible_or_possibly_eligible_conf_ge_0.60",
+        "threshold": 0.6,
+        "eligible_calls": 90,
+        "eligible_tp": 70,
+        "eligible_precision": 0.7778,
+        "eligible_precision_wilson_95": [
+          0.6815,
+          0.8513
+        ],
+        "eligible_recall": 0.9333,
+        "eligible_recall_wilson_95": [
+          0.8532,
+          0.9712
+        ],
+        "auto_decided_count": 129,
+        "auto_decided_share": 0.86,
+        "false_eligible_on_not_eligible": 20,
+        "false_eligible_on_any_non_eligible": 20
+      },
+      {
+        "rule": "eligible_or_possibly_eligible_conf_ge_0.95",
+        "threshold": 0.95,
+        "eligible_calls": 3,
+        "eligible_tp": 3,
+        "eligible_precision": 1.0,
+        "eligible_precision_wilson_95": [
+          0.4385,
+          1.0
+        ],
+        "eligible_recall": 0.04,
+        "eligible_recall_wilson_95": [
+          0.0137,
+          0.1111
+        ],
+        "auto_decided_count": 42,
+        "auto_decided_share": 0.28,
+        "false_eligible_on_not_eligible": 0,
+        "false_eligible_on_any_non_eligible": 0
+      }
+    ],
+    "sigir_2016_test_150": [
+      {
+        "rule": "verdict_only_baseline",
+        "threshold": null,
+        "eligible_calls": 4,
+        "eligible_tp": 3,
+        "eligible_precision": 0.75,
+        "eligible_precision_wilson_95": [
+          0.3006,
+          0.9544
+        ],
+        "eligible_recall": 0.06,
+        "eligible_recall_wilson_95": [
+          0.0206,
+          0.1622
+        ],
+        "auto_decided_count": 32,
+        "auto_decided_share": 0.2133,
+        "false_eligible_on_not_eligible": 0,
+        "false_eligible_on_any_non_eligible": 1
+      },
+      {
+        "rule": "eligible_or_possibly_eligible_conf_ge_0.60",
+        "threshold": 0.6,
+        "eligible_calls": 96,
+        "eligible_tp": 45,
+        "eligible_precision": 0.4688,
+        "eligible_precision_wilson_95": [
+          0.3721,
+          0.5678
+        ],
+        "eligible_recall": 0.9,
+        "eligible_recall_wilson_95": [
+          0.7864,
+          0.9565
+        ],
+        "auto_decided_count": 124,
+        "auto_decided_share": 0.8267,
+        "false_eligible_on_not_eligible": 15,
+        "false_eligible_on_any_non_eligible": 51
+      },
+      {
+        "rule": "eligible_or_possibly_eligible_conf_ge_0.95",
+        "threshold": 0.95,
+        "eligible_calls": 4,
+        "eligible_tp": 3,
+        "eligible_precision": 0.75,
+        "eligible_precision_wilson_95": [
+          0.3006,
+          0.9544
+        ],
+        "eligible_recall": 0.06,
+        "eligible_recall_wilson_95": [
+          0.0206,
+          0.1622
+        ],
+        "auto_decided_count": 32,
+        "auto_decided_share": 0.2133,
+        "false_eligible_on_not_eligible": 0,
+        "false_eligible_on_any_non_eligible": 1
+      }
+    ]
+  }
+}

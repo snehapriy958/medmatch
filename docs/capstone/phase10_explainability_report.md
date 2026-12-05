@@ -16,7 +16,7 @@ $$\text{Machine Decision} \longrightarrow \text{Uncertainty} \longrightarrow \te
 
 ## 2. Upstream Architecture Audit (Phases 3–9)
 
-Detailed in [`docs/capstone/phase10_explainability_audit.md`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/phase10_explainability_audit.md):
+Detailed in [`docs/capstone/phase10_explainability_audit.md`](phase10_explainability_audit.md):
 - **Phase 3 (Document Intelligence)**: `TrialCriterion`, `CriterionProvenance` (document ID, section ID, character offsets $\ge -1$, page numbers).
 - **Phase 4 (Patient Profile)**: `ClinicalFact`, `FactProvenance` (note ID, assertion status, character offsets $\ge -1$).
 - **Phase 5 (Retrieval Engine)**: `RetrievalResult` (rank, score, method: dense, BM25, hybrid RRF, reranked).
@@ -32,45 +32,45 @@ Detailed in [`docs/capstone/phase10_explainability_audit.md`](file:///c:/Develop
 
 All Phase 10 software components are implemented as modular Python modules under `scripts/`:
 
-### 3.1 Canonical Evidence Graph Schema ([`scripts/evidence_graph_schema.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/evidence_graph_schema.py))
+### 3.1 Canonical Evidence Graph Schema ([`scripts/evidence_graph_schema.py`](../../scripts/evidence_graph_schema.py))
 - Strongly typed Pydantic models:
   - **13 Node Types**: `PATIENT`, `PATIENT_FACT`, `SOURCE_DOCUMENT`, `SOURCE_FRAGMENT`, `TRIAL`, `TRIAL_CRITERION`, `RETRIEVAL_RESULT`, `CRITERION_EVALUATION`, `ELIGIBILITY_DECISION`, `UNCERTAINTY`, `REVIEW`, `REVIEW_RESOLUTION`, `EXPLANATION`.
   - **16 Edge Types**: `HAS_FACT`, `DERIVED_FROM`, `BELONGS_TO`, `HAS_CRITERION`, `SUPPORTS`, `CONTRADICTS`, `CONTEXTUALIZES`, `EVALUATED_BY`, `RETRIEVED_CRITERION`, `RETRIEVED_FROM`, `CONTRIBUTES_TO`, `HAS_UNCERTAINTY`, `TRIGGERS`, `RESOLVED_BY`, `SUPPORTED_BY`, `EXPLAINS`.
   - `NodeProvenance`: fine-grained provenance metadata enforcing non-fabrication of offsets and page numbers.
   - `EvidenceGraph`: container supporting graph queries, neighbor lookups, and JSON serialization.
 
-### 3.2 Evidence Graph Builder ([`scripts/evidence_graph_builder.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/evidence_graph_builder.py))
+### 3.2 Evidence Graph Builder ([`scripts/evidence_graph_builder.py`](../../scripts/evidence_graph_builder.py))
 - Deterministic assembly engine creating end-to-end evidence graphs from Phase 3–9 data contracts.
 - Enforces normalized entity prefixing and structural connectivity.
 
-### 3.3 Evidence Graph Validator ([`scripts/evidence_graph_validator.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/evidence_graph_validator.py))
+### 3.3 Evidence Graph Validator ([`scripts/evidence_graph_validator.py`](../../scripts/evidence_graph_validator.py))
 - Enforces the 12 Graph Invariants (**G1–G12**).
 - Categorizes structural violations under Phase 10 error taxonomy (**X1–X14**).
 
-### 3.4 Canonical Explanation Model ([`scripts/explanation_schema.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/explanation_schema.py))
+### 3.4 Canonical Explanation Model ([`scripts/explanation_schema.py`](../../scripts/explanation_schema.py))
 - `ExplanationType`: `CRITERION_EXPLANATION`, `TRIAL_DECISION_EXPLANATION`, `UNCERTAINTY_EXPLANATION`, `REVIEW_EXPLANATION`.
 - `ExplanationClaim`: fine-grained atomic proposition mapped to graph node IDs.
 - `StructuredExplanation`: container with claim-level evidence references.
 
-### 3.5 Deterministic Explanation Generator ([`scripts/explanation_generator.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/explanation_generator.py))
+### 3.5 Deterministic Explanation Generator ([`scripts/explanation_generator.py`](../../scripts/explanation_generator.py))
 - Generates natural language explanations strictly from graph facts using deterministic rule-based template synthesis.
 - Strictly avoids generative LLMs in the canonical path, eliminating hallucination risks.
 
-### 3.6 Explanation Validator ([`scripts/explanation_validator.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/explanation_validator.py))
+### 3.6 Explanation Validator ([`scripts/explanation_validator.py`](../../scripts/explanation_validator.py))
 - Enforces the 13 Explanation Guardrails.
 - Rejects unsupported claims (**X9**) and enforces mandatory contradiction disclosure (**X10**).
 
-### 3.7 Explainability Metrics Engine ([`scripts/explainability_metrics.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/explainability_metrics.py))
+### 3.7 Explainability Metrics Engine ([`scripts/explainability_metrics.py`](../../scripts/explainability_metrics.py))
 - Computes eight formal metrics (EC, DTR, CTR, PVR, ESR, UECR, CDR, GIR) with zero-denominator safeguards.
 
-### 3.8 Experiment Harness ([`scripts/explainability_experiment.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/explainability_experiment.py))
+### 3.8 Experiment Harness ([`scripts/explainability_experiment.py`](../../scripts/explainability_experiment.py))
 - End-to-end execution runner with CLI output and empirical benchmark guardrail (`has_validated_benchmark() == False`).
 
 ---
 
 ## 4. Synthetic Development Test Fixtures
 
-Located in [`data/fixtures/phase10/explainability_fixtures.json`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/data/fixtures/phase10/explainability_fixtures.json), with documentation in [`data/fixtures/phase10/README.md`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/data/fixtures/phase10/README.md).
+Located in [`data/fixtures/phase10/explainability_fixtures.json`](../../data/fixtures/phase10/explainability_fixtures.json), with documentation in [`data/fixtures/phase10/README.md`](../../data/fixtures/phase10/README.md).
 
 Contains **18 comprehensive test scenarios**:
 1. `case-01-pass-criterion-direct-evidence`: PASS with direct evidence $\rightarrow$ valid graph & explanation.
@@ -167,14 +167,14 @@ Phase 10 terminates at the **canonical evidence graph and explanation framework 
 
 | Item | Description | Status | Evidence |
 |:---|:---|:---|:---|
-| **A** | **Evidence Graph Model** | **PASS** | [`scripts/evidence_graph_schema.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/evidence_graph_schema.py) implements 13 node types, 16 edge types, and graph container. |
-| **B** | **Graph Builder** | **PASS** | [`scripts/evidence_graph_builder.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/evidence_graph_builder.py) deterministically connects Phase 3–9 data contracts. |
-| **C** | **Graph Invariants (G1–G12)** | **PASS** | [`scripts/evidence_graph_validator.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/evidence_graph_validator.py) validates all 12 structural invariants. |
-| **D** | **Explanation Model** | **PASS** | [`scripts/explanation_schema.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/explanation_schema.py) implements 4 explanation types and fine-grained claims. |
-| **E** | **Deterministic Generator** | **PASS** | [`scripts/explanation_generator.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/explanation_generator.py) generates text strictly from graph facts without LLM. |
-| **F** | **Explanation Validator** | **PASS** | [`scripts/explanation_validator.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/explanation_validator.py) enforces 13 guardrails (rejects X9, enforces X10). |
-| **G** | **Explainability Metrics** | **PASS** | [`scripts/explainability_metrics.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/explainability_metrics.py) computes 8 formal metrics with zero-denominator safeguards. |
-| **H** | **Development Fixtures** | **PASS** | 18 scenarios in [`data/fixtures/phase10/explainability_fixtures.json`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/data/fixtures/phase10/explainability_fixtures.json). |
+| **A** | **Evidence Graph Model** | **PASS** | [`scripts/evidence_graph_schema.py`](../../scripts/evidence_graph_schema.py) implements 13 node types, 16 edge types, and graph container. |
+| **B** | **Graph Builder** | **PASS** | [`scripts/evidence_graph_builder.py`](../../scripts/evidence_graph_builder.py) deterministically connects Phase 3–9 data contracts. |
+| **C** | **Graph Invariants (G1–G12)** | **PASS** | [`scripts/evidence_graph_validator.py`](../../scripts/evidence_graph_validator.py) validates all 12 structural invariants. |
+| **D** | **Explanation Model** | **PASS** | [`scripts/explanation_schema.py`](../../scripts/explanation_schema.py) implements 4 explanation types and fine-grained claims. |
+| **E** | **Deterministic Generator** | **PASS** | [`scripts/explanation_generator.py`](../../scripts/explanation_generator.py) generates text strictly from graph facts without LLM. |
+| **F** | **Explanation Validator** | **PASS** | [`scripts/explanation_validator.py`](../../scripts/explanation_validator.py) enforces 13 guardrails (rejects X9, enforces X10). |
+| **G** | **Explainability Metrics** | **PASS** | [`scripts/explainability_metrics.py`](../../scripts/explainability_metrics.py) computes 8 formal metrics with zero-denominator safeguards. |
+| **H** | **Development Fixtures** | **PASS** | 18 scenarios in [`data/fixtures/phase10/explainability_fixtures.json`](../../data/fixtures/phase10/explainability_fixtures.json). |
 | **I** | **Tests** | **PASS** | 26 Phase 10 tests passing, 262 research tests passing, 45 production tests passing. |
 | **J** | **Production Isolation** | **PASS** | `git diff --stat services/` is clean; zero production imports. |
 | **K** | **Phase 11 Boundary** | **PASS** | No Phase 11 features started. Work stopped at explainability foundation. |

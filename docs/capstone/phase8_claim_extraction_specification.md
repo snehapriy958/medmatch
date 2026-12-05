@@ -21,7 +21,7 @@ To achieve fine-grained, reproducible grounding evaluation, the **Phase 8 Claim 
 
 ## 2. Canonical Claim Taxonomy
 
-Every extracted proposition is classified into exactly one of six mutually exclusive [`ClaimType`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/grounding_schema.py#L31-L40) states:
+Every extracted proposition is classified into exactly one of six mutually exclusive [`ClaimType`](../../scripts/grounding_schema.py#L31-L40) states:
 
 ```text
 +----------------------------------------------------------------------------------------------------+
@@ -78,7 +78,7 @@ Each segment is evaluated against prioritized regular expressions:
 - `trial_id: Optional[str]`: Target clinical trial identifier (e.g., `"NCT001"`).
 
 ### 4.2 Extractor Output
-A list of [`GroundingClaim`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/grounding_schema.py#L90-L115) instances, each initialized with:
+A list of [`GroundingClaim`](../../scripts/grounding_schema.py#L90-L115) instances, each initialized with:
 - Deterministic `claim_id` (e.g. `"c1-001"`, `"c1-002"`).
 - Normalized `claim_text`.
 - Resolved `claim_type`.
