@@ -68,13 +68,12 @@ def run_benchmark(iterations: int = 15) -> dict[str, Any]:
     env_meta = capture_environment_metadata()
     initial_rss, _ = get_process_memory_mb()
 
-    from app.schemas.eligibility import EligibilityResponse, EligibilityStatus
     from app.services.matching_service import MatchingService
     from app.services.embedding_service import EmbeddingService
 
     # 1. Setup identical test workload: 5 candidate trials, 77 criteria total
     hospital_id = uuid4()
-    user_id = uuid4()
+    uuid4()
     candidate_trials = [uuid4() for _ in range(5)]
     criteria_per_trial = [16, 15, 14, 16, 16]  # sum = 77 criteria
 
@@ -196,7 +195,7 @@ def run_benchmark(iterations: int = 15) -> dict[str, Any]:
         trial_ids = baseline_service._get_retrieved_trial_ids(similar)
         baseline_criteria_repo.list_by_trial.reset_mock()
         t_crit0 = time.perf_counter()
-        res = baseline_service._get_complete_trial_criteria(trial_ids)
+        baseline_service._get_complete_trial_criteria(trial_ids)
         t_crit_ms = (time.perf_counter() - t_crit0) * 1000.0
 
         q_count = baseline_criteria_repo.list_by_trial.call_count
@@ -221,7 +220,7 @@ def run_benchmark(iterations: int = 15) -> dict[str, Any]:
         trial_ids = optimized_service._get_retrieved_trial_ids(similar)
         optimized_criteria_repo.list_by_trial_ids.reset_mock()
         t_crit0 = time.perf_counter()
-        res = optimized_service._get_complete_trial_criteria(trial_ids)
+        optimized_service._get_complete_trial_criteria(trial_ids)
         t_crit_ms = (time.perf_counter() - t_crit0) * 1000.0
 
         q_count = optimized_criteria_repo.list_by_trial_ids.call_count

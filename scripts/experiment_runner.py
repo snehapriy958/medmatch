@@ -18,9 +18,7 @@ Enforces:
 
 from __future__ import annotations
 
-import copy
 import time
-from pathlib import Path
 import re
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
@@ -42,17 +40,11 @@ try:
     from scripts.nonrag_experiment import NonRAGExperimentRunner
     from scripts.rag_experiment import RAGExperimentRunner
     from scripts.retrieval_engine import (
-        ClinicalOverlapReranker,
         DenseRetriever,
-        HybridRRFRetriever,
-        LexicalBM25Retriever,
-        RerankingRetriever,
     )
     from scripts.retrieval_schema import (
         CandidateTrialRecord,
         RetrievalRequest,
-        RetrievalResponse,
-        RetrievalStrategy,
     )
 except ImportError:
     from eligibility_aggregator import EligibilityAggregator
@@ -72,17 +64,11 @@ except ImportError:
     from nonrag_experiment import NonRAGExperimentRunner
     from rag_experiment import RAGExperimentRunner
     from retrieval_engine import (
-        ClinicalOverlapReranker,
         DenseRetriever,
-        HybridRRFRetriever,
-        LexicalBM25Retriever,
-        RerankingRetriever,
     )
     from retrieval_schema import (
         CandidateTrialRecord,
         RetrievalRequest,
-        RetrievalResponse,
-        RetrievalStrategy,
     )
 
 
@@ -549,8 +535,8 @@ class Phase11ExperimentRunner:
         for patient in patients_data:
             pid = patient["patient_id"]
             note = patient.get("clinical_note", "")
-            raw_facts = patient.get("clinical_facts", [])
-            demographics = patient.get("demographics", {})
+            patient.get("clinical_facts", [])
+            patient.get("demographics", {})
 
             # Prepare patient inputs based on condition
             if exp_type == ExperimentType.E0_BASELINE:

@@ -4,9 +4,6 @@ from app.config.settings import settings
 from app.db.session import SessionLocal
 from app.repositories.matching_repository import MatchingRepository
 from app.services.embedding_service import EmbeddingService
-from app.repositories.trial_embedding_repository import (
-    TrialEmbeddingRepository,
-)
 
 TEST_QUERIES: list[dict[str, str]] = [
     {

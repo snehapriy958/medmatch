@@ -24,7 +24,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from error_injector import DeterministicErrorInjector
 from safety_experiment import SafetyExperimentRunner
 from safety_metrics import SafetyMetricsEngine
-from safety_validator import MachineCheckableSafetyValidator
 
 
 def run_phase12_pipeline(data_dir: Path, output_dir: Path) -> None:

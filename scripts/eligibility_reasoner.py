@@ -21,7 +21,7 @@ Strict Epistemic Principle:
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 try:
     from scripts.eligibility_schema import (
@@ -426,7 +426,7 @@ class RuleBasedEligibilityReasoner:
                 criterion_text=ctext,
                 status=CriterionEvaluationStatus.UNKNOWN,
                 reasoning=(
-                    f"Criterion concept not mentioned in patient profile. "
+                    "Criterion concept not mentioned in patient profile. "
                     "Silence cannot be treated as absence."
                 ),
                 uncertainty_notes="Concept not mentioned in available clinical evidence.",

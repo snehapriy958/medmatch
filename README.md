@@ -31,13 +31,46 @@ flowchart LR
 
 ## Quickstart
 
-With Docker Compose available and the required local environment configured, start the stack from the repository root:
+With Docker Compose and OpenSSL available, prepare the local environment and signing keys from the repository root. The AI service starts without a Gemini key; LLM-backed trial parsing and eligibility reasoning require one. See [`.env.example`](.env.example) for configuration variables.
 
 ```sh
+cp .env.example .env
+mkdir -p services/auth-service/src/main/resources/keys
+openssl genrsa -out services/auth-service/src/main/resources/keys/private.pem
+openssl rsa -in services/auth-service/src/main/resources/keys/private.pem -pubout -out services/auth-service/src/main/resources/keys/public.pem
 docker compose up --build
 ```
 
-The command uses the services declared in [`docker-compose.yml`](docker-compose.yml). See [Local development](docs/runbooks/local-development.md) for setup and configuration details.
+In Windows PowerShell, if `openssl` is not on `PATH` but Git for Windows is installed, run the two key-generation commands with its bundled executable:
+
+```powershell
+& 'C:\Program Files\Git\usr\bin\openssl.exe' genrsa -out services/auth-service/src/main/resources/keys/private.pem
+& 'C:\Program Files\Git\usr\bin\openssl.exe' rsa -in services/auth-service/src/main/resources/keys/private.pem -pubout -out services/auth-service/src/main/resources/keys/public.pem
+```
+
+The key pair is mounted into both services. Keep `.env` and `private.pem` local; never commit a private key or a populated `.env`. Set `GOOGLE_API_KEY` in `.env` only when using Gemini-backed features. For the demo data step and demo credentials, see [Local development](docs/runbooks/local-development.md). Compose provisions pgvector through the AI-service migration. For health checks and service details, see the runbook.
+
+The seeder runs on the host and needs `httpx` and `pymupdf`. Create a local environment and install those two dependencies:
+
+```sh
+python -m venv .venv
+```
+
+On Windows PowerShell:
+
+```powershell
+.venv\Scripts\python.exe -m pip install httpx pymupdf
+.venv\Scripts\python.exe scripts/seed_demo_data.py
+```
+
+On macOS or Linux:
+
+```sh
+.venv/bin/python -m pip install httpx pymupdf
+.venv/bin/python scripts/seed_demo_data.py
+```
+
+The seeder creates the `HOSP001` demo hospital and `demo-contact-001@example.com` SYSTEM_ADMIN account with password `password123` when that account is absent. This bootstrap runs only when `ENVIRONMENT` is `development`, `dev`, or `testing`; the copied `.env.example` sets `development`. The seeder creates additional demo accounts with password `password123`. With `GOOGLE_API_KEY` blank, it stops after admin bootstrap and skips Gemini-backed PDF extraction and match evaluation. Set a real key only if you intend to make live Gemini calls. These credentials are for disposable local demos only.
 
 ## Repository map
 
@@ -45,8 +78,8 @@ The command uses the services declared in [`docker-compose.yml`](docker-compose.
 - `services/auth-service/` contains the Spring Boot identity and hospital-tenant service.
 - `frontend/medmatch-ui/` contains the React clinician and administrator interface.
 - `evaluation/` contains benchmark loaders, evaluation code, and committed result artifacts.
-- `docs/` contains architecture decisions, retrieval design, deployment guidance, and the demo script.
-- `infra/` and `k8s/` contain local proxy and Kubernetes deployment configuration.
+- `docs/` contains current architecture, retrieval, deployment, API, and demo guidance; [docs index](docs/README.md) is the entry point. Historical capstone and audit reports are under `docs/archive/`.
+- `infra/` contains Docker, monitoring, and Kubernetes deployment configuration.
 - `scripts/` contains repository validation and data-generation utilities.
 
 ## Design decisions
@@ -80,3 +113,9 @@ The command uses the services declared in [`docker-compose.yml`](docker-compose.
 - Docker Compose development stack.
 
 More detail: [retrieval design](docs/RETRIEVAL_DESIGN.md), [evaluation methodology and outputs](evaluation/README.md), and the [demo script](docs/DEMO.md).
+
+
+## Demo media
+
+- Screenshots: _Placeholder — add reviewed application screenshots before publication._
+- Demo video: _Placeholder — add a recorded walkthrough link before publication._

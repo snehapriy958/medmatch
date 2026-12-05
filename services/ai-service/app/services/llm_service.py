@@ -110,7 +110,18 @@ class LLMService:
     """
 
     def __init__(self) -> None:
-        self.client = get_llm()
+        self._client = None
+
+    @property
+    def client(self):
+        """Create the Gemini client only when an LLM operation needs it."""
+        if self._client is None:
+            self._client = get_llm()
+        return self._client
+
+    @client.setter
+    def client(self, value) -> None:
+        self._client = value
 
     @staticmethod
     def _classify_llm_error(
@@ -169,6 +180,9 @@ class LLMService:
             return LLMConfigurationError(
                 str(exc)
             )
+
+        if isinstance(exc, RuntimeError) and "GOOGLE_API_KEY is not configured" in str(exc):
+            return LLMConfigurationError(str(exc))
 
         if isinstance(exc, APIError):
             status_code = getattr(

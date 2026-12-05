@@ -15,12 +15,10 @@ Explicit Scope Distinctions & Methodology Qualifications:
 
 from __future__ import annotations
 
-import io
 import sys
 import time
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 AI_SERVICE_DIR = REPO_ROOT / "services" / "ai-service"
@@ -117,7 +115,7 @@ def run_local_ingestion_benchmark(
         # Stage 3: Embedding generation for trial text & 6 criteria
         t2 = time.perf_counter()
         trial_summary = clean_text[:300]
-        trial_emb = embedding_service.generate_embedding(trial_summary)
+        embedding_service.generate_embedding(trial_summary)
         # Criteria batch embedding
         sample_criteria = [
             "EGFR exon 19 deletion or L858R mutation confirmed",
@@ -127,7 +125,7 @@ def run_local_ingestion_benchmark(
             "Active leptomeningeal disease exclusion",
             "Significant cardiac disease or QT prolongation exclusion",
         ]
-        criteria_embeddings = [embedding_service.generate_embedding(c) for c in sample_criteria]
+        [embedding_service.generate_embedding(c) for c in sample_criteria]
         t_emb_ms = (time.perf_counter() - t2) * 1000.0
         embedding_latencies.append(t_emb_ms)
 

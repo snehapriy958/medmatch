@@ -79,63 +79,16 @@ cd MedMatch
 
 # 6. Environment Configuration
 
-MedMatch uses environment variables for configuration.
+From the repository root, copy the safe example file and generate a local RS256 key pair. These commands create `private.pem` and `public.pem` in the directory mounted by Compose into both services. Keep `.env` and `private.pem` local; never commit the private key.
 
-Create environment files:
-
-```
-.env
-```
-
-Required configurations:
-
----
-
-## Database
-
-```
-DATABASE_HOST
-
-DATABASE_PORT
-
-DATABASE_NAME
-
-DATABASE_USERNAME
-
-DATABASE_PASSWORD
+```bash
+cp .env.example .env
+mkdir -p services/auth-service/src/main/resources/keys
+openssl genrsa -out services/auth-service/src/main/resources/keys/private.pem 2048
+openssl rsa -in services/auth-service/src/main/resources/keys/private.pem -pubout -out services/auth-service/src/main/resources/keys/public.pem
 ```
 
----
-
-## Redis
-
-```
-REDIS_HOST
-
-REDIS_PORT
-```
-
----
-
-## Authentication
-
-```
-JWT_PUBLIC_KEY
-
-JWT_PRIVATE_KEY
-```
-
----
-
-## AI Service
-
-```
-AI_SERVICE_URL
-
-LLM_API_KEY
-```
-
----
+`GOOGLE_API_KEY` is optional at startup. Leave it blank for migrations and non-LLM features. Set a real Gemini API key in `.env` only for LLM-backed trial parsing and eligibility reasoning; the AI service reports a clear configuration error if an LLM feature is requested without it. Never paste real keys into documentation or commit them. The example lists the AI service settings, Compose interpolation variables, frontend API base URLs, and optional evaluation-provider settings.
 
 # 7. Running With Docker Compose
 
@@ -146,6 +99,8 @@ Start all services:
 ```bash
 docker compose up --build
 ```
+
+After the stack is healthy, optionally seed fictional demo data using the host Python environment and commands in the [README Quickstart](../../README.md#quickstart). In development, the seeder creates the `HOSP001` demo hospital and `demo-contact-001@example.com` SYSTEM_ADMIN account with password `password123` when missing. This bootstrap is disabled outside development, `dev`, and testing environments. The script creates additional demo accounts with password `password123`. With `GOOGLE_API_KEY` blank, it stops after admin bootstrap and skips Gemini-backed PDF extraction and match evaluation; configure a key only when you intend to make live Gemini calls. These credentials are for disposable local demos only.
 
 ---
 
@@ -158,8 +113,8 @@ Expected services:
 | Frontend | 5173 |
 | Spring Boot Backend | 8081 |
 | FastAPI AI Service | 8000 |
-| PostgreSQL | 5434 |
-| Redis | 6379 |
+| PostgreSQL | 5434 (host) / 5432 (container) |
+| Redis | 6380 (host) / 6379 (container) |
 
 ---
 
@@ -174,15 +129,12 @@ docker compose ps
 Expected:
 
 ```
-medmatch-ui
-
+medmatch-frontend
 medmatch-auth
-
 medmatch-ai
-
 medmatch-worker
-
 medmatch-postgres
+medmatch-redis
 
 medmatch-redis
 ```
@@ -222,6 +174,8 @@ Database:
 ```
 medmatch
 ```
+
+The AI-service Alembic migration installs the `vector` extension before creating the first vector column; no manual extension setup is needed.
 
 Required extensions:
 

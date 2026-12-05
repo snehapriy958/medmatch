@@ -24,9 +24,9 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional
 
 try:
-    from scripts.grounding_schema import GroundingEvaluation, SupportStatus
+    from scripts.grounding_schema import GroundingEvaluation
 except ImportError:
-    from grounding_schema import GroundingEvaluation, SupportStatus
+    from grounding_schema import GroundingEvaluation
 
 
 class GroundingMetricsEngine:

@@ -64,6 +64,8 @@ Benchmark evaluation on `trec_ct_2021` (375,580 trials) and `trec_ct_2022` (375,
 
 ## 5. Deployment notes (pgvector HNSW Build Memory & Runtime Iterative Scan)
 
+The AI-service migration `0005` creates the PostgreSQL `vector` extension before creating the first vector column. Fresh databases receive the extension there. Existing databases already past `0005` are unaffected; no new Alembic revision was added. Downgrading `0005` removes its table and index but leaves the shared extension installed.
+
 1. **PostgreSQL Shared Memory (`shm_size`) & Parallel HNSW Index Builds:**
    - Building `ix_trial_embeddings_embedding_hnsw` (`m=16`, `ef_construction=64`, ~`733 MB` at `375,580` rows) allocates parallel maintenance shared-memory segments bounded by `maintenance_work_mem`. Under Docker's default `64 MB` `/dev/shm`, `CREATE INDEX ... USING hnsw` can fail with `DiskFull: could not resize shared memory segment ... No space left on device`.
    - [docker-compose.yml](../docker-compose.yml) sets `shm_size: 1gb` on `postgres`. For large backfills on memory-constrained hosts, keep `shm_size >= maintenance_work_mem` (e.g., `1gb`–`2gb`) or run index builds with `max_parallel_maintenance_workers = 0` so `maintenance_work_mem` uses backend private memory instead of `/dev/shm`.

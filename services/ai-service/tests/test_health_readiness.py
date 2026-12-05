@@ -1,4 +1,3 @@
-import os
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -18,12 +17,12 @@ class TestHealthReadiness(unittest.TestCase):
 
         mock_conn = MagicMock()
         mock_conn.execute.return_value.scalar_one_or_none.side_effect = [
-            "6f0604b23df6",  # alembic_version
+            "0010",          # alembic_version
             "0.8.0",         # pg_extension vector
         ]
 
         with patch("app.api.routes.health.engine.connect") as mock_connect, \
-             patch("app.api.routes.health.RedisClient.ping") as mock_ping:
+             patch("app.api.routes.health.RedisClient.ping"):
             mock_connect.return_value.__enter__.return_value = mock_conn
 
             response = readiness()
@@ -49,7 +48,7 @@ class TestHealthReadiness(unittest.TestCase):
         """Verify readiness fails with 503 when upload directory lacks write permission."""
         mock_conn = MagicMock()
         mock_conn.execute.return_value.scalar_one_or_none.side_effect = [
-            "6f0604b23df6",
+            "0010",
             "0.8.0",
         ]
 

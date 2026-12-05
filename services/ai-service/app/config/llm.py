@@ -11,9 +11,8 @@ def get_llm() -> genai.Client:
     """
     Return the shared Gemini client configured with an explicit timeout.
 
-    The API key is validated before creating the client so that a
-    configuration problem fails with a clear startup/runtime error
-    instead of producing an ambiguous Gemini authentication failure.
+    The API key is validated only when an LLM client is first requested,
+    allowing startup and non-LLM features to work without Gemini access.
     """
 
     global _client
@@ -24,7 +23,7 @@ def get_llm() -> genai.Client:
     if not settings.GOOGLE_API_KEY:
         raise RuntimeError(
             "GOOGLE_API_KEY is not configured. "
-            "Set GOOGLE_API_KEY before starting the AI service."
+            "Set GOOGLE_API_KEY in .env to use LLM-backed features."
         )
 
     _client = genai.Client(

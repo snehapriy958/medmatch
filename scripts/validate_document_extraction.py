@@ -24,12 +24,8 @@ from typing import Any, Dict, List, Optional, Set, Tuple, Union
 try:
     from scripts.document_schema import (
         AtomicConstraint,
-        CriterionDomain,
         CriterionOperator,
-        CriterionProvenance,
         CriterionType,
-        DocumentExtractionContract,
-        LogicalRelation,
         SectionType,
         TrialCriterion,
         TrialDocument,
@@ -38,12 +34,8 @@ try:
 except ImportError:
     from document_schema import (
         AtomicConstraint,
-        CriterionDomain,
         CriterionOperator,
-        CriterionProvenance,
         CriterionType,
-        DocumentExtractionContract,
-        LogicalRelation,
         SectionType,
         TrialCriterion,
         TrialDocument,

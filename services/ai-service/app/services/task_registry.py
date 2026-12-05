@@ -8,7 +8,6 @@ task-to-tenant mapping across all API and worker replicas.
 """
 
 import logging
-from typing import Any
 from uuid import UUID
 
 from celery.result import AsyncResult

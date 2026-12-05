@@ -15,7 +15,7 @@ All metrics enforce explicit zero-denominator safeguards and mathematical defens
 from __future__ import annotations
 
 import math
-from typing import Any, Dict, List, Optional, Sequence, Set
+from typing import Dict, List, Optional, Set
 
 try:
     from scripts.evaluation_schema import (
