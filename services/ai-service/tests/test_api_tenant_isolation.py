@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 
 from app.api.deps import (
     get_match_repository,
+    get_matching_service,
     get_patient_note_service,
     get_patient_service,
     get_pdf_service,
@@ -21,6 +22,7 @@ from app.api.deps import (
 )
 from app.main import app
 from app.services.task_registry import clear_in_memory_task_tenants
+from route_coverage_manifest import TWO_HOSPITAL_ROUTES
 
 
 def _namespace(**fields):
@@ -282,6 +284,24 @@ def test_patients_notes_and_patient_matches_are_hospital_scoped(tenant_api):
         "Note for B", "B's new note",
     }
     assert c.get(f"/api/patients/{s.patient_a.id}/matches", headers=b).status_code == 404
+
+
+def test_profile_claims_are_bound_to_each_hospital(tenant_api):
+    api = tenant_api
+    profile_a = api.client.get("/api/profile", headers=api.headers["a"])
+    profile_b = api.client.get("/api/profile", headers=api.headers["b"])
+    assert profile_a.status_code == profile_b.status_code == 200
+    assert profile_a.json()["user"]["hospital_id"] == str(api.store.hospital_a)
+    assert profile_b.json()["user"]["hospital_id"] == str(api.store.hospital_b)
+    assert profile_a.json()["user"]["hospital_id"] != profile_b.json()["user"]["hospital_id"]
+
+
+def test_tenant_test_route_manifest_covers_registered_hospital_routes():
+    from scripts.check_tenant_route_coverage import EXEMPT_ROUTES, registered_routes
+
+    routes = registered_routes()
+    assert TWO_HOSPITAL_ROUTES <= routes
+    assert not (routes - TWO_HOSPITAL_ROUTES - EXEMPT_ROUTES.keys())
 
 
 def test_trials_upload_and_task_status_are_hospital_scoped(tenant_api, monkeypatch):

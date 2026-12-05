@@ -17,10 +17,18 @@ from app.models.hospital import Hospital
 from app.models.patient import Patient
 from app.models.patient_note import PatientNote
 from app.models.trial import Trial
+from app.models.trial_criteria import TrialCriteria
+from app.models.trial_embedding import TrialEmbedding
+from app.models.criteria_embedding import CriteriaEmbedding
 from app.repositories.match_repository import MatchRepository
+from app.repositories.matching_repository import MatchingRepository
+from app.repositories.hospital_repository import HospitalRepository
 from app.repositories.patient_note_repository import PatientNoteRepository
 from app.repositories.patient_repository import PatientRepository
+from app.repositories.trial_criteria_repository import TrialCriteriaRepository
 from app.repositories.trial_repository import TrialRepository
+from app.schemas.eligibility import EligibilityResponse, EligibilityStatus
+from app.services.matching_service import MatchingService
 
 
 @pytest.fixture(scope="module")
@@ -103,3 +111,93 @@ def test_redis_task_ownership_metadata_round_trips(services, monkeypatch):
     record_task_tenant(task_id, tenant)
     assert get_task_tenant(task_id) == tenant
     client.close()
+
+
+def test_postgres_matching_search_and_evaluate_exclude_other_hospital_trials(services):
+    engine, _ = services
+    session_factory = sessionmaker(bind=engine)
+    vector = [1.0] + [0.0] * 383
+    hospital_a_id, hospital_b_id = uuid4(), uuid4()
+    trial_ids = {}
+    with session_factory() as session:
+        hospital_a = Hospital(id=hospital_a_id, code="MATCH-A", name="Hospital A")
+        hospital_b = Hospital(id=hospital_b_id, code="MATCH-B", name="Hospital B")
+        session.add_all([hospital_a, hospital_b])
+        session.flush()
+
+        for hospital_id, label in ((hospital_a_id, "A"), (hospital_b_id, "B")):
+            trial = Trial(hospital_id=hospital_id, title=f"Matching Trial {label}")
+            session.add(trial)
+            session.flush()
+            trial_ids[label] = trial.id
+            criterion = TrialCriteria(
+                trial_id=trial.id,
+                criteria_type="INCLUSION",
+                description=f"Confirmed NSCLC for hospital {label}",
+            )
+            session.add(criterion)
+            session.flush()
+            session.add_all([
+                TrialEmbedding(trial_id=trial.id, embedding=vector, model_name="mock"),
+                CriteriaEmbedding(criteria_id=criterion.id, embedding=vector, model_name="mock"),
+            ])
+        session.commit()
+
+        class MockEmbedding:
+            @staticmethod
+            def generate_embedding(_text):
+                return vector
+
+        class MockLLM:
+            @staticmethod
+            def evaluate_eligibility(*, prompt):
+                assert "Matching Trial B" in prompt
+                assert "Matching Trial A" not in prompt
+                return [EligibilityResponse(
+                    eligibility=EligibilityStatus.POSSIBLY_ELIGIBLE,
+                    confidence=0.0,
+                    trial_ids_evaluated=[str(trial_ids["B"])],
+                    summary="Mocked for integration test",
+                    reasoning="Mocked response; no live LLM call.",
+                )]
+
+        class MockAudit:
+            @staticmethod
+            def log(**_kwargs):
+                return None
+
+        class EmptyCache:
+            @staticmethod
+            def get(_key):
+                return None
+
+            @staticmethod
+            def set(**_kwargs):
+                return None
+
+        service = MatchingService(
+            repository=MatchingRepository(session),
+            trial_criteria_repository=TrialCriteriaRepository(session),
+            hospital_repository=HospitalRepository(session),
+            embedding_service=MockEmbedding(),
+            llm_service=MockLLM(),
+            audit_service=MockAudit(),
+        )
+        service.cache = EmptyCache()
+        query = "Patient with confirmed NSCLC and reviewed clinical details."
+        search = service.find_matching_criteria(query, hospital_b_id)
+        assert [str(match.trial_id) for match in search.matches] == [str(trial_ids["B"])]
+
+        evaluated = service.evaluate_eligibility(
+            patient_note=query,
+            hospital_id=hospital_b_id,
+            current_user={
+                "sub": str(uuid4()),
+                "email": "researcher@example.test",
+                "role": "HOSPITAL_ADMIN",
+                "hospital_id": str(hospital_b_id),
+            },
+        )
+        assert [trial_id for result in evaluated.results for trial_id in result.trial_ids_evaluated] == [
+            str(trial_ids["B"]),
+        ]
