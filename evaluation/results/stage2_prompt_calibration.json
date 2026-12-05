@@ -1,0 +1,177 @@
+{
+  "schema_version": "task4_calib_v1_partial",
+  "generated_at": "2026-12-05T07:03:30Z",
+  "status": "PARTIAL_BLOCKED_BY_QUOTA",
+  "blocker": {
+    "error": "429 RESOURCE_EXHAUSTED",
+    "quota_metric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+    "quota_id": "GenerateRequestsPerDayPerProjectPerModel-FreeTier",
+    "quota_value": 500,
+    "retry_delay": "3936s",
+    "blocked_arms": [
+      "trec_ct_2021 dev variant (3/90 cached before 429)",
+      "sigir_2016 dev baseline (0/90)",
+      "sigir_2016 dev variant (0/90)",
+      "gated test-150 variant runs"
+    ]
+  },
+  "model": "gemini:gemini-2.5-flash",
+  "temperature": 0.0,
+  "rpm_limit": 10.0,
+  "prompt_version": "stage2_calibrated_v1",
+  "prompt_diff": "--- services/ai-service/app/prompts/trial_matching_prompt.py (production)\n+++ evaluation/benchmarks/calibrated_prompt.py (stage2_calibrated_v1)\n@@ -712,11 +712,11 @@\n \n ## Eligible\n \n-Return Eligible ONLY when:\n-\n-- All required inclusion criteria are explicitly satisfied.\n-- No exclusion criteria are triggered.\n-- No critical information is missing.\n+Return Eligible when ALL of the following hold:\n+\n+- Every required inclusion criterion that the patient note can address is satisfied (no required inclusion criterion is explicitly failed).\n+- No stated exclusion criterion is explicitly triggered (NEVER return Eligible when any stated exclusion criterion is triggered).\n+- Any remaining unknowns (such as confirmatory screening labs, imaging/staging tests, ECOG/performance status, or unmentioned exclusion checks requiring clinical confirmation) are explicitly listed in missing_information for the human clinician to confirm.\n \n ---\n \n@@ -724,17 +724,8 @@\n \n Return Possibly Eligible when:\n \n-- No required inclusion criterion is explicitly failed.\n-- No exclusion criterion is explicitly triggered.\n-- One or more eligibility requirements remain unknown.\n-\n-This classification may be used even when no inclusion criterion\n-has yet been explicitly satisfied, provided that the available\n-patient information does not establish that the patient is\n-Not Eligible.\n-\n-Do not return Eligible while any critical eligibility requirement\n-remains unknown.\n+- No required inclusion criterion is explicitly failed and no stated exclusion criterion is explicitly triggered,\n+- AND the patient note either cannot establish alignment with core disease/treatment inclusion criteria or leaves substantial ambiguity preventing an Eligible screening determination.\n \n ---\n \n",
+  "dev_runs": {
+    "trec_ct_2021": {
+      "baseline": {
+        "dataset": "trec_ct_2021",
+        "split": "dev",
+        "prompt_mode": "baseline",
+        "prompt_version": "production_v1",
+        "sample_size_target": 90,
+        "completed_cached_pairs": 90,
+        "missing_pairs": 0,
+        "gold_class_distribution": {
+          "Eligible": 45,
+          "Not Eligible": 45
+        },
+        "false_eligible_on_not_eligible": 1,
+        "false_eligible_rate": 0.0222,
+        "false_eligible_wilson_95": [
+          0.0039,
+          0.1157
+        ],
+        "abstention_wilson_95": [
+          0.6456,
+          0.8233
+        ],
+        "excluded_grade1_breakdown": {
+          "total_grade1_excluded": 8,
+          "recall_as_not_eligible": 0.25,
+          "recall_as_not_eligible_wilson_95": [
+            0.0715,
+            0.5907
+          ],
+          "predicted_distribution": {
+            "Eligible": 0,
+            "Possibly Eligible": 6,
+            "Not Eligible": 2
+          }
+        },
+        "verdict_metrics": {
+          "mode": "binary_with_abstention",
+          "skipped": false,
+          "total": 90,
+          "decided_count": 23,
+          "abstention_count": 67,
+          "abstention_rate": 0.7444,
+          "abstention_breakdown": {
+            "on_eligible": 42,
+            "on_not_eligible": 25
+          },
+          "accuracy": 0.913,
+          "macro_f1": 0.8083,
+          "overall_exact_accuracy": 0.2333,
+          "labels": [
+            "Eligible",
+            "Not Eligible"
+          ],
+          "per_class": {
+            "Eligible": {
+              "precision": 0.6667,
+              "recall": 0.6667,
+              "f1": 0.6667,
+              "support": 3
+            },
+            "Not Eligible": {
+              "precision": 0.95,
+              "recall": 0.95,
+              "f1": 0.95,
+              "support": 20
+            }
+          },
+          "confusion_matrix": [
+            [
+              2,
+              42,
+              1
+            ],
+            [
+              1,
+              25,
+              19
+            ]
+          ],
+          "confusion_matrix_row_labels": [
+            "Eligible",
+            "Not Eligible"
+          ],
+          "confusion_matrix_col_labels": [
+            "Eligible",
+            "Possibly Eligible",
+            "Not Eligible"
+          ],
+          "confusion_matrix_dict": {
+            "Eligible": {
+              "Eligible": 2,
+              "Possibly Eligible": 42,
+              "Not Eligible": 1
+            },
+            "Not Eligible": {
+              "Eligible": 1,
+              "Possibly Eligible": 25,
+              "Not Eligible": 19
+            }
+          },
+          "ci_95": {
+            "accuracy": [
+              0.7826,
+              1.0
+            ],
+            "macro_f1": [
+              0.4651,
+              1.0
+            ],
+            "per_class_recall": {
+              "Eligible": [
+                0.0,
+                1.0
+              ],
+              "Not Eligible": [
+                0.8421,
+                1.0
+              ]
+            },
+            "bootstrap_resamples": 1000
+          }
+        },
+        "llm_usage": {
+          "initial_run_live_calls": 90,
+          "cache_hits_on_report": 90,
+          "initial_run_retries": 10,
+          "initial_run_retries_by_cause": {
+            "429": 9,
+            "5xx": 1,
+            "timeout": 0,
+            "transport": 0
+          },
+          "input_tokens": 471603,
+          "output_tokens": 39271
+        }
+      },
+      "variant": {
+        "status": "BLOCKED",
+        "completed_cached_pairs": 3,
+        "sample_size_target": 90
+      }
+    },
+    "sigir_2016": {
+      "status": "BLOCKED",
+      "completed_cached_pairs": 0,
+      "sample_size_target": 90
+    }
+  },
+  "gate_decision": {
+    "status": "BLOCKED_PENDING_DEV_RUNS"
+  },
+  "test_variant_runs": {}
+}

@@ -1,0 +1,74 @@
+{
+  "trec_ct_2021": {
+    "n_total_evaluated": 150,
+    "n_gold_eligible": 75,
+    "n_gold_not_eligible": 75,
+    "confidence_field_present_count": 150,
+    "tie_handling": "Exact Mann-Whitney AUROC awarding 0.5 to tied scores; secondary ranking uses predicted confidence as within-tier tie-breaker.",
+    "auroc_tier_only": 0.7173,
+    "auroc_tier_only_ci_95": [
+      0.6558,
+      0.7764
+    ],
+    "auroc_tier_with_confidence_asc": 0.9024,
+    "auroc_tier_with_confidence_asc_ci_95": [
+      0.8479,
+      0.947
+    ],
+    "auroc_tier_with_signed_confidence": 0.9031,
+    "auroc_tier_with_signed_confidence_ci_95": [
+      0.8491,
+      0.9473
+    ],
+    "counts_by_predicted_tier": {
+      "Not Eligible": {
+        "Elig": 4,
+        "NotElig": 35
+      },
+      "Possibly Eligible": {
+        "Elig": 68,
+        "NotElig": 40
+      },
+      "Eligible": {
+        "Elig": 3,
+        "NotElig": 0
+      }
+    }
+  },
+  "sigir_2016": {
+    "n_total_evaluated": 100,
+    "n_gold_eligible": 50,
+    "n_gold_not_eligible": 50,
+    "confidence_field_present_count": 100,
+    "tie_handling": "Exact Mann-Whitney AUROC awarding 0.5 to tied scores; secondary ranking uses predicted confidence as within-tier tie-breaker.",
+    "auroc_tier_only": 0.7168,
+    "auroc_tier_only_ci_95": [
+      0.6416,
+      0.788
+    ],
+    "auroc_tier_with_confidence_asc": 0.8534,
+    "auroc_tier_with_confidence_asc_ci_95": [
+      0.7676,
+      0.9241
+    ],
+    "auroc_tier_with_signed_confidence": 0.8534,
+    "auroc_tier_with_signed_confidence_ci_95": [
+      0.7676,
+      0.9241
+    ],
+    "counts_by_predicted_tier": {
+      "Not Eligible": {
+        "Elig": 2,
+        "NotElig": 22
+      },
+      "Possibly Eligible": {
+        "Elig": 45,
+        "NotElig": 28
+      },
+      "Eligible": {
+        "Elig": 3,
+        "NotElig": 0
+      }
+    }
+  }
+}

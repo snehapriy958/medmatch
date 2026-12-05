@@ -1,0 +1,20 @@
+{
+  "dataset": "trec_ct_2021",
+  "sample_size": 2000,
+  "seed": 42,
+  "model": "sentence-transformers/all-MiniLM-L6-v2",
+  "production_text_method": "services/ai-service/app/services/trial_service.py:_build_trial_embedding_text (lines 68-104)",
+  "harness_text_method": "evaluation/benchmarks/models.py:BenchmarkTrial.full_text (lines 203-220)",
+  "cosine_similarity_stats": {
+    "mean": 0.988173,
+    "std": 0.011594,
+    "min": 0.72699,
+    "p5": 0.976415,
+    "p25": 0.986546,
+    "p50": 0.990569,
+    "p75": 0.993006,
+    "p95": 0.995655,
+    "max": 0.99794
+  },
+  "elapsed_seconds": 177.77
+}

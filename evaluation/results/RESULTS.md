@@ -277,3 +277,88 @@ Source: [trec_ct_2021_production_pgvector.json](./trec_ct_2021_production_pgvect
 
 1. **Why naive `ts_rank_cd` / `ts_rank` failed on 375,580 trials:** Initial 47-term OR queries matched `194,491 / 375,580` rows via GIN, causing `ts_rank_cd(32)` cover-density scoring to take `13.76s–67s+` per query, while `ts_rank` lacked IDF weighting (`0.1110` norm=32 / `0.1718` norm=1 dev lexical `nDCG@10`, pulling hybrid to `0.3076`/`0.3432` — below `dense` `0.3514`).
 2. **Isolation on dev (`n = 30`):** In-memory `bm25_dedup_stop` scores `0.4354` `nDCG@10` with full text vs `0.3537` when `eligibility_text` is excluded (`-0.0817` `nDCG@10` due to Alembic `0009`'s trigger indexing only `title, condition, brief_summary, phase, status`). Adding `pg_stats.most_common_elems` common-term pruning, a `DF_CAP=3000` bounded GIN probe for top-18 non-numeric rare lexemes, and pure-Postgres `unnest(search_vector)` BM25 raised dev hybrid to `0.3980` (`R@100 = 0.2228`) at `529.6ms` median lexical time, explaining the remaining `-0.0536` gap vs in-memory `hybrid_rrf_dedup_stop` on test.
+
+---
+
+## 13. Dev-Selected MedCPT Cross-Encoder Cutoff (`trec_ct_2021`, Harness)
+
+Source: [trec_ct_2021_medcpt_cross_dev_selection.json](./trec_ct_2021_medcpt_cross_dev_selection.json) (cache-only exact top-100 permutation prefixes; **in-memory harness**, not production SQL path). Earlier Section 11 noted `k = 30` as peak on the `test` split; selecting `k` strictly on the `30` `dev` topics (`maximize dev nDCG@10`, tie-break: smaller `k`) picks **`k = 20`**.
+
+| Cutoff `k` | Est. CPU `s/query` (`2.66 pairs/s`) | **Dev `nDCG@10` (`n=30`, selection)** | Dev `P@10` | **Test `nDCG@10` (`n=45`)** | Paired Test Diff vs Stage-1 (`0.4768`) | Selection Role |
+|---|---|---|---|---|---|---|
+| Stage-1 (`hybrid_rrf_dedup_stop`) | — | 0.4623 `[0.3774, 0.5439]` | 0.2667 | 0.4768 `[0.4187, 0.5433]` | — | Dev & Test baseline |
+| `k = 10` | 3.76s | 0.4586 `[0.3733, 0.5405]` | 0.2667 | 0.4869 `[0.4291, 0.5481]` | `+0.0101` `[-0.0084, +0.0263]`, `p = 0.2567` | Dev candidate (Test curve *not used for selection*) |
+| **`k = 20` (`dev-selected`)** | **7.52s** | **0.4748** `[0.3778, 0.5647]` | 0.3033 | **0.5471** `[0.4886, 0.6035]` | **`+0.0702`** `[+0.0339, +0.1094]`, **`p = 0.001`** | **Selected on Dev** (`All-75`: `0.5181`, `P@10`: `0.3267`) |
+| `k = 30` | 11.28s | 0.4527 `[0.3653, 0.5355]` | 0.2933 | 0.5566 `[0.5034, 0.6105]` | `+0.0798` `[+0.0412, +0.1177]`, `p = 0.001` | Earlier Section 11 test-selected pick (Test curve *not used for selection*) |
+| `k = 50` | 18.80s | 0.4745 `[0.3818, 0.5640]` | **0.3300** | 0.5311 `[0.4755, 0.5886]` | `+0.0543` `[+0.0143, +0.0921]`, `p = 0.007` | Dev candidate (Test curve *not used for selection*) |
+| `k = 100` | 37.59s | 0.4651 `[0.3788, 0.5560]` | **0.3300** | 0.5238 `[0.4688, 0.5833]` | `+0.0470` `[+0.0069, +0.0844]`, `p = 0.019` | Dev candidate (Test curve *not used for selection*) |
+
+---
+
+## 14. Stage-2 Continuous Score Ranking AUROC (`gemini:gemini-2.5-flash`, Harness Cache)
+
+Source: [stage2_auroc_ranking.json](./stage2_auroc_ranking.json) (exact Mann-Whitney AUROC awarding `0.5` credit to ties, `1,000`-resample bootstrap 95% CIs, balanced `Eligible` vs `Not Eligible` pairs from Stage-2 cache; `confidence` populated on `150/150` TREC and `100/100` SIGIR pairs).
+
+| Dataset (`n` pairs) | Tier-Only AUROC (`Elig > Poss > NotElig`, 95% CI) | Tier + Confidence AUROC (95% CI) | Tier + Signed Confidence AUROC (95% CI) | Predicted Tier Counts (`Elig / NotElig`) |
+|---|---|---|---|---|
+| `trec_ct_2021` (`150`: `75 / 75`) | 0.7173 `[0.6558, 0.7764]` | **0.9024** `[0.8479, 0.9470]` | **0.9031** `[0.8491, 0.9473]` | `Elig`: `3 / 0`, `Poss`: `68 / 40`, `NotElig`: `4 / 35` |
+| `sigir_2016` (`100`: `50 / 50`) | 0.7168 `[0.6416, 0.7880]` | **0.8534** `[0.7676, 0.9241]` | **0.8534** `[0.7676, 0.9241]` | `Elig`: `3 / 0`, `Poss`: `45 / 28`, `NotElig`: `2 / 22` |
+
+Because discrete verdict accuracy is dominated by conservative `Possibly Eligible` abstentions (`72.0%`–`78.7%`), using the structured `confidence` field as a within-tier continuous ranking score raises `Eligible` vs `Not Eligible` discrimination from `0.717` to **`0.9031`** (TREC 2021) and **`0.8534`** (SIGIR 2016).
+
+---
+
+## 15. Stage-2 Prompt Calibration Experiment (`dev`, Harness — Blocked by Gemini Daily Quota)
+
+Sources: [calibrated_prompt.py](../../evaluation/benchmarks/calibrated_prompt.py) (`stage2_calibrated_v1`, eval-only; production `TRIAL_MATCHING_PROMPT` unchanged) and [stage2_prompt_calibration.json](./stage2_prompt_calibration.json).
+
+- **Completed Dev Arm — `trec_ct_2021` Baseline (`n = 90`, `45 Elig / 45 NotElig`):** `90/90` cached (`90` live calls, `10` retries: `429: 9`, `5xx: 1`, `timeout: 0`, `transport: 0`; `471,603` input / `39,271` output tokens; includes 1 validator fallback from Pydantic `string_too_long` on `reasoning`). Decided accuracy: **`0.9130`** `[0.7826, 1.0000]`, Macro-F1: `0.8083` `[0.4651, 1.0000]`, Overall exact accuracy: `0.2333`, Abstention rate: `0.7444` (`67/90`: `42` on `Eligible`, `25` on `Not Eligible`; Wilson 95% CI `[0.6456, 0.8233]`), False-positive `Eligible` on `Not Eligible`: **`1/45`** (`0.0222`, Wilson 95% CI `[0.0039, 0.1157]`), Grade-1 excluded recall as `Not Eligible`: `2/8` (`0.2500`, `[0.0715, 0.5907]`). Confusion matrix (`Elig / Poss / NotElig`): `Eligible -> [2, 42, 1]`, `Not Eligible -> [1, 25, 19]`.
+- **Blocker:** `trec_ct_2021` dev variant completed `3/90` pairs before hitting Gemini Free Tier daily quota (`429 RESOURCE_EXHAUSTED`, metric `generativelanguage.googleapis.com/generate_content_free_tier_requests`, `limit: 500`, `retryDelay: 3936s`). Consequently, `trec_ct_2021 dev variant` (`87` remaining), `sigir_2016 dev baseline/variant` (`90 + 90`), and the gated `test-150` variant runs remain **BLOCKED** pending quota reset.
+
+---
+
+## 16. Production vs Harness Embedding Ingestion Fidelity (`trec_ct_2021`, `2,000`-Trial Sample)
+
+Sources: [production_vs_harness_embedding_fidelity.json](./production_vs_harness_embedding_fidelity.json) and [RETRIEVAL_DESIGN.md](../../docs/RETRIEVAL_DESIGN.md).
+
+Comparing `2,000` randomly sampled TREC CT 2021 trials (`seed = 42`, `all-MiniLM-L6-v2`) embedded via production [trial_service.py](../../services/ai-service/app/services/trial_service.py#L68-L104) (`TrialService._build_trial_embedding_text`) against cached harness vectors from `BenchmarkTrial.full_text()` yields cosine similarity **`mean = 0.9882`**, `std = 0.0116`, `p5 = 0.9764`, `p50 = 0.9906`, `p95 = 0.9957`, `min = 0.7270`, `max = 0.9979`. Note that `1,089` `(title, condition, phase)` key collisions exist across the `375,580` trials (harmless under unique UUID primary keys in production PostgreSQL).
+
+---
+
+## 17. HNSW Index Scaling, Filtered Query Trap, and Production Latency/Quality (`pgvector 0.8.5`)
+
+Sources: [trec_ct_2021_hnsw_benchmark.json](./trec_ct_2021_hnsw_benchmark.json), Alembic [0010_add_hnsw_trial_embeddings.py](../../services/ai-service/alembic/versions/0010_add_hnsw_trial_embeddings.py), [matching_repository.py](../../services/ai-service/app/repositories/matching_repository.py), and [settings.py](../../services/ai-service/app/config/settings.py) (`HNSW_M=16`, `HNSW_EF_CONSTRUCTION=64`, `HNSW_EF_SEARCH=40`; defaults preserved).
+
+### Corpus Scaling (`m = 16`, `ef_construction = 64`, `maintenance_work_mem = 1GB`, `LIMIT 100`)
+
+| Corpus Size | Build Time | Index Size | Exact `p50 / p95` | `ef=20` `p50` (`R@10 / R@100`) | `ef=40` `p50` (`R@10 / R@100`, `min_rows`) | `ef=100` `p50` (`R@10 / R@100`, `min_rows`) | `ef=200` `p50` (`R@10 / R@100`) |
+|---|---|---|---|---|---|---|---|
+| `10,000` | 18.91s | 20 MB | 6.13ms / 8.65ms | 1.31ms (`0.9000 / 0.2007`) | 1.78ms (`0.9400 / 0.3996`, `40`) | 2.40ms (`0.9933 / 0.9420`, `100`) | 4.55ms (`0.9973 / 0.9792`) |
+| `50,000` | 24.31s | 98 MB | 24.24ms / 31.90ms | 1.32ms (`0.9213 / 0.2003`) | 1.83ms (`0.9560 / 0.4003`, `40`) | 2.84ms (`0.9867 / 0.9413`, `100`) | 3.55ms (`0.9973 / 0.9763`) |
+| `200,000` | 68.86s | 390 MB | 63.88ms / 78.17ms | 2.59ms (`0.8667 / 0.1975`) | 3.23ms (`0.9067 / 0.3943`, `40`) | 5.50ms (`0.9800 / 0.9168`, `100`) | 9.08ms (`0.9933 / 0.9619`) |
+| **`375,580`** | **125.27s** | **733 MB** | **134.04ms / 164.08ms** | 2.98ms (`0.8413 / 0.1991`) | 4.15ms (`0.9173 / 0.3999`, `40`) | 7.69ms (`0.9680 / 0.9080`, `100`) | 10.29ms (`0.9853 / 0.9551`) |
+
+- **`ef_search` vs `LIMIT 100` finding:** Under `hnsw.iterative_scan = off`, HNSW returns at most `ef_search` candidates, truncating `LIMIT 100` to `20`/`40` rows at `ef=20`/`ef=40` (`Recall@100` capped at `~0.20`/`~0.40` vs exact); setting `ef_search >= 100` restores full `100`-row results (`Recall@100 = 0.9080` at `ef=100`, `7.69ms`).
+
+### 5-Hospital Filtered Query Trap (`375,580` Trials Partitioned `40/30/18/10/2%`)
+
+Tested on the smallest (`HOSP_02`: `2%` = `7,510` rows) and largest (`HOSP_40`: `40%` = `150,240` rows) partitions with `ef_search = 40`, `LIMIT 100` (`SIMILARITY_THRESHOLD` join pattern):
+
+| Partition | Exact Filtered `p50 / p95` | `natural_planner` (`iter_off`) | `hnsw_forced` (`iter_off`) | `hnsw_forced` (`strict_order`) | `hnsw_forced` (`relaxed_order`) |
+|---|---|---|---|---|---|
+| **`HOSP_02` (`2%`, `7,510` rows)** | 266.03ms / 352.56ms | 5.53ms (`R@10=0.0973`, `R@100=0.0097`, **`mean_rows=0.97`**) | 4.96ms (`R@10=0.0973`, `R@100=0.0097`, **`mean_rows=0.97`**) | 205.42ms (`R@10=0.8627`, `R@100=0.8553`, `100` rows) | 177.30ms (`R@10=0.9360`, `R@100=0.8968`, `100` rows) |
+| **`HOSP_40` (`40%`, `150,240` rows)** | 349.32ms / 533.64ms | 5.59ms (`R@10=0.8867`, `R@100=0.1572`, `mean_rows=15.72`) | 5.38ms (`R@10=0.8867`, `R@100=0.1572`, `mean_rows=15.72`) | 22.74ms (`R@10=0.8880`, `R@100=0.8451`, `100` rows) | 18.36ms (`R@10=0.8920`, `R@100=0.9279`, `100` rows) |
+
+PostgreSQL chose the HNSW `Nested Loop` in `natural_planner` even at `2%` selectivity (`HOSP_02`), returning `0.97` rows on average (`0` rows on some queries) when `hnsw.iterative_scan` was off; enabling pgvector `0.8.5` `hnsw.iterative_scan = relaxed_order` restored `100` rows with `0.9360` `R@10` (`HOSP_02`) and `0.9279` `R@100` (`HOSP_40`).
+
+### Production `MatchingService` Held-Out Test Evaluation With HNSW (`n = 45`, `375,580` Trials)
+
+| Production Config (`MatchingService(limit=100)`) | `nDCG@10` (`95% CI`) | `P@10` | `Recall@100` (`95% CI`) | `MRR` | Latency `p50 / p95` | Paired `nDCG@10` Diff vs Exact Counterpart |
+|---|---|---|---|---|---|---|
+| Exact `pgvector_dense` *(Sec. 12)* | 0.3657 `[0.3069, 0.4224]` | 0.2356 | 0.2162 `[0.1613, 0.2702]` | 0.4813 | 965.06ms / 1062.65ms | — |
+| **`hnsw_dense_ef40`** | 0.3563 `[0.2943, 0.4189]` | 0.2244 | 0.1275 `[0.0871, 0.1684]` | 0.4780 | **187.00ms** / 644.68ms | `-0.0095` `[-0.0304, +0.0068]`, `p = 0.3167` |
+| **`hnsw_dense_ef100`** | 0.3599 `[0.3005, 0.4182]` | 0.2244 | **0.2168** `[0.1601, 0.2711]` | 0.4815 | **168.76ms / 225.19ms** | `-0.0058` `[-0.0204, +0.0039]`, `p = 0.3746` |
+| Exact `pgvector_hybrid` *(Sec. 12)* | 0.4232 `[0.3567, 0.4890]` | 0.2711 | 0.2447 `[0.1819, 0.3070]` | 0.5346 | 1740.28ms / 2114.32ms | — |
+| **`hnsw_hybrid_ef40`** | 0.4176 `[0.3525, 0.4828]` | **0.2778** | 0.2398 `[0.1736, 0.3066]` | 0.5186 | **916.46ms** / 1245.47ms | `-0.0056` `[-0.0330, +0.0167]`, `p = 0.6823` (`+0.0614` vs HNSW dense, `p=0.016`) |
+| **`hnsw_hybrid_ef100`** | **0.4218** `[0.3562, 0.4873]` | 0.2733 | **0.2431** `[0.1794, 0.3060]` | 0.5295 | **892.00ms** / 1177.34ms | `-0.0014` `[-0.0278, +0.0185]`, `p = 0.8961` (`+0.0618` vs HNSW dense, `p=0.015`) |
+
