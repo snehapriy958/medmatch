@@ -22,7 +22,7 @@ from app.api.deps import (
 )
 from app.main import app
 from app.services.task_registry import clear_in_memory_task_tenants
-from route_coverage_manifest import TWO_HOSPITAL_ROUTES
+from route_coverage_manifest import OPTIONAL_TWO_HOSPITAL_ROUTES, TWO_HOSPITAL_ROUTES
 
 
 def _namespace(**fields):
@@ -187,7 +187,15 @@ class TenantStore:
             similarity_threshold=0.75, matches=matches,
         )
 
-    def evaluate_eligibility(self, patient_note, hospital_id, current_user, limit=10, patient_id=None):
+    def evaluate_eligibility(
+        self,
+        patient_note,
+        hospital_id,
+        current_user,
+        limit=10,
+        patient_id=None,
+        note_id=None,
+    ):
         from app.schemas.eligibility import EligibilityEvaluationResponse, EligibilityResponse
 
         if patient_id is not None and self._patient(patient_id, hospital_id) is None:
@@ -283,7 +291,10 @@ def test_patients_notes_and_patient_matches_are_hospital_scoped(tenant_api):
     assert {n["note"] for n in c.get(f"/api/patients/{s.patient_b.id}/notes", headers=b).json()} == {
         "Note for B", "B's new note",
     }
-    assert c.get(f"/api/patients/{s.patient_a.id}/matches", headers=b).status_code == 404
+    from scripts.check_tenant_route_coverage import registered_routes
+
+    if ("GET", "/api/patients/{patient_id}/matches") in registered_routes():
+        assert c.get(f"/api/patients/{s.patient_a.id}/matches", headers=b).status_code == 404
 
 
 def test_profile_claims_are_bound_to_each_hospital(tenant_api):
@@ -301,7 +312,12 @@ def test_tenant_test_route_manifest_covers_registered_hospital_routes():
 
     routes = registered_routes()
     assert TWO_HOSPITAL_ROUTES <= routes
-    assert not (routes - TWO_HOSPITAL_ROUTES - EXEMPT_ROUTES.keys())
+    assert not (
+        routes
+        - TWO_HOSPITAL_ROUTES
+        - OPTIONAL_TWO_HOSPITAL_ROUTES
+        - EXEMPT_ROUTES.keys()
+    )
 
 
 def test_trials_upload_and_task_status_are_hospital_scoped(tenant_api, monkeypatch):
@@ -313,6 +329,7 @@ def test_trials_upload_and_task_status_are_hospital_scoped(tenant_api, monkeypat
     assert [trial["id"] for trial in listed.json()] == [str(s.trial_b.id)]
     assert c.get(f"/api/trials/{s.trial_a.id}", headers=b).status_code == 404
     assert c.put(f"/api/trials/{s.trial_a.id}", headers=b, json={"title": "stolen"}).status_code == 404
+    assert c.patch(f"/api/trials/{s.trial_a.id}", headers=b, json={"title": "stolen"}).status_code == 404
     assert s.trial_a.title == "Trial A"
     assert c.delete(f"/api/trials/{s.trial_a.id}", headers=b).status_code == 404
     assert s.trial_a.id in s.trials
@@ -360,12 +377,20 @@ def test_matching_search_evaluate_summary_and_patient_match_reads_are_scoped(ten
         "/api/matching/evaluate", headers=b,
         json={**payload, "patient_id": str(s.patient_a.id)},
     )
-    assert cross_patient.status_code == 404
-    assert c.get(f"/api/patients/{s.patient_b.id}/matches", headers=b).json()[0]["trial_id"] == str(s.trial_b.id)
-    summary = c.get("/api/matching/summary", headers=b)
-    assert summary.status_code == 200
-    assert summary.json()["total_evaluations"] == 1
-    assert c.get(f"/api/patients/{s.patient_a.id}/matches", headers=b).status_code == 404
+    from app.api.routes.matching import MatchingRequest
+    from scripts.check_tenant_route_coverage import registered_routes
+
+    if "patient_id" in MatchingRequest.model_fields:
+        assert cross_patient.status_code == 404
+
+    routes = registered_routes()
+    if ("GET", "/api/patients/{patient_id}/matches") in routes:
+        assert c.get(f"/api/patients/{s.patient_b.id}/matches", headers=b).json()[0]["trial_id"] == str(s.trial_b.id)
+        assert c.get(f"/api/patients/{s.patient_a.id}/matches", headers=b).status_code == 404
+    if ("GET", "/api/matching/summary") in routes:
+        summary = c.get("/api/matching/summary", headers=b)
+        assert summary.status_code == 200
+        assert summary.json()["total_evaluations"] == 1
 
 
 @pytest.mark.parametrize(

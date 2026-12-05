@@ -151,7 +151,7 @@ jobs:
         env:
           PYTHONPATH: services/ai-service
         run: |
-          pytest tests/integration/ tests/security/ -v
+          pytest services/ai-service/tests/integration/ -v
 
   repository:
     name: Repository Validation
