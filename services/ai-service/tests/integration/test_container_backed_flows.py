@@ -101,7 +101,7 @@ def test_redis_task_ownership_metadata_round_trips(services, monkeypatch):
     from app.cache.redis import RedisClient
     from app.services.task_registry import clear_in_memory_task_tenants, get_task_tenant, record_task_tenant
 
-    client = redis_container.get_client()
+    client = redis_container.get_client(decode_responses=True)
     monkeypatch.setattr(RedisClient, "get_client", staticmethod(lambda: client))
     monkeypatch.setattr("app.services.task_registry.settings.ENVIRONMENT", "production")
     clear_in_memory_task_tenants()
