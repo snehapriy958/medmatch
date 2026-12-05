@@ -93,7 +93,7 @@ Every ablation isolates exactly one architectural component while holding all ot
 
 ## 4. Empirical Safeguard Declaration
 
-Every ablation result produced by [`scripts/ablation_runner.py`](file:///C:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/ablation_runner.py) embeds the following invariants:
+Every ablation result produced by [`scripts/ablation_runner.py`](../../scripts/ablation_runner.py) embeds the following invariants:
 - `is_development_fixture_observation_only = True`
 - `empirical_superiority_claim_permitted = False`
 - No p-values or significance claims are generated.

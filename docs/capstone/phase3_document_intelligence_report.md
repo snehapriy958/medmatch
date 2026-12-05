@@ -17,38 +17,38 @@ Phase 3 established the core clinical trial document intelligence architecture r
 ### Core Deliverables Created in Phase 3
 
 1. **Pipeline Audit Documentation:**
-   - [`docs/capstone/phase3_document_pipeline_audit.md`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/phase3_document_pipeline_audit.md): Complete audit of existing PDF ingestion, Gemini extraction, Celery tasks, text cleaner, database persistence, and gap analysis.
+   - [`docs/capstone/phase3_document_pipeline_audit.md`](phase3_document_pipeline_audit.md): Complete audit of existing PDF ingestion, Gemini extraction, Celery tasks, text cleaner, database persistence, and gap analysis.
 2. **Canonical Document Intelligence Schemas:**
-   - [`scripts/document_schema.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/document_schema.py): Pydantic v2 schemas defining `TrialDocument`, `TrialSection`, `TrialCriterion`, `CriterionProvenance`, `AtomicConstraint`, `SectionType`, `CriterionDomain`, `CriterionOperator`, `LogicalRelation`, and `DocumentExtractionContract`.
+   - [`scripts/document_schema.py`](../../scripts/document_schema.py): Pydantic v2 schemas defining `TrialDocument`, `TrialSection`, `TrialCriterion`, `CriterionProvenance`, `AtomicConstraint`, `SectionType`, `CriterionDomain`, `CriterionOperator`, `LogicalRelation`, and `DocumentExtractionContract`.
 3. **Atomic Criterion Representation Specification:**
-   - [`docs/capstone/criterion_representation_specification.md`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/criterion_representation_specification.md): Formal definition of clinical atomicity, multi-intent decomposition rules, compound relations, and strict safety criteria where automatic decomposition is blocked.
+   - [`docs/capstone/criterion_representation_specification.md`](criterion_representation_specification.md): Formal definition of clinical atomicity, multi-intent decomposition rules, compound relations, and strict safety criteria where automatic decomposition is blocked.
 4. **Deterministic Section Normalizer & Classifier:**
-   - [`scripts/section_normalizer.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/section_normalizer.py): Regex-driven taxonomic section classifier and raw eligibility narrative segmenter with offset preservation.
+   - [`scripts/section_normalizer.py`](../../scripts/section_normalizer.py): Regex-driven taxonomic section classifier and raw eligibility narrative segmenter with offset preservation.
 5. **Document Provenance Specification:**
-   - [`docs/capstone/document_provenance_specification.md`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/document_provenance_specification.md): Traceability specification establishing how MedMatch answers "Where exactly did this criterion come from?", handling multi-page protocols and unlocatable OCR offsets without fabrication.
+   - [`docs/capstone/document_provenance_specification.md`](document_provenance_specification.md): Traceability specification establishing how MedMatch answers "Where exactly did this criterion come from?", handling multi-page protocols and unlocatable OCR offsets without fabrication.
 6. **Deterministic Extraction Validator:**
-   - [`scripts/validate_document_extraction.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/validate_document_extraction.py): Programmatic and CLI validator checking for duplicate IDs, missing IDs, orphan sections, invalid character offsets, polarity mismatches, unsupported operators, and invalid ranges.
+   - [`scripts/validate_document_extraction.py`](../../scripts/validate_document_extraction.py): Programmatic and CLI validator checking for duplicate IDs, missing IDs, orphan sections, invalid character offsets, polarity mismatches, unsupported operators, and invalid ranges.
 7. **Phase 3 Controlled Development Fixture:**
-   - [`data/fixtures/phase3/README.md`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/data/fixtures/phase3/README.md)
-   - [`data/fixtures/phase3/trial_document_fixture.json`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/data/fixtures/phase3/trial_document_fixture.json)
-   - [`data/fixtures/phase3/document_extraction_contract.json`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/data/fixtures/phase3/document_extraction_contract.json)
-   - [`data/fixtures/phase3/build_fixture.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/data/fixtures/phase3/build_fixture.py)
+   - [`data/fixtures/phase3/README.md`](../../data/fixtures/phase3/README.md)
+   - [`data/fixtures/phase3/trial_document_fixture.json`](../../data/fixtures/phase3/trial_document_fixture.json)
+   - [`data/fixtures/phase3/document_extraction_contract.json`](../../data/fixtures/phase3/document_extraction_contract.json)
+   - [`data/fixtures/phase3/build_fixture.py`](../../data/fixtures/phase3/build_fixture.py)
 8. **Automated Test Suite (45 New Tests):**
-   - [`tests/document_intelligence/test_document_schema.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/tests/document_intelligence/test_document_schema.py)
-   - [`tests/document_intelligence/test_section_normalization.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/tests/document_intelligence/test_section_normalization.py)
-   - [`tests/document_intelligence/test_atomic_criterion.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/tests/document_intelligence/test_atomic_criterion.py)
-   - [`tests/document_intelligence/test_provenance.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/tests/document_intelligence/test_provenance.py)
-   - [`tests/document_intelligence/test_extraction_validator.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/tests/document_intelligence/test_extraction_validator.py)
+   - [`tests/document_intelligence/test_document_schema.py`](../../tests/document_intelligence/test_document_schema.py)
+   - [`tests/document_intelligence/test_section_normalization.py`](../../tests/document_intelligence/test_section_normalization.py)
+   - [`tests/document_intelligence/test_atomic_criterion.py`](../../tests/document_intelligence/test_atomic_criterion.py)
+   - [`tests/document_intelligence/test_provenance.py`](../../tests/document_intelligence/test_provenance.py)
+   - [`tests/document_intelligence/test_extraction_validator.py`](../../tests/document_intelligence/test_extraction_validator.py)
 9. **Evaluation Design & Metrics Specification:**
-   - [`docs/capstone/document_extraction_evaluation.md`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/document_extraction_evaluation.md): Formal design distinguishing implemented validation from future empirical evaluation, specifying section F1, criterion F1, atomicity accuracy, and span overlap metrics.
+   - [`docs/capstone/document_extraction_evaluation.md`](document_extraction_evaluation.md): Formal design distinguishing implemented validation from future empirical evaluation, specifying section F1, criterion F1, atomicity accuracy, and span overlap metrics.
 10. **Error Taxonomy:**
-    - [`docs/capstone/document_extraction_error_taxonomy.md`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/document_extraction_error_taxonomy.md): 4-tier failure catalog covering parsing, segmentation, polarity, omission, hallucination, and provenance loss.
+    - [`docs/capstone/document_extraction_error_taxonomy.md`](document_extraction_error_taxonomy.md): 4-tier failure catalog covering parsing, segmentation, polarity, omission, hallucination, and provenance loss.
 
 ---
 
 ## 2. Ingestion Pipeline Audit Findings & Baseline
 
-The audit ([`docs/capstone/phase3_document_pipeline_audit.md`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/phase3_document_pipeline_audit.md)) revealed critical provenance bottlenecks in the existing production implementation:
+The audit ([`docs/capstone/phase3_document_pipeline_audit.md`](phase3_document_pipeline_audit.md)) revealed critical provenance bottlenecks in the existing production implementation:
 1. **Loss of Document Geometry:** `PDFService.extract_text()` concatenated all pages into a single flat string (`"\n".join(pages)`), discarding page numbers, coordinates, and bounding boxes.
 2. **Destructive Text Cleaning:** `TextCleaner.clean()` regex stripped `^page\s+\d+$` lines, permanently erasing pagination indicators from the text buffer.
 3. **Flat String Criteria Model:** `TrialExtraction` schema output `inclusion_criteria: list[str]` and `exclusion_criteria: list[str]`. Criteria were unstructured sentences with zero provenance (no page, section, offsets, domain, or atomic decomposition).
@@ -129,7 +129,7 @@ classDiagram
 
 ## 4. Controlled Development Fixture Scenarios
 
-The Phase 3 development fixture ([`data/fixtures/phase3/trial_document_fixture.json`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/data/fixtures/phase3/trial_document_fixture.json)) covers 10 canonical document extraction patterns:
+The Phase 3 development fixture ([`data/fixtures/phase3/trial_document_fixture.json`](../../data/fixtures/phase3/trial_document_fixture.json)) covers 10 canonical document extraction patterns:
 
 1. **Normal Inclusion Criterion:** Histologically confirmed Stage IV non-small cell lung cancer (`NCT02484404_INC_001`).
 2. **Normal Exclusion Criterion:** Untreated or symptomatic central nervous system metastases (`NCT02484404_EXC_001`).

@@ -10,7 +10,7 @@ The goal is **not** to make the model artificially more confident or autonomous.
 
 ## 2. Audit Findings
 
-Documented in [`docs/capstone/phase9_uncertainty_audit.md`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/phase9_uncertainty_audit.md):
+Documented in [`docs/capstone/phase9_uncertainty_audit.md`](phase9_uncertainty_audit.md):
 
 1. **Patient Fact Uncertainty (Phase 4)**: Captured via `ClinicalFact` uncertainty and assertion enums. Phase 4 established the critical distinction between `NOT_MENTIONED` and negative assertions.
 2. **Retrieval Uncertainty (Phase 5)**: Captured via chunk similarity scores and rank. Low or empty chunk sets were previously returned as empty evidence without explicit uncertainty propagation.
@@ -24,7 +24,7 @@ Documented in [`docs/capstone/phase9_uncertainty_audit.md`](file:///c:/Developer
 
 All Phase 9 components are implemented as modular, research-grade software under `scripts/`:
 
-### 3.1 Canonical Uncertainty Model ([`scripts/uncertainty_schema.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/uncertainty_schema.py))
+### 3.1 Canonical Uncertainty Model ([`scripts/uncertainty_schema.py`](../../scripts/uncertainty_schema.py))
 - Strongly typed Pydantic models:
   - `UncertaintyStatus`: `RESOLVED`, `MISSING`, `CONFLICTING`, `AMBIGUOUS`, `STALE`, `LOW_CONFIDENCE`, `INSUFFICIENT_EVIDENCE`.
   - `UncertaintySeverity`: `LOW`, `MEDIUM`, `HIGH`, `CRITICAL`.
@@ -33,7 +33,7 @@ All Phase 9 components are implemented as modular, research-grade software under
   - `UncertaintyRecord`: Atomic verifiable uncertainty representation with severity-based machine decision constraints.
   - `UncertaintyProfile`: Case-level aggregation of uncertainties with automated count recomputation.
 
-### 3.2 Human Review Decision Model ([`scripts/review_schema.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/review_schema.py))
+### 3.2 Human Review Decision Model ([`scripts/review_schema.py`](../../scripts/review_schema.py))
 - Strongly typed workflow models:
   - `ReviewStatus`: `NOT_REQUIRED`, `PENDING_REVIEW`, `IN_REVIEW`, `RESOLVED`, `ESCALATED`.
   - `ReviewerDecision`: `CONFIRM_PASS`, `CONFIRM_FAIL`, `RESOLVE_PASS`, `RESOLVE_FAIL`, `INSUFFICIENT_EVIDENCE`, `ESCALATE`.
@@ -42,31 +42,31 @@ All Phase 9 components are implemented as modular, research-grade software under
   - `HumanReviewRecord`: Complete review record preserving `original_machine_output` immutably.
   - `ReviewResolutionRequest`: Enforces that reviewer overrides (`RESOLVE_PASS`, `RESOLVE_FAIL`) strictly require supporting evidence citations.
 
-### 3.3 Review-Routing Policy ([`scripts/review_policy.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/review_policy.py))
+### 3.3 Review-Routing Policy ([`scripts/review_policy.py`](../../scripts/review_policy.py))
 - Connects Phase 6 aggregation and Phase 8 grounding to Phase 9 review states:
   - Clean `ELIGIBLE`: Permitted autonomously only when all criteria PASS with zero unresolved uncertainties.
   - Clean `INELIGIBLE`: Permitted autonomously only when failure is grounded and free of conflict.
   - Intercepted to `PENDING_REVIEW` when criteria are UNKNOWN, facts missing, data ambiguous, or machine claims unsupported.
   - Escalated to `ESCALATED` on active contraindication conflicts or grounding contradictions (H6).
 
-### 3.4 Review Prioritization Engine ([`scripts/review_priority.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/review_priority.py))
+### 3.4 Review Prioritization Engine ([`scripts/review_priority.py`](../../scripts/review_priority.py))
 - Transparent, deterministic triage assigning `ROUTINE`, `PRIORITY`, or `ESCALATED` based on safety severity, contradiction presence, single gatekeeper impact, and uncertainty accumulation ($\ge 3$ unresolved).
 
-### 3.5 Conflict Resolution Policy ([`docs/capstone/phase9_conflict_resolution.md`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/phase9_conflict_resolution.md))
+### 3.5 Conflict Resolution Policy ([`docs/capstone/phase9_conflict_resolution.md`](phase9_conflict_resolution.md))
 - Formal rules governing dynamic lab recency updates versus unresolvable cross-document discordance.
 
-### 3.6 Audit Trail & Resolution Manager ([`scripts/review_audit.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/review_audit.py))
+### 3.6 Audit Trail & Resolution Manager ([`scripts/review_audit.py`](../../scripts/review_audit.py))
 - Chronological append-only lifecycle tracking: `uncertainty_detected`, `review_requested`, `review_started`, `reviewer_decision_recorded`, `review_resolved`, `review_escalated`.
 - Enforces immutability of machine reasoning and rejects reviewer overrides lacking evidence.
 
-### 3.7 Uncertainty Metrics Engine ([`scripts/uncertainty_metrics.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/uncertainty_metrics.py))
+### 3.7 Uncertainty Metrics Engine ([`scripts/uncertainty_metrics.py`](../../scripts/uncertainty_metrics.py))
 - Computes 11 formal metrics (UR, MIR, CR, AR, IER, RRR, ResR, ER, ARRR, UADR, EBRR) with zero-denominator safety.
 
-### 3.8 Experiment Harness ([`scripts/human_review_experiment.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/human_review_experiment.py))
+### 3.8 Experiment Harness ([`scripts/human_review_experiment.py`](../../scripts/human_review_experiment.py))
 - End-to-end execution harness with empirical benchmark guardrail (`has_validated_benchmark() == False`).
 
 ### 3.9 Core Safety Guardrails (12 Mandatory Invariants)
-Formalized in [`docs/capstone/phase9_error_taxonomy.md`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/phase9_error_taxonomy.md) and programmatically validated across `tests/human_review/`:
+Formalized in [`docs/capstone/phase9_error_taxonomy.md`](phase9_error_taxonomy.md) and programmatically validated across `tests/human_review/`:
 1. **Missing $\neq$ Negative**: Chart silence (`NOT_MENTIONED`) is never treated as negative evidence; yields `UNKNOWN`.
 2. **Unknown $\neq$ FAIL**: Indeterminate criteria are never collapsed into disqualifications without explicit contradictory evidence.
 3. **Unknown Must Not Silently Become PASS**: Indeterminate criteria never satisfy an inclusion or clear an exclusion.
@@ -84,7 +84,7 @@ Formalized in [`docs/capstone/phase9_error_taxonomy.md`](file:///c:/Developers/S
 
 ## 4. Synthetic Development Test Fixtures
 
-Located in [`data/fixtures/phase9/human_review_fixtures.json`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/data/fixtures/phase9/human_review_fixtures.json), with documentation in [`data/fixtures/phase9/README.md`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/data/fixtures/phase9/README.md).
+Located in [`data/fixtures/phase9/human_review_fixtures.json`](../../data/fixtures/phase9/human_review_fixtures.json), with documentation in [`data/fixtures/phase9/README.md`](../../data/fixtures/phase9/README.md).
 
 Contains **18 comprehensive test scenarios**:
 1. `case-01-complete-evidence-eligible`: Full evidence $\rightarrow$ automatic `ELIGIBLE` (`NOT_REQUIRED`).
@@ -178,15 +178,15 @@ Phase 9 terminates at the **formal uncertainty representation and human-review f
 
 | Item | Description | Status | Evidence |
 |:---|:---|:---|:---|
-| **A** | **Uncertainty Model** | **PASS** | [`scripts/uncertainty_schema.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/uncertainty_schema.py) implements 7 statuses, 4 severities, 10 types, conflict details, and profile containers. |
-| **B** | **Review Workflow Model** | **PASS** | [`scripts/review_schema.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/review_schema.py) implements review states, decisions, priority, and resolution request contracts. |
-| **C** | **Routing Policy** | **PASS** | [`scripts/review_policy.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/review_policy.py) connects Phase 6 and 8 outputs; permits autonomous decisions only when verified; routes uncertainty. |
-| **D** | **Review Prioritizer** | **PASS** | [`scripts/review_priority.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/review_priority.py) deterministically assigns ROUTINE, PRIORITY, ESCALATED. |
-| **E** | **Conflict Resolution** | **PASS** | [`docs/capstone/phase9_conflict_resolution.md`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docs/capstone/phase9_conflict_resolution.md) formalizes temporal recency rules and discordance handling. |
-| **F** | **Audit Trail** | **PASS** | [`scripts/review_audit.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/review_audit.py) records append-only events and preserves original machine output immutably. |
+| **A** | **Uncertainty Model** | **PASS** | [`scripts/uncertainty_schema.py`](../../scripts/uncertainty_schema.py) implements 7 statuses, 4 severities, 10 types, conflict details, and profile containers. |
+| **B** | **Review Workflow Model** | **PASS** | [`scripts/review_schema.py`](../../scripts/review_schema.py) implements review states, decisions, priority, and resolution request contracts. |
+| **C** | **Routing Policy** | **PASS** | [`scripts/review_policy.py`](../../scripts/review_policy.py) connects Phase 6 and 8 outputs; permits autonomous decisions only when verified; routes uncertainty. |
+| **D** | **Review Prioritizer** | **PASS** | [`scripts/review_priority.py`](../../scripts/review_priority.py) deterministically assigns ROUTINE, PRIORITY, ESCALATED. |
+| **E** | **Conflict Resolution** | **PASS** | [`docs/capstone/phase9_conflict_resolution.md`](phase9_conflict_resolution.md) formalizes temporal recency rules and discordance handling. |
+| **F** | **Audit Trail** | **PASS** | [`scripts/review_audit.py`](../../scripts/review_audit.py) records append-only events and preserves original machine output immutably. |
 | **G** | **Safety Guardrails** | **PASS** | 12 guardrails enforced (missing $\neq$ negative, evidence required for override, machine output preserved). |
-| **H** | **Uncertainty Metrics** | **PASS** | [`scripts/uncertainty_metrics.py`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/uncertainty_metrics.py) computes 11 formal metrics with zero-denominator safety. |
-| **I** | **Development Fixtures** | **PASS** | 18 scenarios in [`data/fixtures/phase9/human_review_fixtures.json`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/data/fixtures/phase9/human_review_fixtures.json). |
+| **H** | **Uncertainty Metrics** | **PASS** | [`scripts/uncertainty_metrics.py`](../../scripts/uncertainty_metrics.py) computes 11 formal metrics with zero-denominator safety. |
+| **I** | **Development Fixtures** | **PASS** | 18 scenarios in [`data/fixtures/phase9/human_review_fixtures.json`](../../data/fixtures/phase9/human_review_fixtures.json). |
 | **J** | **Tests** | **PASS** | 26 Phase 9 tests passing, 236 research tests passing, 45 production tests passing. |
 | **K** | **Production Isolation** | **PASS** | `git diff --stat services/` is clean; zero production imports. |
 | **L** | **Phase 10 Boundary** | **PASS** | No evidence graph UI or Phase 10 features started. Work stopped at review foundation. |

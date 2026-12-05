@@ -46,15 +46,15 @@ To evaluate grounding rigorously, we must trace where clinical data enters, wher
 ```
 
 1. **Patient Clinical Facts:**
-   - **Entry point:** [`RuleBasedEligibilityReasoner.evaluate_criterion`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/eligibility_reasoner.py#L90-L130).
-   - **Data structure:** List of dictionaries conformant to [`ClinicalFact`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/patient_schema.py#L40-L54) containing `fact_id`, `concept`, `assertion` (`PRESENT`, `ABSENT`, `UNKNOWN`), `snippet`, `start_char`, `end_char`, and optional `temporality`.
+   - **Entry point:** [`RuleBasedEligibilityReasoner.evaluate_criterion`](../../scripts/eligibility_reasoner.py#L90-L130).
+   - **Data structure:** List of dictionaries conformant to [`ClinicalFact`](../../scripts/patient_schema.py#L40-L54) containing `fact_id`, `concept`, `assertion` (`PRESENT`, `ABSENT`, `UNKNOWN`), `snippet`, `start_char`, `end_char`, and optional `temporality`.
    - **Demographics:** Passed as an auxiliary dictionary (`{"age": int, "gender": str}`).
 
 2. **Trial Criteria Definitions:**
    - **Entry point:** Passed to `evaluate_criterion` as a dictionary containing `id`, `description`, `criteria_type` (`INCLUSION` or `EXCLUSION`), and canonical text.
 
 3. **Retrieved Candidate Protocol Evidence (RAG Pathways):**
-   - **Entry point:** In [`RAGExperimentRunner.evaluate_trial`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/rag_experiment.py#L236-L327), candidate evidence originates from the Phase 5 retrieval engine (`DenseRetriever`, `HybridRRFRetriever`, `RerankingRetriever`).
+   - **Entry point:** In [`RAGExperimentRunner.evaluate_trial`](../../scripts/rag_experiment.py#L236-L327), candidate evidence originates from the Phase 5 retrieval engine (`DenseRetriever`, `HybridRRFRetriever`, `RerankingRetriever`).
    - **Data structure:** A structured dictionary containing `trial_id`, `trial_title`, `trial_summary`, `retrieval_method`, `retrieval_score`, `retrieval_rank`, and `source_reference` (`trial:{trial_id}`).
 
 ---
@@ -62,7 +62,7 @@ To evaluate grounding rigorously, we must trace where clinical data enters, wher
 ### 2.2 Provenance Binding & Citation Attachment
 
 - **Patient Citations:**
-  When a patient fact matches a criterion requirement, an [`EvidenceCitation`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/eligibility_schema.py#L50-L62) is created:
+  When a patient fact matches a criterion requirement, an [`EvidenceCitation`](../../scripts/eligibility_schema.py#L50-L62) is created:
   ```python
   EvidenceCitation(
       fact_id=fact.get("fact_id"),
@@ -79,7 +79,7 @@ To evaluate grounding rigorously, we must trace where clinical data enters, wher
   citation.source_field = f"{retrieval_method}:{source_reference}"  # e.g., "dense:trial:NCT001"
   ```
 - **Trial Pointers:**
-  Recorded in [`CriterionEvaluationRecord.trial_criterion_reference`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/eligibility_schema.py#L79) (e.g., `"trial:NCT001"`).
+  Recorded in [`CriterionEvaluationRecord.trial_criterion_reference`](../../scripts/eligibility_schema.py#L79) (e.g., `"trial:NCT001"`).
 
 ---
 
@@ -92,10 +92,10 @@ To evaluate grounding rigorously, we must trace where clinical data enters, wher
      - For RAG resolutions: `"Resolved via dense (rank=1, score=0.892): retrieved trial protocol confirms '...' satisfies requirements."`
      - For unknown/missing facts: `"No documented evidence found for criterion: 'must have failed prior platinum chemotherapy'"`.
 2. **Three-Valued Truth Determination:**
-   - Produced strictly as [`CriterionEvaluationStatus`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/eligibility_schema.py#L28-L36): `PASS`, `FAIL`, or `UNKNOWN`.
+   - Produced strictly as [`CriterionEvaluationStatus`](../../scripts/eligibility_schema.py#L28-L36): `PASS`, `FAIL`, or `UNKNOWN`.
    - Never collapsed into a binary score.
 3. **Trial-Level Deterministic Aggregation:**
-   - Handled exclusively by [`EligibilityAggregator.aggregate_trial`](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/scripts/eligibility_aggregator.py#L40-L100):
+   - Handled exclusively by [`EligibilityAggregator.aggregate_trial`](../../scripts/eligibility_aggregator.py#L40-L100):
      - At least 1 `FAIL` $\implies$ `INELIGIBLE`.
      - 0 `FAIL` and $\ge 1$ `UNKNOWN` $\implies$ `NEEDS_REVIEW`.
      - All criteria `PASS` $\implies$ `ELIGIBLE`.

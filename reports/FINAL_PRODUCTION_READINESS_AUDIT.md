@@ -105,7 +105,7 @@ To eliminate ambiguity and prevent double-counting across nested test runners:
 
 ## 3. PHASE 2 — CLINICAL MATCHING EVALUATION
 
-Detailed findings are documented in [reports/CLINICAL_MATCHING_EVALUATION.md](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/reports/CLINICAL_MATCHING_EVALUATION.md) and [research/MEDMATCH_RESEARCH_EVIDENCE.md](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/research/MEDMATCH_RESEARCH_EVIDENCE.md).
+Detailed findings are documented in [reports/CLINICAL_MATCHING_EVALUATION.md](CLINICAL_MATCHING_EVALUATION.md) and [research/MEDMATCH_RESEARCH_EVIDENCE.md](../research/MEDMATCH_RESEARCH_EVIDENCE.md).
 
 ### 3.1 Expanded Oncology Benchmark (N = 30)
 Evaluated against 6 concurrent cancer trials across 3 distinct classes:
@@ -136,7 +136,7 @@ The deterministic reasoner guarantees that high semantic similarity can **never*
 
 ## 4. PHASE 3 — SYSTEM RELIABILITY & FAULT TOLERANCE
 
-Detailed findings are documented in [reports/RELIABILITY_TEST_REPORT.md](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/reports/RELIABILITY_TEST_REPORT.md).
+Detailed findings are documented in [reports/RELIABILITY_TEST_REPORT.md](RELIABILITY_TEST_REPORT.md).
 
 - **Duplicate PDF Submissions:** Verified idempotent handling without database row collisions or locked Celery worker threads.
 - **Celery State Transitions:** Observed progression: `STARTED` -> `SUCCESS`.
@@ -149,7 +149,7 @@ Detailed findings are documented in [reports/RELIABILITY_TEST_REPORT.md](file://
 
 ## 5. PHASE 4 — SECURITY & RISK AUDIT
 
-Detailed findings are documented in [reports/SECURITY_RISK_REGISTER.md](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/reports/SECURITY_RISK_REGISTER.md).
+Detailed findings are documented in [reports/SECURITY_RISK_REGISTER.md](SECURITY_RISK_REGISTER.md).
 
 ### 5.1 Verified Security Controls
 1. **Asymmetric RS256 Authentication:** Private key isolated to Auth Service; AI Service verifies tokens strictly via public key.
@@ -168,7 +168,7 @@ Detailed findings are documented in [reports/SECURITY_RISK_REGISTER.md](file:///
 
 ## 6. PHASE 5 — RESEARCH EVIDENCE SYNTHESIS
 
-Detailed research paper and mathematical formulations are documented in [research/MEDMATCH_RESEARCH_EVIDENCE.md](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/research/MEDMATCH_RESEARCH_EVIDENCE.md).
+Detailed research paper and mathematical formulations are documented in [research/MEDMATCH_RESEARCH_EVIDENCE.md](../research/MEDMATCH_RESEARCH_EVIDENCE.md).
 
 The research document provides:
 1. Mathematical formulation of dense embedding vector search and cosine distance ranking over $d=384$ dimensional manifolds.
@@ -230,8 +230,8 @@ Inspected existing Kubernetes manifests:
 ---
 
 ## 9. DELIVERABLES INDEX
-1. [FINAL_PRODUCTION_READINESS_AUDIT.md](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/reports/FINAL_PRODUCTION_READINESS_AUDIT.md) — This master audit report.
-2. [MEDMATCH_RESEARCH_EVIDENCE.md](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/research/MEDMATCH_RESEARCH_EVIDENCE.md) — Comprehensive research paper and mathematical formulation.
-3. [CLINICAL_MATCHING_EVALUATION.md](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/reports/CLINICAL_MATCHING_EVALUATION.md) — Expanded 30-case clinical benchmark and confusion matrices.
-4. [SECURITY_RISK_REGISTER.md](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/reports/SECURITY_RISK_REGISTER.md) — Security audit matrix and SEC-01 to SEC-06 risk register.
-5. [RELIABILITY_TEST_REPORT.md](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/reports/RELIABILITY_TEST_REPORT.md) — Live staging fault injection and resilience report.
+1. [FINAL_PRODUCTION_READINESS_AUDIT.md](FINAL_PRODUCTION_READINESS_AUDIT.md) — This master audit report.
+2. [MEDMATCH_RESEARCH_EVIDENCE.md](../research/MEDMATCH_RESEARCH_EVIDENCE.md) — Comprehensive research paper and mathematical formulation.
+3. [CLINICAL_MATCHING_EVALUATION.md](CLINICAL_MATCHING_EVALUATION.md) — Expanded 30-case clinical benchmark and confusion matrices.
+4. [SECURITY_RISK_REGISTER.md](SECURITY_RISK_REGISTER.md) — Security audit matrix and SEC-01 to SEC-06 risk register.
+5. [RELIABILITY_TEST_REPORT.md](RELIABILITY_TEST_REPORT.md) — Live staging fault injection and resilience report.

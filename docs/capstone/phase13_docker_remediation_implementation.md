@@ -18,7 +18,7 @@ All changes were strictly constrained to container configurations, Dockerfiles, 
 
 ### CONT-01 — Docker Compose PostgreSQL Volume Declaration
 - **Original Finding:** `docker-compose.yml` declared the `postgres_data` volume with `external: true` alongside `name: medmatch_postgres_data`. On a fresh clone or any workstation lacking a pre-existing volume named `medmatch_postgres_data`, executing `docker compose up` crashed with a missing volume error.
-- **Implementation:** Removed `external: true` from the `postgres_data` volume block in [docker-compose.yml](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docker-compose.yml) while retaining `name: medmatch_postgres_data`.
+- **Implementation:** Removed `external: true` from the `postgres_data` volume block in [docker-compose.yml](../../docker-compose.yml) while retaining `name: medmatch_postgres_data`.
 - **Files Changed:**
   - `docker-compose.yml`
 - **Validation:**
@@ -31,7 +31,7 @@ All changes were strictly constrained to container configurations, Dockerfiles, 
 ### CONT-02 — Docker Compose Healthchecks for AI Service
 - **Original Finding:** In `docker-compose.yml`, `ai-service` lacked a healthcheck definition, while `frontend` depended on `ai-service` via `condition: service_started`. Because Uvicorn and model initialization take 5–15 seconds, Nginx reverse-proxy routed incoming requests prematurely, leading to 502 Bad Gateway responses.
 - **Implementation:**
-  1. Added a container healthcheck to `ai-service` in [docker-compose.yml](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docker-compose.yml) testing `/api/health/ready` using Python standard library `urllib.request` (avoiding external `curl`/`wget` dependencies inside `python:3.12-slim`):
+  1. Added a container healthcheck to `ai-service` in [docker-compose.yml](../../docker-compose.yml) testing `/api/health/ready` using Python standard library `urllib.request` (avoiding external `curl`/`wget` dependencies inside `python:3.12-slim`):
      ```yaml
      healthcheck:
        test:
@@ -60,7 +60,7 @@ All changes were strictly constrained to container configurations, Dockerfiles, 
 ### CONT-03 — Redundant Hugging Face Model Download in Docker Build
 - **Original Finding:** `infra/docker/ai-service.Dockerfile` executed `RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2')"` in Stage 1 and copied `/opt/huggingface` into Stage 2. However, application code in `EmbeddingModel` exclusively loads the local git-tracked model from `/app/models/all-MiniLM-L6-v2`. The remote download bloated images by ~100MB+ with unreferenced files and added network failure risk to Docker builds.
 - **Implementation:**
-  1. Removed the Stage 1 remote model download from [infra/docker/ai-service.Dockerfile](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/infra/docker/ai-service.Dockerfile).
+  1. Removed the Stage 1 remote model download from [infra/docker/ai-service.Dockerfile](../../infra/docker/ai-service.Dockerfile).
   2. Removed `COPY --from=build /opt/huggingface /opt/huggingface` from Stage 2.
   3. Aligned `HF_HOME` and `TRANSFORMERS_CACHE` environment variables in `ai-service.Dockerfile` to `/tmp/huggingface` (matching Kubernetes and Compose configurations and ensuring writeability for non-root UID 1000).
   4. Added `--no-cache-dir` to `pip install` commands in the build stage.
@@ -75,7 +75,7 @@ All changes were strictly constrained to container configurations, Dockerfiles, 
 
 ### CONT-04 — Kubernetes AI Service StartupProbe
 - **Original Finding:** In `infra/kubernetes/ai-service/deployment.yaml`, only `livenessProbe` (`initialDelaySeconds: 30`, `failureThreshold: 3`) and `readinessProbe` were defined. On throttled nodes or under cold startup, PyTorch and SentenceTransformer initialization could exceed 30–75 seconds, triggering premature container termination by kubelet before the app reached a healthy state.
-- **Implementation:** Added a dedicated `startupProbe` to [infra/kubernetes/ai-service/deployment.yaml](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/infra/kubernetes/ai-service/deployment.yaml) targeting `/api/health/live`:
+- **Implementation:** Added a dedicated `startupProbe` to [infra/kubernetes/ai-service/deployment.yaml](../../infra/kubernetes/ai-service/deployment.yaml) targeting `/api/health/live`:
   ```yaml
   startupProbe:
     httpGet:
@@ -100,8 +100,8 @@ All changes were strictly constrained to container configurations, Dockerfiles, 
 ### CONT-07 — Test Dependencies Separation
 - **Original Finding:** `services/ai-service/requirements.txt` included `pytest` and `pytest-mock`. As a result, test frameworks and test dependencies were installed into production container images, enlarging image size and expanding the attack surface.
 - **Implementation:**
-  1. Removed `pytest` and `pytest-mock` from [services/ai-service/requirements.txt](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/services/ai-service/requirements.txt).
-  2. Created [services/ai-service/requirements-dev.txt](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/services/ai-service/requirements-dev.txt):
+  1. Removed `pytest` and `pytest-mock` from [services/ai-service/requirements.txt](../../services/ai-service/requirements.txt).
+  2. Created [services/ai-service/requirements-dev.txt](../../services/ai-service/requirements-dev.txt):
      ```text
      -r requirements.txt
      pytest
@@ -124,8 +124,8 @@ All changes were strictly constrained to container configurations, Dockerfiles, 
 - **Original Finding:** `infra/docker/worker.Dockerfile` was an 80% redundant clone of `infra/docker/ai-service.Dockerfile`. Maintaining two separate Dockerfiles led to drift (e.g. `worker.Dockerfile` omitted Alembic files and initContainer dependencies), doubled CI build times, and increased storage overhead.
 - **Implementation:**
   1. Deleted duplicate `infra/docker/worker.Dockerfile`.
-  2. Updated [.github/workflows/docker-build.yaml](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/.github/workflows/docker-build.yaml) matrix entry for `worker` to build from `file: infra/docker/ai-service.Dockerfile`. This ensures GHCR continues to publish the expected image `ghcr.io/snehapriy958/medmatch-worker:latest` without breaking downstream consumers.
-  3. Updated [docker-compose.yml](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/docker-compose.yml) `celery-worker` service to build from `infra/docker/ai-service.Dockerfile` with explicit command override:
+  2. Updated [.github/workflows/docker-build.yaml](../../.github/workflows/docker-build.yaml) matrix entry for `worker` to build from `file: infra/docker/ai-service.Dockerfile`. This ensures GHCR continues to publish the expected image `ghcr.io/snehapriy958/medmatch-worker:latest` without breaking downstream consumers.
+  3. Updated [docker-compose.yml](../../docker-compose.yml) `celery-worker` service to build from `infra/docker/ai-service.Dockerfile` with explicit command override:
      ```yaml
      command:
        - celery
