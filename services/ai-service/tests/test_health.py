@@ -37,7 +37,7 @@ def test_health_endpoint_returns_json():
 
 def test_readiness_matching_migration_head_marks_database_up():
     """
-    1. Migration head matches expected (6f0604b23df6):
+    1. Migration head matches expected (0010):
        Readiness reports database check as UP.
     """
     with patch("app.api.routes.health.engine.connect") as mock_connect, \
@@ -47,7 +47,7 @@ def test_readiness_matching_migration_head_marks_database_up():
         mock_connect.return_value.__enter__.return_value = mock_conn
 
         mock_result = MagicMock()
-        mock_result.scalar_one_or_none.side_effect = ["6f0604b23df6", "0.5.1"]
+        mock_result.scalar_one_or_none.side_effect = ["0010", "0.5.1"]
         mock_conn.execute.return_value = mock_result
         mock_redis_ping.return_value = True
 
