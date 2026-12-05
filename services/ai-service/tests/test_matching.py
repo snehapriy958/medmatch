@@ -4,9 +4,11 @@ from uuid import UUID, uuid4
 import pytest
 
 from app.schemas.eligibility import (
+    CriterionVerdict,
     EligibilityResponse,
     EligibilityStatus,
 )
+from app.metrics.metrics import EVIDENCE_GROUNDING_RATE
 from app.services.matching_service import MatchingService
 
 
@@ -488,3 +490,67 @@ def test_evaluate_eligibility_returns_safe_abstention_for_missing_trial(
     assert result.confidence == 0.0
 
     assert result.trial_ids_evaluated == []
+
+def test_evidence_quotes_are_whitespace_grounded_and_fabrications_are_dropped(
+    monkeypatch,
+):
+    service, _, _, _, _, llm_service, _ = build_service()
+    note_id = uuid4()
+    note_text = "Patient reports no fever\n  or chills and no cough."
+    service.patient_note_repository = Mock()
+    service.patient_note_repository.get_by_id.return_value = Mock(
+        id=note_id,
+        patient_id=uuid4(),
+        note=note_text,
+    )
+    service.cache = Mock()
+    service.cache.get.return_value = None
+
+    monkeypatch.setattr(
+        service,
+        "_retrieve_matching_criteria",
+        Mock(return_value=[build_retrieved_criterion(TRIAL_ID_1)]),
+    )
+    monkeypatch.setattr(
+        service,
+        "_get_complete_trial_criteria",
+        Mock(return_value=[{
+            "id": str(uuid4()),
+            "trial_id": str(TRIAL_ID_1),
+            "criteria_type": "Inclusion",
+            "description": "No fever or chills.",
+        }]),
+    )
+    result = build_eligibility_result(TRIAL_ID_1)
+    result.criterion_verdicts = [
+        CriterionVerdict(
+            criterion="No fever or chills",
+            verdict="satisfied",
+            evidence_quote="no fever or chills",
+            note_id=uuid4(),
+        ),
+        CriterionVerdict(
+            criterion="No brain metastases",
+            verdict="unknown",
+            evidence_quote="No brain metastases",
+            note_id=uuid4(),
+        ),
+    ]
+    llm_service.evaluate_eligibility.return_value = [result]
+
+    response = service.evaluate_eligibility(
+        patient_note=note_text,
+        hospital_id=HOSPITAL_ID,
+        current_user=build_current_user(),
+        note_id=note_id,
+    )
+
+    grounded, fabricated = response.results[0].criterion_verdicts
+    assert grounded.grounded is True
+    assert grounded.evidence_quote == "no fever or chills"
+    assert grounded.note_id == note_id
+    assert fabricated.grounded is False
+    assert fabricated.evidence_quote is None
+    assert fabricated.note_id is None
+    service.patient_note_repository.get_by_id.assert_called_once_with(note_id, HOSPITAL_ID)
+    assert EVIDENCE_GROUNDING_RATE._value.get() == pytest.approx(0.5)

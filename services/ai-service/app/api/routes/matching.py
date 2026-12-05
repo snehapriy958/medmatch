@@ -38,6 +38,11 @@ class MatchingRequest(BaseModel):
         examples=[10],
     )
 
+    note_id: UUID | None = Field(
+        default=None,
+        description="Optional saved patient note used as the evidence source.",
+    )
+
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -122,4 +127,5 @@ def evaluate_patient_eligibility(
         hospital_id=hospital_id,
         current_user=current_user,
         limit=body.limit,
+        note_id=body.note_id,
     )

@@ -24,6 +24,7 @@ import {
 
 import StatCard from "../components/common/StatCard";
 import TableCard from "../components/common/TableCard";
+import EvidenceGrounding from "../components/matching/EvidenceGrounding";
 
 import type {
   MatchingResponse,
@@ -124,6 +125,8 @@ export default function Matching() {
 
   const [evalResult, setEvalResult] =
     useState<EligibilityEvaluationResponse | null>(null);
+  const [evaluatedNote, setEvaluatedNote] = useState("");
+  const [evaluatedNoteId, setEvaluatedNoteId] = useState("");
 
   // =========================================================
   // PATIENT / NOTE SELECTION
@@ -361,6 +364,7 @@ export default function Matching() {
     const payload = {
       patient_note: values.patient_note,
       limit: toApiLimit(values.limit),
+      ...(mode === "evaluate" && selectedNoteId ? { note_id: selectedNoteId } : {}),
     };
 
     try {
@@ -372,6 +376,8 @@ export default function Matching() {
           await evaluateEligibility(payload);
 
         setEvalResult(res);
+        setEvaluatedNote(values.patient_note);
+        setEvaluatedNoteId(selectedNoteId);
       }
     } catch (err) {
       const fallback =
@@ -661,6 +667,8 @@ export default function Matching() {
       {mode === "evaluate" && evalResult && (
         <EvaluationResults
           results={evalResult.results}
+          sourceNote={evaluatedNote}
+          sourceNoteId={evaluatedNoteId}
         />
       )}
     </div>
@@ -795,8 +803,12 @@ function SearchResults({
 
 function EvaluationResults({
   results,
+  sourceNote,
+  sourceNoteId,
 }: {
   results: EligibilityResponse[];
+  sourceNote: string;
+  sourceNoteId: string;
 }) {
   if (results.length === 0) {
     return (
@@ -836,6 +848,12 @@ function EvaluationResults({
           </span>
         </div>
       </div>
+
+      <EvidenceGrounding
+        sourceNote={sourceNote}
+        sourceNoteId={sourceNoteId}
+        verdicts={results.flatMap((result) => result.criterion_verdicts)}
+      />
 
       {/* Individual trial evaluations */}
       {results.map((result, index) => (

@@ -1,4 +1,5 @@
 import logging
+import re
 from uuid import UUID
 
 from app.cache.cache_keys import CacheKeys
@@ -6,6 +7,7 @@ from app.cache.cache_service import CacheService
 from app.config.settings import settings
 from app.metrics.metrics import (
     EMBEDDING_REQUESTS,
+    EVIDENCE_GROUNDING_RATE,
     LLM_CACHE_HITS,
     LLM_CACHE_MISSES,
     LLM_REQUESTS,
@@ -19,6 +21,7 @@ from app.metrics.metrics import (
 from app.rag.prompt_builder import PromptBuilder
 from app.repositories.hospital_repository import HospitalRepository
 from app.repositories.matching_repository import MatchingRepository
+from app.repositories.patient_note_repository import PatientNoteRepository
 from app.repositories.trial_criteria_repository import (
     TrialCriteriaRepository,
 )
@@ -173,6 +176,7 @@ class MatchingService:
         embedding_service: EmbeddingService,
         llm_service: LLMService,
         audit_service: AuditService,
+        patient_note_repository: PatientNoteRepository | None = None,
     ) -> None:
         self.repository = repository
         self.trial_criteria_repository = (
@@ -182,7 +186,60 @@ class MatchingService:
         self.embedding_service = embedding_service
         self.llm_service = llm_service
         self.audit_service = audit_service
+        self.patient_note_repository = patient_note_repository
         self.cache = CacheService()
+
+    @staticmethod
+    def _normalize_evidence_text(value: str) -> str:
+        return re.sub(r"\s+", " ", value).strip()
+
+    def _verify_source_note(
+        self,
+        *,
+        patient_note: str,
+        hospital_id: UUID,
+        note_id: UUID | None,
+    ) -> UUID | None:
+        if note_id is None or self.patient_note_repository is None:
+            return None
+        note = self.patient_note_repository.get_by_id(note_id, hospital_id)
+        if note is None:
+            return None
+        if self._normalize_evidence_text(note.note) != self._normalize_evidence_text(patient_note):
+            return None
+        return note.id
+
+    @classmethod
+    def _ground_criterion_evidence(
+        cls,
+        results: list[EligibilityResponse],
+        *,
+        patient_note: str,
+        verified_note_id: UUID | None,
+    ) -> None:
+        normalized_note = cls._normalize_evidence_text(patient_note)
+        verdict_count = 0
+        grounded_count = 0
+        for result in results:
+            for verdict in result.criterion_verdicts:
+                verdict_count += 1
+                quote = verdict.evidence_quote
+                normalized_quote = (
+                    cls._normalize_evidence_text(quote)
+                    if quote is not None
+                    else ""
+                )
+                if normalized_quote and normalized_quote in normalized_note:
+                    verdict.grounded = True
+                    verdict.note_id = verified_note_id
+                    grounded_count += 1
+                else:
+                    verdict.evidence_quote = None
+                    verdict.note_id = None
+                    verdict.grounded = False
+        EVIDENCE_GROUNDING_RATE.set(
+            grounded_count / verdict_count if verdict_count else 0.0
+        )
 
     def _log_matching_audit(
         self,
@@ -597,6 +654,7 @@ class MatchingService:
         hospital_id: UUID,
         current_user: dict,
         limit: int = 10,
+        note_id: UUID | None = None,
     ) -> EligibilityEvaluationResponse:
         """
         Evaluate patient eligibility using condition-aware semantic
@@ -619,6 +677,11 @@ class MatchingService:
                 hospital_id=hospital_id,
                 current_user=current_user,
             )
+        )
+        verified_note_id = self._verify_source_note(
+            patient_note=patient_note,
+            hospital_id=validated_hospital_id,
+            note_id=note_id,
         )
 
         MATCH_REQUESTS.inc()
@@ -753,7 +816,7 @@ class MatchingService:
                 )
 
                 cache_key = CacheKeys.llm(
-                    f"{validated_hospital_id}:{prompt}",
+                    f"{validated_hospital_id}:{verified_note_id or ''}:{prompt}",
                 )
 
                 cached_result = (
@@ -782,6 +845,11 @@ class MatchingService:
                         expected_trial_ids=(
                             expected_trial_ids
                         ),
+                    )
+                    self._ground_criterion_evidence(
+                        response.results,
+                        patient_note=patient_note,
+                        verified_note_id=verified_note_id,
                     )
 
                     for evaluation in response.results:
@@ -868,6 +936,12 @@ class MatchingService:
                             )
                         ]
                     )
+
+                self._ground_criterion_evidence(
+                    llm_results,
+                    patient_note=patient_note,
+                    verified_note_id=verified_note_id,
+                )
 
                 response = (
                     EligibilityEvaluationResponse(

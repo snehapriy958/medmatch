@@ -1,4 +1,4 @@
-from prometheus_client import Counter, Histogram
+from prometheus_client import Counter, Gauge, Histogram
 
 # ==========================================================
 # Matching Metrics
@@ -60,6 +60,11 @@ LLM_REQUESTS = Counter(
 LLM_OVERSIZE_FALLBACKS = Counter(
     "medmatch_ai_llm_oversize_fallbacks_total",
     "Per-trial Possibly Eligible fallbacks triggered by oversized LLM string fields",
+)
+
+EVIDENCE_GROUNDING_RATE = Gauge(
+    "medmatch_ai_evidence_grounding_rate",
+    "Fraction of criterion verdicts grounded in the source note for the most recent evaluation",
 )
 
 # ==========================================================

@@ -208,6 +208,11 @@ class Settings(BaseSettings):
         ),
     )
 
+    EVIDENCE_GROUNDING_PROMPT_ENABLED: bool = Field(
+        default=False,
+        description="Ask the eligibility model for criterion-level source quotes when explicitly enabled.",
+    )
+
     HNSW_M: int = Field(
         default=16,
         ge=4,

@@ -5,10 +5,20 @@
 export interface MatchingRequest {
   patient_note: string; // required, 20–10,000 chars
   limit?: number; // 1–100, backend default if omitted
+  note_id?: string; // optional saved note used to validate evidence quotes
 }
 
 // Confirmed backend enum — not a free-form string.
 export type EligibilityStatus = "Eligible" | "Not Eligible" | "Possibly Eligible";
+
+export interface CriterionVerdict {
+  criterion: string;
+  verdict: string;
+  evidence_quote?: string | null;
+  note_id?: string | null;
+  grounded: boolean;
+}
+
 
 export interface EligibilityResponse {
   eligibility: EligibilityStatus;
@@ -23,6 +33,7 @@ export interface EligibilityResponse {
   recommendation: string; // max 1500
   matched_criteria: string[]; // max 50 — legacy/backward compatibility
   failed_criteria: string[]; // max 50 — legacy/backward compatibility
+  criterion_verdicts: CriterionVerdict[];
   reasoning: string; // required, 1–3000 chars
 }
 

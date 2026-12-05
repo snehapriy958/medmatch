@@ -1,6 +1,7 @@
 from collections import defaultdict
 
 from app.prompts.trial_matching_prompt import TRIAL_MATCHING_PROMPT
+from app.config.settings import settings
 
 
 class PromptBuilder:
@@ -150,7 +151,18 @@ class PromptBuilder:
                     "for evaluation."
                 )
 
-        return TRIAL_MATCHING_PROMPT.format(
+        prompt = TRIAL_MATCHING_PROMPT.format(
             patient=patient_note.strip(),
             criteria=criteria_text.strip(),
         )
+        if settings.EVIDENCE_GROUNDING_PROMPT_ENABLED:
+            prompt += (
+                "\n\nOPTIONAL EVIDENCE METADATA: Add a criterion_verdicts array. "
+                "Each item must include criterion and verdict. Set evidence_quote "
+                "to an exact verbatim substring of the patient note that supports "
+                "the verdict, or null when no supporting quote exists. Do not "
+                "paraphrase or invent quotes. Do not provide note_id; the server "
+                "will attach the verified saved-note ID. This metadata must not "
+                "change the eligibility assessment."
+            )
+        return prompt
