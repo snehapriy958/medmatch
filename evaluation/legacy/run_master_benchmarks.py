@@ -14,19 +14,16 @@ from __future__ import annotations
 
 import json
 import math
-import os
 import sys
 import time
 from pathlib import Path
 from typing import Any, Dict, List
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "services" / "ai-service"))
 
 import jwt
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric import rsa
 
 from app.embeddings.model import EmbeddingModel
 from evaluation.evaluate_ai_pipeline import AIPipelineEvaluator, cosine_similarity
@@ -133,7 +130,7 @@ def benchmark_vector_search(corpus_size: int = 2000, queries: int = 50) -> Dict[
         t0 = time.perf_counter()
         scores = [cosine_similarity(query_vec, doc) for doc in corpus]
         # Top-5 selection
-        top5 = sorted(range(len(scores)), key=lambda i: scores[i], reverse=True)[:5]
+        sorted(range(len(scores)), key=lambda i: scores[i], reverse=True)[:5]
         t1 = time.perf_counter()
         latencies.append((t1 - t0) * 1000.0)
 
@@ -268,7 +265,7 @@ def main():
     print("MEDMATCH V2 — PRODUCTION PERFORMANCE, CAPACITY & LATENCY BENCHMARK")
     print("================================================================================")
 
-    results_dir = REPO_ROOT / "benchmarks" / "results"
+    results_dir = Path(__file__).resolve().parent / "results"
     results_dir.mkdir(parents=True, exist_ok=True)
 
     emb_results = benchmark_embeddings(iterations=30)
