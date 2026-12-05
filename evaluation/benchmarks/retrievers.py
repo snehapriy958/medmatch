@@ -21,12 +21,14 @@ if str(AI_SERVICE_DIR) not in sys.path:
     sys.path.insert(0, str(AI_SERVICE_DIR))
 
 from app.rag.query_preprocessing import (
+    EXTENDED_CLINICAL_STOPWORDS,
     preprocess_query_tokens,
 )
 from evaluation.benchmarks.models import BenchmarkTrial
 from scripts.retrieval_engine import (
     BM25Index,
     BaseRetriever,
+    ClinicalTokenizer,
     HybridRRFRetriever,
 )
 from scripts.retrieval_schema import (
@@ -34,6 +36,7 @@ from scripts.retrieval_schema import (
     RetrievalRequest,
     RetrievalResponse,
     RetrievalResult,
+    RetrievalStrategy,
 )
 
 
