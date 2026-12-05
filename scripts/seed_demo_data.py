@@ -27,7 +27,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
-from generate_demo_pdfs import TRIAL_SPECS  # noqa: E402
+from demo_catalog import generate_patient_catalog, generate_trial_catalog  # noqa: E402
 
 
 AUTH_BASE = "http://localhost:8081"
@@ -547,6 +547,8 @@ PATIENTS_TO_ENSURE = [
     },
 ]
 
+PATIENTS_TO_ENSURE.extend(generate_patient_catalog())
+
 
 def req_with_retry(
     client: httpx.Client,
@@ -728,16 +730,59 @@ def upload_pdf_and_wait(
     return False
 
 
-def ensure_trials_in_hospitals(client: httpx.Client, researcher_tokens: dict[str, str]) -> set[str]:
+def ensure_generated_trials(
+    client: httpx.Client,
+    researcher_tokens: dict[str, str],
+) -> set[str]:
+    """Create the fixed synthetic catalog via the regular trial API."""
     added_hospitals: set[str] = set()
-    # 1. For HOSP001: upload any missing demo PDFs via the real /api/trials/upload pipeline!
+    hospital_codes = ("HOSP001", "HOSP002", "FORTIS001")
+    existing_by_hospital: dict[str, set[str]] = {}
+
+    for hospital_code in hospital_codes:
+        headers = {"Authorization": f"Bearer {researcher_tokens[hospital_code]}"}
+        response = client.get(f"{AI_BASE}/api/trials", headers=headers)
+        response.raise_for_status()
+        existing_by_hospital[hospital_code] = {
+            trial["title"].strip().casefold() for trial in response.json()
+        }
+
+    for index, spec in enumerate(generate_trial_catalog()):
+        hospital_code = hospital_codes[index % len(hospital_codes)]
+        title_key = spec["title"].strip().casefold()
+        if title_key in existing_by_hospital[hospital_code]:
+            continue
+        headers = {"Authorization": f"Bearer {researcher_tokens[hospital_code]}"}
+        payload = {
+            key: spec[key]
+            for key in ("title", "brief_summary", "condition", "phase", "status")
+        }
+        payload["criteria"] = [
+            {"criteria_type": "INCLUSION", "description": item}
+            for item in spec["inclusion_criteria"]
+        ] + [
+            {"criteria_type": "EXCLUSION", "description": item}
+            for item in spec["exclusion_criteria"]
+        ]
+        response = req_with_retry(
+            client, "POST", f"{AI_BASE}/api/trials", headers=headers, json=payload
+        )
+        if response.status_code in (200, 201):
+            existing_by_hospital[hospital_code].add(title_key)
+            added_hospitals.add(hospital_code)
+        else:
+            print(f"  Synthetic trial create failed ({hospital_code}): {response.status_code} {response.text[:160]}")
+    return added_hospitals
+
+
+def ensure_trials_in_hospitals(client: httpx.Client, researcher_tokens: dict[str, str]) -> set[str]:
+    """Ensure the 27 structured demo trials and, when enabled, the existing PDFs."""
+    added_hospitals = ensure_generated_trials(client, researcher_tokens)
     h1_headers = {"Authorization": f"Bearer {researcher_tokens['HOSP001']}"}
     existing_h1 = {
-        t["title"].strip().lower()
-        for t in client.get(f"{AI_BASE}/api/trials", headers=h1_headers).json()
+        trial["title"].strip().casefold()
+        for trial in client.get(f"{AI_BASE}/api/trials", headers=h1_headers).json()
     }
-    print(f"HOSP001 currently has {len(existing_h1)} trials")
-
     pdf_checks = [
         ("trial_A_NCT02484404_osimertinib_demo.pdf", ["osimertinib", "flaura", "nct02484404"]),
         ("trial_B_KRAS_G12C_sotorasib_demo.pdf", ["sotorasib", "kras g12c"]),
@@ -753,10 +798,8 @@ def ensure_trials_in_hospitals(client: httpx.Client, researcher_tokens: dict[str
         ("trial_L_T2DM_tirzepatide_cardiorenal_demo.pdf", ["cardiorenal outcomes", "gip/glp-1", "tirzepatide"]),
         ("trial_M_HTN_baxdrostat_demo.pdf", ["baxdrostat", "aldosterone synthase"]),
     ]
-
     for filename, hints in pdf_checks:
-        already = any(any(h in title for h in hints) for title in existing_h1)
-        if already:
+        if any(any(hint in title for hint in hints) for title in existing_h1):
             continue
         pdf_path = PDF_DIR / filename
         if not pdf_path.exists():
@@ -765,55 +808,14 @@ def ensure_trials_in_hospitals(client: httpx.Client, researcher_tokens: dict[str
         print(f"Uploading {filename} to HOSP001 via Celery pipeline...")
         if upload_pdf_and_wait(client, h1_headers, pdf_path):
             added_hospitals.add("HOSP001")
-        time.sleep(13.0)  # respect 5/minute upload rate limit cleanly
-
-    # 2. For secondary hospitals (HOSP002, FORTIS001, MAYO001): ensure multi-specialty trials with structured criteria
-    all_structured_specs = BASE_ABC_TRIALS + TRIAL_SPECS
-    for hosp_code in ("HOSP002", "FORTIS001", "MAYO001"):
-        headers = {"Authorization": f"Bearer {researcher_tokens[hosp_code]}"}
-        existing_titles = {
-            t["title"].strip().lower()
-            for t in client.get(f"{AI_BASE}/api/trials", headers=headers).json()
-        }
-        created_count = 0
-        for spec in all_structured_specs:
-            title_l = spec["title"].strip().lower()
-            short_hint = spec["title"][:24].lower()
-            if title_l in existing_titles or any(short_hint in et for et in existing_titles):
-                continue
-            criteria_payload = [
-                {"criteria_type": "INCLUSION", "description": text} for text in spec["inclusion"]
-            ] + [
-                {"criteria_type": "EXCLUSION", "description": text} for text in spec["exclusion"]
-            ]
-            trial_payload = {
-                "title": spec["title"],
-                "brief_summary": spec.get("description") or f"{spec['title']} ({spec['condition']}) - Sponsor: {spec['sponsor']}.",
-                "phase": spec["phase"],
-                "status": spec.get("status", "RECRUITING"),
-                "condition": spec["condition"],
-                "criteria": criteria_payload,
-            }
-            r = req_with_retry(
-                client,
-                "POST",
-                f"{AI_BASE}/api/trials",
-                headers=headers,
-                json=trial_payload,
-            )
-            if r.status_code in (200, 201):
-                created_count += 1
-                added_hospitals.add(hosp_code)
-            else:
-                print(f"  Create trial failed in {hosp_code} ({spec['title'][:30]}): {r.status_code} {r.text[:160]}")
-        print(f"{hosp_code} trials ensured: {created_count} newly created (already had {len(existing_titles)})")
+        time.sleep(13.0)
     return added_hospitals
-
 
 def ensure_patients_and_matches(
     client: httpx.Client,
     clinician_tokens: dict[str, str],
     added_hospitals: set[str],
+    run_evaluations: bool,
 ) -> None:
     for hosp_code, token in clinician_tokens.items():
         headers = {"Authorization": f"Bearer {token}"}
@@ -839,16 +841,32 @@ def ensure_patients_and_matches(
             pid = patient["id"]
             notes_resp = client.get(f"{AI_BASE}/api/patients/{pid}/notes", headers=headers)
             notes = notes_resp.json() if notes_resp.status_code == 200 else []
-            if not notes:
+            existing_notes = {item.get("note", "") for item in notes}
+            for note_text in spec.get("notes", [spec.get("note", "")]):
+                if not note_text or note_text in existing_notes:
+                    continue
                 nr = req_with_retry(
                     client,
                     "POST",
                     f"{AI_BASE}/api/patients/{pid}/notes",
                     headers=headers,
-                    json={"note": spec["note"]},
+                    json={"note": note_text},
                 )
                 if nr.status_code not in (200, 201):
                     print(f"  Note create failed {spec['mrn']}: {nr.status_code} {nr.text[:160]}")
+                else:
+                    existing_notes.add(note_text)
+            desired_status = spec.get("status")
+            if desired_status and patient.get("status") != desired_status:
+                client.put(
+                    f"{AI_BASE}/api/patients/{pid}",
+                    headers=headers,
+                    json={"status": desired_status},
+                )
+
+        if not run_evaluations:
+            print(f"{hosp_code}: seeded patients and notes; skipped LLM-backed match evaluation.")
+            continue
 
         # Evaluate matching for patients without matches or whenever new trials were added to this hospital
         refreshed = client.get(f"{AI_BASE}/api/patients", headers=headers).json()["patients"]
@@ -891,6 +909,11 @@ def ensure_patients_and_matches(
 
 
 def main() -> None:
+    environment = _local_setting("ENVIRONMENT").strip().lower()
+    if environment not in {"development", "dev", "testing"}:
+        raise RuntimeError("Demo catalog seeding is allowed only in development or testing.")
+    has_google_key = bool(_local_setting("GOOGLE_API_KEY").strip())
+
     with httpx.Client(timeout=120.0) as client:
         try:
             sys_auth = login(client, SYSTEM_ADMIN_EMAIL, SYSTEM_ADMIN_PASSWORD)
@@ -900,15 +923,7 @@ def main() -> None:
             bootstrap_demo_admin()
             sys_auth = login(client, SYSTEM_ADMIN_EMAIL, SYSTEM_ADMIN_PASSWORD)
 
-        if not _local_setting("GOOGLE_API_KEY").strip():
-            print(
-                "GOOGLE_API_KEY is empty; demo administrator is ready. "
-                "Skipping Gemini-backed PDF seeding and match evaluation."
-            )
-            return
-
         sys_headers = {"Authorization": f"Bearer {sys_auth['accessToken']}"}
-
         hospitals = ensure_hospitals(client, sys_headers)
         ensure_users(client, sys_headers, hospitals)
 
@@ -933,9 +948,18 @@ def main() -> None:
             for code, email in researcher_logins.items()
         }
 
-        added_hospitals = ensure_trials_in_hospitals(client, researcher_tokens)
-        ensure_patients_and_matches(client, clinician_tokens, added_hospitals)
-        print("Demo seeding complete!")
+        if has_google_key:
+            added_hospitals = ensure_trials_in_hospitals(client, researcher_tokens)
+        else:
+            added_hospitals = ensure_generated_trials(client, researcher_tokens)
+            print("GOOGLE_API_KEY is empty; skipped PDF extraction and eligibility evaluations.")
+        ensure_patients_and_matches(
+            client,
+            clinician_tokens,
+            added_hospitals,
+            run_evaluations=has_google_key,
+        )
+        print("Demo catalog seeding complete!")
 
 
 if __name__ == "__main__":
