@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 import com.medmatch.auth.entity.Hospital;
+import com.medmatch.auth.entity.RoleType;
 import com.medmatch.auth.repository.AuditLogRepository;
 import com.medmatch.auth.repository.HospitalRepository;
 import com.medmatch.auth.repository.UserRepository;
@@ -90,6 +91,18 @@ class DashboardServiceImplTest {
         // returns Mockito defaults (null / no interactions further stubbed),
         // which the raw-SQL helper methods' catch blocks turn into 0 counts —
         // fine here since this test only asserts on databaseStatus/health.
+    }
+
+    @Test
+    void getSystemDashboard_includesActualUsersByRoleCounts() {
+        stubEmptyRepositoriesForHealthCheck();
+        when(userRepository.countByRoleName(RoleType.SYSTEM_ADMIN)).thenReturn(3L);
+        pointAiServiceUrlAt("http://127.0.0.1:1");
+
+        SystemDashboardResponse response = dashboardService.getSystemDashboard();
+
+        assertThat(response.getUsersByRole()).containsEntry("SYSTEM_ADMIN", 3L);
+        assertThat(response.getUsersByRole()).containsEntry("PHYSICIAN", 0L);
     }
 
     @Test
