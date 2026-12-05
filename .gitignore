@@ -218,3 +218,9 @@ evaluation/.cache/
 *.zip
 *.parquet
 
+# Local test and review scratch
+.pytest-*/
+services/ai-service/.pytest-*/
+scratch/
+llm_diff.txt
+
