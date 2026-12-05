@@ -67,7 +67,7 @@ Detailed code audit of the production matching pipeline identified the following
 The optimization replaces the sequential loop with a single set-based batched SQL query:
 
 1. **Repository Method:**  
-   Introduce [`TrialCriteriaRepository.list_by_trial_ids()`](../../services/ai-service/app/repositories/trial_criteria_repository.py#L46-L72) accepting `trial_ids: Sequence[UUID]`.  
+   Introduce [`TrialCriteriaRepository.list_by_trial_ids()`](../../services/ai-service/app/repositories/trial_criteria_repository.py#L46-L72) accepting `trial_ids: Sequence[UUID]`.
    - Filters using `TrialCriteria.trial_id.in_(trial_ids)`.
    - Explicitly adds `noload(TrialCriteria.trial)` and `noload(TrialCriteria.embedding)` to prevent unneeded eager selectin loads.
    - Orders deterministically by `TrialCriteria.trial_id, TrialCriteria.criteria_type, TrialCriteria.id`.
@@ -197,7 +197,7 @@ Multi-tenant hospital isolation is verified within its exact production architec
 1. **Production Upstream Scoping:**  
    In the production matching workflow, candidate trials are discovered exclusively through [`MatchingRepository.find_similar_criteria()`](../../services/ai-service/app/repositories/matching_repository.py#L68-L74), which strictly filters `trials.hospital_id = :hospital_id`. Candidate IDs entering `_get_complete_trial_criteria()` are guaranteed to belong to the authenticated hospital.
 2. **Repository Boundary Clarification:**  
-   [`TrialCriteriaRepository.list_by_trial_ids(trial_ids)`](../../services/ai-service/app/repositories/trial_criteria_repository.py#L46-L72) executes `WHERE trial_criteria.trial_id IN (:trial_ids)`. It does not independently re-join `trials` to filter `hospital_id`.  
+   [`TrialCriteriaRepository.list_by_trial_ids(trial_ids)`](../../services/ai-service/app/repositories/trial_criteria_repository.py#L46-L72) executes `WHERE trial_criteria.trial_id IN (:trial_ids)`. It does not independently re-join `trials` to filter `hospital_id`.
    *Safety Claim Boundary:* Tenant safety is guaranteed because the production caller (`MatchingService`) strictly passes tenant-scoped candidate trial IDs. Arbitrary callers passing arbitrary cross-tenant trial IDs directly to `list_by_trial_ids()` would retrieve criteria for those IDs.
 3. **Relational Isolation:**  
    Foreign key integrity `trial_criteria.trial_id -> trials.id ON DELETE CASCADE` ensures criteria rows permanently belong to their respective trial.
