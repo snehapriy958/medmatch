@@ -767,7 +767,8 @@ class EvaluationService:
         caveats = [
             "In-memory harness runs evaluate top-500 over full trial text (including eligibility criteria), whereas the production PostgreSQL path caps queries at limit=100, filters dense candidates by SIMILARITY_THRESHOLD=0.75, and indexes trials metadata without criteria in search_vector.",
             "TREC CT 2021 averages ~74 eligible trials per topic, so Recall@10/20/50 are mathematically capped below 1.0; nDCG@10 (linear gain) and Recall@100 are the headline retrieval metrics.",
-            "Stage-2 LLM samples (n=150 per dataset) are class-balanced rather than real-world prevalent; headline findings are per-class recall, zero false-positive Eligible verdicts on Not Eligible trials, and the 72.0%-78.7% model-declared 'Possibly Eligible' abstention rate.",
+            "Stage-2 LLM samples are class-balanced rather than real-world prevalent; false-positive Eligible verdicts on gold Not Eligible trials are 0/125 across the two 150-pair test runs and 1/170 combined with the trec_ct_2021 dev baseline (0.59%, Wilson 95% CI 0.10%-3.26%), alongside a 72.0%-78.7% model-declared 'Possibly Eligible' abstention rate.",
+            "Confidence thresholding at 0.60 produced 17-20 false Eligibles on dev/test (17/45 TREC dev, 20/75 TREC test, 15/50 SIGIR test), so confidence is a ranking signal, not an auto-decision rule.",
             "Eval abstention rate is not the same as production failure rate (eval runs collapse unexpected/duplicate/omitted ID issues into abstention rather than propagating InvalidLLMResponseError).",
             f"Production default RETRIEVAL_MODE remains '{getattr(settings, 'RETRIEVAL_MODE', 'dense')}' unless explicitly configured to 'hybrid'.",
         ]

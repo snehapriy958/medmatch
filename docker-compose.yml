@@ -9,6 +9,8 @@ services:
 
     container_name: medmatch-postgres
 
+    shm_size: 1gb
+
     environment:
       POSTGRES_DB: medmatch
       POSTGRES_USER: postgres

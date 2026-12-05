@@ -361,6 +361,14 @@ def test_benchmark_summary_allows_admins_and_returns_verified_tables(fixture_nam
         datasets = {r["dataset"] for r in body["stage2_rows"]}
         assert datasets == {"sigir_2016", "trec_ct_2021"}
 
+        caveats_joined = " ".join(body["caveats"])
+        assert "0/125" in caveats_joined
+        assert "1/170" in caveats_joined
+        assert "0.10%-3.26%" in caveats_joined
+        assert "0.60" in caveats_joined
+        assert "ranking signal, not an auto-decision rule" in caveats_joined
+        assert "zero false-positive" not in caveats_joined
+
 
 def test_benchmark_summary_returns_unavailable_when_results_missing(mock_admin, monkeypatch):
     from app.services.evaluation_service import EvaluationService

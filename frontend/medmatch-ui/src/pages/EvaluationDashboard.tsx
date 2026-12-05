@@ -350,7 +350,7 @@ export default function EvaluationDashboard() {
               label="Stage-2 LLM Balanced Runs"
               value={String(summary.stage2_rows.length)}
               icon={<Cpu size={18} />}
-              hint="0 false-positive Eligible verdicts on Not Eligible trials"
+              hint="0/125 test; 1/170 incl dev (95% CI 0.10%-3.26%); T=0.60 caused 17-20 false Eligibles; ranking signal only"
             />
           </div>
 
