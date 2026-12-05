@@ -4,7 +4,19 @@ import type {
   EvaluationOverviewResponse,
   EvaluationPerformanceResponse,
   EvaluationSafetyResponse,
+  EvaluationSummaryResponse,
 } from "../types/evaluation";
+
+/**
+ * GET /api/evaluation/summary
+ * Admin-restricted summary of verified public benchmark and production retrieval results.
+ */
+export async function getEvaluationSummary(): Promise<EvaluationSummaryResponse> {
+  const { data } = await aiApiClient.get<EvaluationSummaryResponse>(
+    "/api/evaluation/summary"
+  );
+  return data;
+}
 
 /**
  * GET /api/evaluation/overview

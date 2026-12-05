@@ -307,3 +307,56 @@ def test_overview_endpoint_data_parity(mock_admin):
 
         disclaimers = body["disclaimers"]
         assert len(disclaimers) >= 3
+
+
+# =============================================================================
+# Public Benchmark Summary Endpoint Tests (/api/evaluation/summary)
+# =============================================================================
+
+
+def test_benchmark_summary_requires_authentication():
+    with TestClient(app) as client:
+        response = client.get("/api/evaluation/summary")
+        assert response.status_code == 401
+
+
+@pytest.mark.parametrize(
+    "fixture_name",
+    ["mock_patient", "mock_physician", "mock_research_coordinator"],
+)
+def test_benchmark_summary_restricts_to_admins_only(fixture_name, request):
+    user = request.getfixturevalue(fixture_name)
+    app.dependency_overrides[get_current_user] = lambda: user
+    with TestClient(app) as client:
+        response = client.get("/api/evaluation/summary")
+        assert response.status_code == 403
+
+
+@pytest.mark.parametrize("fixture_name", ["mock_admin", "mock_hospital_admin"])
+def test_benchmark_summary_allows_admins_and_returns_verified_tables(fixture_name, request):
+    user = request.getfixturevalue(fixture_name)
+    app.dependency_overrides[get_current_user] = lambda: user
+    with TestClient(app) as client:
+        response = client.get("/api/evaluation/summary")
+        assert response.status_code == 200
+        body = response.json()
+
+        assert body["source_document"] == "evaluation/results/RESULTS.md"
+        assert body["default_production_retrieval_mode"] == "dense"
+        assert len(body["caveats"]) >= 4
+
+        configs = {r["config"] for r in body["retrieval_rows"]}
+        assert "production_dense" in configs
+        assert "production_hybrid (RRF k=60 + SQL BM25)" in configs
+        assert "hybrid_rrf_dedup_stop" in configs
+
+        prod_hybrid = next(
+            r for r in body["retrieval_rows"] if r["config"] == "production_hybrid (RRF k=60 + SQL BM25)"
+        )
+        assert prod_hybrid["ndcg_at_10"] == pytest.approx(0.4232, abs=1e-4)
+        assert prod_hybrid["recall_at_100"] == pytest.approx(0.2447, abs=1e-4)
+        assert prod_hybrid["p50_ms"] is not None
+
+        assert len(body["stage2_rows"]) == 2
+        datasets = {r["dataset"] for r in body["stage2_rows"]}
+        assert datasets == {"sigir_2016", "trec_ct_2021"}

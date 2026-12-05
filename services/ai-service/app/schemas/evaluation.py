@@ -325,3 +325,56 @@ class EvaluationOverviewResponse(BaseModel):
     disclaimers: list[str]
 
     model_config = ConfigDict(extra="forbid")
+
+
+# =============================================================================
+# Public Benchmark Summary Models (TREC CT / SIGIR / Production pgvector)
+# =============================================================================
+
+class BenchmarkRetrievalRow(BaseModel):
+    dataset: str
+    environment: Literal["In-Memory Harness", "Production PostgreSQL (pgvector + BM25)"]
+    config: str
+    split: str
+    queries: int
+    ndcg_at_10: float
+    ndcg_at_10_ci: list[float]
+    p_at_10: float | None = None
+    recall_at_100: float
+    recall_at_100_ci: list[float]
+    mrr: float | None = None
+    p50_ms: float | None = None
+    p95_ms: float | None = None
+    note: str = ""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class BenchmarkStage2Row(BaseModel):
+    dataset: str
+    run_label: str
+    model: str
+    sample_size: int
+    class_balance: str
+    accuracy: float
+    accuracy_ci: list[float]
+    macro_f1: float
+    macro_f1_ci: list[float]
+    abstention_rate: float
+    abstention_breakdown: str
+    false_positive_eligible_on_not_eligible: int
+    retries: int
+    errors: int
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class EvaluationSummaryResponse(BaseModel):
+    title: str = "MedMatch V2 Public Benchmark & Production Retrieval Summary"
+    source_document: str = "evaluation/results/RESULTS.md"
+    default_production_retrieval_mode: str = "dense"
+    retrieval_rows: list[BenchmarkRetrievalRow]
+    stage2_rows: list[BenchmarkStage2Row]
+    caveats: list[str]
+
+    model_config = ConfigDict(extra="forbid")
