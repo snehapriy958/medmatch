@@ -200,6 +200,14 @@ class Settings(BaseSettings):
         ),
     )
 
+    RETRIEVAL_MODE: Literal["dense", "hybrid"] = Field(
+        default="dense",
+        description=(
+            "Stage-1 clinical trial retrieval strategy: 'dense' (default) "
+            "or 'hybrid' (dense + Postgres tsvector fused with RRF k=60)."
+        ),
+    )
+
     ENABLE_MEDCPT: bool = Field(
         default=False,
         description=(

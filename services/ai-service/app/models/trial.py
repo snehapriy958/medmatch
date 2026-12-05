@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import (
     DateTime,
@@ -10,7 +10,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import TSVECTOR, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -76,6 +76,11 @@ class Trial(Base):
         ),
         index=True,
         nullable=False,
+    )
+
+    search_vector: Mapped[Any | None] = mapped_column(
+        TSVECTOR,
+        nullable=True,
     )
 
     created_at: Mapped[datetime] = mapped_column(

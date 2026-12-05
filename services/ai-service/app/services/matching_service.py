@@ -126,6 +126,35 @@ def validate_llm_trial_results(
         )
 
 
+def fuse_rrf_candidates(
+    dense_rows: list[dict],
+    lexical_rows: list[dict],
+    limit: int,
+    k: int = 60,
+) -> list[tuple[UUID, float]]:
+    """Fuse dense and lexical trial rankings with Reciprocal Rank Fusion (1 / (k + rank))."""
+    scores: dict[UUID, float] = {}
+    best_rank: dict[UUID, int] = {}
+
+    for rank, row in enumerate(dense_rows, start=1):
+        tid = row["trial_id"]
+        scores[tid] = scores.get(tid, 0.0) + (1.0 / (k + rank))
+        if tid not in best_rank or rank < best_rank[tid]:
+            best_rank[tid] = rank
+
+    for rank, row in enumerate(lexical_rows, start=1):
+        tid = row["trial_id"]
+        scores[tid] = scores.get(tid, 0.0) + (1.0 / (k + rank))
+        if tid not in best_rank or rank < best_rank[tid]:
+            best_rank[tid] = rank
+
+    ordered = sorted(
+        scores.items(),
+        key=lambda item: (-item[1], best_rank[item[0]], str(item[0])),
+    )
+    return ordered[: max(1, min(limit, 100))]
+
+
 class MatchingService:
     """
     Business logic for semantic clinical trial matching and
@@ -252,8 +281,14 @@ class MatchingService:
 
         limit = max(1, min(limit, 100))
 
+        retrieval_mode = getattr(settings, "RETRIEVAL_MODE", "dense")
+        cache_note = (
+            f"{hospital_id}:{patient_note}"
+            if retrieval_mode == "dense"
+            else f"{hospital_id}:{retrieval_mode}:{patient_note}"
+        )
         cache_key = CacheKeys.retrieval(
-            patient_note=f"{hospital_id}:{patient_note}",
+            patient_note=cache_note,
             top_k=limit,
         )
 
@@ -300,6 +335,56 @@ class MatchingService:
             if criterion["distance"]
             <= settings.SIMILARITY_THRESHOLD
         ]
+
+        if retrieval_mode == "hybrid":
+            try:
+                lexical_trials = self.repository.find_lexical_trials(
+                    query_text=patient_note,
+                    hospital_id=hospital_id,
+                    limit=limit,
+                )
+            except Exception as exc:
+                logger.warning(
+                    "Lexical retrieval stage failed (hospital=%s); falling back to dense retrieval.",
+                    hospital_id,
+                    exc_info=exc,
+                )
+                lexical_trials = None
+
+            if lexical_trials is not None:
+                fused_pairs = fuse_rrf_candidates(
+                    dense_rows=filtered_results,
+                    lexical_rows=lexical_trials,
+                    limit=limit,
+                    k=60,
+                )
+                dense_by_trial: dict[UUID, dict] = {}
+                for row in filtered_results:
+                    tid = row["trial_id"]
+                    if tid not in dense_by_trial:
+                        dense_by_trial[tid] = row
+
+                missing_ids = [tid for tid, _ in fused_pairs if tid not in dense_by_trial]
+                hydrated_by_trial: dict[UUID, dict] = {}
+                if missing_ids:
+                    hydrated_rows = self.repository.get_representative_criteria_for_trials(
+                        trial_ids=missing_ids,
+                        embedding=embedding,
+                        hospital_id=hospital_id,
+                    )
+                    for row in hydrated_rows:
+                        tid = row["trial_id"]
+                        if tid not in hydrated_by_trial:
+                            hydrated_by_trial[tid] = row
+
+                fused_results: list[dict] = []
+                for tid, rrf_score in fused_pairs:
+                    row = dense_by_trial.get(tid) or hydrated_by_trial.get(tid)
+                    if row is not None:
+                        enriched = dict(row)
+                        enriched["rrf_score"] = rrf_score
+                        fused_results.append(enriched)
+                filtered_results = fused_results
 
         self.cache.set(
             key=cache_key,
@@ -475,9 +560,10 @@ class MatchingService:
 
         ranked_results = sorted(
             best_by_trial.values(),
-            key=lambda result: result[
-                "distance"
-            ],
+            key=lambda result: (
+                -float(result["rrf_score"]) if "rrf_score" in result else 0.0,
+                result["distance"],
+            ),
         )
 
         ranked_results = ranked_results[
@@ -485,7 +571,9 @@ class MatchingService:
         ]
 
         matches = [
-            MatchingResult(**result)
+            MatchingResult(
+                **{k: v for k, v in result.items() if k != "rrf_score"}
+            )
             for result in ranked_results
         ]
 

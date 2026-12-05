@@ -20,6 +20,10 @@ if str(REPO_ROOT) not in sys.path:
 if str(AI_SERVICE_DIR) not in sys.path:
     sys.path.insert(0, str(AI_SERVICE_DIR))
 
+from app.rag.query_preprocessing import (
+    EXTENDED_CLINICAL_STOPWORDS,
+    preprocess_query_tokens,
+)
 from evaluation.benchmarks.models import BenchmarkTrial
 from scripts.retrieval_engine import (
     BM25Index,
@@ -33,48 +37,6 @@ from scripts.retrieval_schema import (
     RetrievalResponse,
     RetrievalResult,
     RetrievalStrategy,
-)
-
-
-EXTENDED_CLINICAL_STOPWORDS: frozenset[str] = frozenset(
-    {
-        # Personal/possessive/demonstrative pronouns & relative words
-        "he", "him", "his", "himself", "she", "her", "hers", "herself",
-        "they", "them", "their", "theirs", "we", "our", "you", "your",
-        "who", "whom", "whose", "which", "what", "when", "where", "while",
-        "these", "those", "there", "here",
-        # Auxiliaries / modals / common narrative verbs
-        "did", "do", "does", "done", "doing", "will", "would", "could",
-        "should", "can", "may", "might", "must", "shall",
-        "had", "has", "have", "having", "been", "being",
-        "presented", "presents", "present", "reported", "reports", "report",
-        "revealed", "reveals", "showed", "shows", "found", "noted", "seen",
-        "continued", "continues", "continue", "developed", "started", "began",
-        "received", "completed", "switched", "placed", "discharged", "admitted",
-        "brought", "came", "went", "made", "took", "given",
-        # Prepositions / adverbs / clinical note boilerplate
-        "about", "after", "again", "against", "all", "also", "although",
-        "among", "any", "approximately", "around", "back", "because", "before",
-        "between", "both", "but", "during", "each", "either", "else", "even",
-        "few", "follow", "following", "further", "good", "however", "if", "into",
-        "just", "last", "less", "many", "more", "most", "much", "near",
-        "neither", "new", "next", "now", "off", "often", "once", "one",
-        "only", "other", "others", "out", "over", "own", "per", "prior",
-        "same", "several", "significant", "significantly", "since", "some",
-        "still", "such", "than", "then", "though", "through", "time", "today",
-        "too", "two", "under", "until", "up", "upon", "very", "well",
-        "within", "yet",
-        # Generic EHR / clinical narrative boilerplate (negations like no/not/without/denies preserved)
-        "pt", "patient", "patients", "yo", "year", "years", "yr", "yrs",
-        "month", "months", "mo", "week", "weeks", "wk", "day", "days",
-        "hour", "hours", "hr", "hrs", "ago", "history", "hx", "pmh",
-        "hospital", "ed", "er", "emergency", "department", "floor",
-        "home", "exam", "examination", "physical", "test", "tests",
-        "testing", "lab", "labs", "laboratory", "study", "workup",
-        "evaluation", "findings", "impression", "plan", "stable",
-        "normal", "mild", "mildly", "moderate", "moderately", "severe",
-        "otherwise", "unremarkable", "concerning", "consistent", "due",
-    }
 )
 
 
@@ -110,15 +72,12 @@ class CorpusBM25Retriever:
                     self._postings[term].append(tid)
 
     def process_query(self, query_text: str) -> list[str]:
-        """Tokenize query and apply optional stopword/deduplication transforms."""
-        query_tokens = ClinicalTokenizer.tokenize(query_text)
-        if self.use_extended_stopwords:
-            filtered = [t for t in query_tokens if t not in EXTENDED_CLINICAL_STOPWORDS]
-            if filtered:
-                query_tokens = filtered
-        if self.dedup_query:
-            query_tokens = list(dict.fromkeys(query_tokens))
-        return query_tokens
+        """Tokenize query and apply shared stopword/deduplication transforms."""
+        return preprocess_query_tokens(
+            query_text=query_text,
+            dedup=self.dedup_query,
+            use_extended_stopwords=self.use_extended_stopwords,
+        )
 
     def rank(self, query_text: str, top_k: int = 50) -> list[tuple[str, float]]:
         """Return up to top_k (trial_id, bm25_score) pairs sorted by (-score, trial_id)."""
