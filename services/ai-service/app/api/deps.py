@@ -26,6 +26,7 @@ from app.repositories.criteria_embedding_repository import (
     CriteriaEmbeddingRepository,
 )
 from app.repositories.matching_repository import MatchingRepository
+from app.repositories.match_repository import MatchRepository
 from app.repositories.patient_note_embedding_repository import (
     PatientNoteEmbeddingRepository,
 )
@@ -298,6 +299,12 @@ def get_hospital_repository(
     db: Annotated[Session, Depends(get_db)],
 ) -> HospitalRepository:
     return HospitalRepository(db)
+
+def get_match_repository(
+    db: Annotated[Session, Depends(get_db)],
+) -> MatchRepository:
+    return MatchRepository(db)
+
 
 def get_matching_service(
     repository: Annotated[
