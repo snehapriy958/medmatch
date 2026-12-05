@@ -1,10 +1,16 @@
 """The demo seeder bootstraps its admin only in a local non-production environment."""
 
+import importlib.util
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
 
-from scripts import seed_demo_data
+_seed_path = Path(__file__).resolve().parents[3] / "scripts" / "seed_demo_data.py"
+_spec = importlib.util.spec_from_file_location("seed_demo_data", _seed_path)
+assert _spec is not None and _spec.loader is not None
+seed_demo_data = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(seed_demo_data)
 
 
 def test_demo_admin_bootstrap_is_refused_in_production(monkeypatch):
