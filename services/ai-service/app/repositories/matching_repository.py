@@ -27,8 +27,22 @@ class MatchingRepository:
     ) -> None:
         self.db = db
 
-    def _maybe_apply_hnsw_ef_search(self) -> None:
-        """Apply transaction-local hnsw.ef_search only on PostgreSQL when an HNSW index exists."""
+    @staticmethod
+    def _parse_pgvector_version(extversion: object) -> tuple[int, int] | None:
+        if not isinstance(extversion, str):
+            return None
+        match = re.match(r"^\s*(\d+)\.(\d+)", extversion)
+        if not match:
+            return None
+        return (int(match.group(1)), int(match.group(2)))
+
+    def _maybe_apply_hnsw_search_settings(
+        self,
+        *,
+        limit: int,
+        has_hospital_filter: bool,
+    ) -> None:
+        """Apply transaction-local HNSW GUC settings when PostgreSQL has an HNSW index."""
         bind = getattr(self.db, "bind", None)
         dialect_name = getattr(getattr(bind, "dialect", None), "name", None)
         if dialect_name != "postgresql":
@@ -49,10 +63,32 @@ class MatchingRepository:
         if not has_hnsw:
             return
 
-        ef_search = max(1, int(getattr(settings, "HNSW_EF_SEARCH", 40)))
+        configured_ef = int(getattr(settings, "HNSW_EF_SEARCH", 100))
+        ef_search = max(1, configured_ef, int(limit))
         self.db.execute(
             text("SELECT set_config('hnsw.ef_search', :ef_search, true)"),
             {"ef_search": str(ef_search)},
+        )
+
+        if not has_hospital_filter:
+            return
+
+        extversion = self.db.execute(
+            text("SELECT extversion FROM pg_extension WHERE extname = 'vector'")
+        ).scalar()
+        parsed_ver = self._parse_pgvector_version(extversion)
+        if parsed_ver is None or parsed_ver < (0, 8):
+            return
+
+        iterative_mode = str(
+            getattr(settings, "HNSW_ITERATIVE_SCAN", "relaxed_order") or "off"
+        ).strip().lower()
+        if iterative_mode not in ("off", "relaxed_order", "strict_order"):
+            return
+
+        self.db.execute(
+            text("SELECT set_config('hnsw.iterative_scan', :iterative_scan, true)"),
+            {"iterative_scan": iterative_mode},
         )
 
     def find_similar_criteria(
@@ -77,7 +113,10 @@ class MatchingRepository:
             min(limit, 100),
         )
 
-        self._maybe_apply_hnsw_ef_search()
+        self._maybe_apply_hnsw_search_settings(
+            limit=limit,
+            has_hospital_filter=hospital_id is not None,
+        )
 
         query = text(
             """

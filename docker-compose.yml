@@ -233,6 +233,7 @@ services:
     volumes:
       - ./services/auth-service/src/main/resources/keys:/app/keys:ro
       - uploads_data:/app/uploads
+      - ./evaluation/results:/app/evaluation/results:ro
 
     depends_on:
       postgres:

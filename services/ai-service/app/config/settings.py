@@ -223,10 +223,18 @@ class Settings(BaseSettings):
     )
 
     HNSW_EF_SEARCH: int = Field(
-        default=40,
+        default=100,
         ge=1,
         le=1000,
         description="pgvector HNSW runtime query search list size (hnsw.ef_search).",
+    )
+
+    HNSW_ITERATIVE_SCAN: Literal["off", "relaxed_order", "strict_order"] = Field(
+        default="relaxed_order",
+        description=(
+            "pgvector >= 0.8.0 hnsw.iterative_scan mode applied transaction-locally "
+            "for HNSW queries filtered by hospital_id."
+        ),
     )
 
     ENABLE_MEDCPT: bool = Field(
