@@ -97,12 +97,11 @@ def test_postgres_patient_note_trial_and_match_flows_are_tenant_scoped(services)
 
 def test_redis_task_ownership_metadata_round_trips(services, monkeypatch):
     _, redis_container = services
-    import redis
 
     from app.cache.redis import RedisClient
     from app.services.task_registry import clear_in_memory_task_tenants, get_task_tenant, record_task_tenant
 
-    client = redis.from_url(redis_container.get_connection_url())
+    client = redis_container.get_client()
     monkeypatch.setattr(RedisClient, "get_client", staticmethod(lambda: client))
     monkeypatch.setattr("app.services.task_registry.settings.ENVIRONMENT", "production")
     clear_in_memory_task_tenants()
@@ -151,8 +150,8 @@ def test_postgres_matching_search_and_evaluate_exclude_other_hospital_trials(ser
         class MockLLM:
             @staticmethod
             def evaluate_eligibility(*, prompt):
-                assert "Matching Trial B" in prompt
-                assert "Matching Trial A" not in prompt
+                assert "Confirmed NSCLC for hospital B" in prompt
+                assert "Confirmed NSCLC for hospital A" not in prompt
                 return [EligibilityResponse(
                     eligibility=EligibilityStatus.POSSIBLY_ELIGIBLE,
                     confidence=0.0,
