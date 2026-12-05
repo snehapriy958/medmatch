@@ -5,6 +5,7 @@ from uuid import UUID
 from sqlalchemy import bindparam, text
 from sqlalchemy.orm import Session
 
+from app.config.settings import settings
 from app.rag.query_preprocessing import preprocess_query_tokens
 
 
@@ -25,6 +26,34 @@ class MatchingRepository:
         db: Session,
     ) -> None:
         self.db = db
+
+    def _maybe_apply_hnsw_ef_search(self) -> None:
+        """Apply transaction-local hnsw.ef_search only on PostgreSQL when an HNSW index exists."""
+        bind = getattr(self.db, "bind", None)
+        dialect_name = getattr(getattr(bind, "dialect", None), "name", None)
+        if dialect_name != "postgresql":
+            return
+
+        has_hnsw = self.db.execute(
+            text(
+                """
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM pg_indexes
+                    WHERE tablename = 'trial_embeddings'
+                      AND indexdef ILIKE '%using hnsw%'
+                )
+                """
+            )
+        ).scalar()
+        if not has_hnsw:
+            return
+
+        ef_search = max(1, int(getattr(settings, "HNSW_EF_SEARCH", 40)))
+        self.db.execute(
+            text("SELECT set_config('hnsw.ef_search', :ef_search, true)"),
+            {"ef_search": str(ef_search)},
+        )
 
     def find_similar_criteria(
         self,
@@ -47,6 +76,8 @@ class MatchingRepository:
             1,
             min(limit, 100),
         )
+
+        self._maybe_apply_hnsw_ef_search()
 
         query = text(
             """

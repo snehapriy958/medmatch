@@ -208,6 +208,27 @@ class Settings(BaseSettings):
         ),
     )
 
+    HNSW_M: int = Field(
+        default=16,
+        ge=4,
+        le=128,
+        description="pgvector HNSW graph max connections per layer (m).",
+    )
+
+    HNSW_EF_CONSTRUCTION: int = Field(
+        default=64,
+        ge=8,
+        le=512,
+        description="pgvector HNSW index build candidate list size (ef_construction).",
+    )
+
+    HNSW_EF_SEARCH: int = Field(
+        default=40,
+        ge=1,
+        le=1000,
+        description="pgvector HNSW runtime query search list size (hnsw.ef_search).",
+    )
+
     ENABLE_MEDCPT: bool = Field(
         default=False,
         description=(
