@@ -147,12 +147,6 @@ jobs:
         run: |
           pytest services/ai-service/tests/ -v --cov=app --cov-report=term-missing --cov-fail-under=75
 
-      - name: Run Integration & Security Tests
-        env:
-          PYTHONPATH: services/ai-service
-        run: |
-          pytest services/ai-service/tests/integration/ -v
-
   repository:
     name: Repository Validation
     runs-on: ubuntu-latest

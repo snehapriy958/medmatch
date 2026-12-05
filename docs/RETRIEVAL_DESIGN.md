@@ -70,3 +70,13 @@ Benchmark evaluation on `trec_ct_2021` (375,580 trials) and `trec_ct_2022` (375,
 2. **Runtime `hnsw.ef_search` and Filtered `hnsw.iterative_scan`:**
    - [settings.py](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/services/ai-service/app/config/settings.py) defaults `HNSW_EF_SEARCH = 100` (`RETRIEVAL_MODE` default remains `"dense"`) and `HNSW_ITERATIVE_SCAN = "relaxed_order"`.
    - [MatchingRepository._maybe_apply_hnsw_search_settings](file:///c:/Developers/Sneha/Projects/MEDMATCH_V2/services/ai-service/app/repositories/matching_repository.py) sets transaction-local `hnsw.ef_search = max(HNSW_EF_SEARCH, limit, 1)` whenever an HNSW index exists on `trial_embeddings` (preventing result truncation when `limit > ef_search`) and sets `hnsw.iterative_scan` whenever a `hospital_id` filter is active and `pg_extension.extversion >= 0.8` (`pgvector >= 0.8.0` required; older versions skip `iterative_scan` safely). Without `iterative_scan`, selective `hospital_id` post-filtering (e.g., a 2% tenant) truncates top-100 results down to `<1` row on average.
+
+## Evidence grounding metrics
+
+The AI service exports cumulative `medmatch_ai_evidence_grounded_total` and `medmatch_ai_evidence_dropped_total` counters. Compute the observed grounding rate as:
+
+```text
+grounded / (grounded + dropped)
+```
+
+Missing, too-short, non-matching, or saved-note provenance failures count as dropped. The counters have no patient or hospital labels.
