@@ -588,7 +588,7 @@ def login(client: httpx.Client, email: str, password: str = DEFAULT_PASSWORD) ->
     if resp.status_code != 200:
         message = f"Login failed: HTTP {resp.status_code} for {email}"
         print(message)
-        raise RuntimeError(message)
+        raise httpx.HTTPStatusError(message, request=resp.request, response=resp)
     return resp.json()
 
 
