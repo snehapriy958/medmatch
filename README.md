@@ -63,25 +63,7 @@ Detailed source-verified diagrams for all 10 architecture views (auth sequence, 
 
 ---
 
-## 5. Application Screenshots (Synthetic Demo Stack)
-
-All screenshots were captured from an isolated Docker Compose stack seeded strictly with synthetic oncology data.
-
-| View | Preview |
-|---|---|
-| **System Administration Dashboard** (`SYSTEM_ADMIN`, service health & multi-hospital overview) | ![System Overview Dashboard](docs/assets/screenshots/02-system-dashboard.png) |
-| **Hospital Administration Overview** (`HOSPITAL_ADMIN` tenant view) | ![Hospital Admin Overview](docs/assets/screenshots/03-hospital-admin-dashboard.png) |
-| **Patient Management** (Synthetic oncology cohort) | ![Patients Management](docs/assets/screenshots/04-patients-management.png) |
-| **Clinical Trials Management** (Protocols & criteria counts) | ![Clinical Trials Management](docs/assets/screenshots/05-clinical-trials.png) |
-| **Semantic Vector Search (`pgvector`)** | ![Matching Vector Search](docs/assets/screenshots/06-matching-search.png) |
-| **Eligibility Reasoning, Verbatim Grounding & Abstention** *(Deterministic demonstration using mocked LLM output)* | ![Eligibility Results and Grounding — Deterministic Mocked LLM Demo](docs/assets/screenshots/07-eligibility-results.png) |
-| **Evaluation & Benchmarks Dashboard** (Phase 15 read-only evidence layer) | ![Evaluation Dashboard](docs/assets/screenshots/08-evaluation-dashboard.png) |
-
-Login preview: [`01-login.png`](docs/assets/screenshots/01-login.png). Two-to-three-minute walkthrough script: [`docs/DEMO.md`](docs/DEMO.md).
-
----
-
-## 6. Retrieval & Evaluation Methodology
+## 5. Retrieval & Evaluation Methodology
 
 - **Production Default vs Opt-In Hybrid ([`docs/RETRIEVAL_DESIGN.md`](docs/RETRIEVAL_DESIGN.md)):** Production `MatchingService` defaults to **`RETRIEVAL_MODE=dense`** (`all-MiniLM-L6-v2`, `HNSW_EF_SEARCH=100`, `HNSW_ITERATIVE_SCAN=relaxed_order`, `SIMILARITY_THRESHOLD=0.75`). Setting `RETRIEVAL_MODE=hybrid` activates Reciprocal Rank Fusion (`k = 60`) combining dense HNSW vector search with tenant-scoped PostgreSQL `search_vector` SQL BM25 (`pg_stats` common-term pruning + `DF_CAP=3000` top-18 rare lexemes).
 - **External Dataset Disclosure:** Full public evaluation collections (**375,580** TREC CT 2021/2022 trials; **204,855** SIGIR 2016 trials) and LLM disk caches do **not** ship in this repository and were not re-executed end-to-end in Phase 5/6. Committed benchmark metrics in [`evaluation/results/`](evaluation/results/) reflect original evaluation runs (`seed = 42` dev/test splits), while offline unit/metric parity tests (`tests/evaluation/`, `52 passed`) and `tiny_fixture` runs are directly reproducible offline. See [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) and [`evaluation/README.md`](evaluation/README.md).
@@ -101,7 +83,7 @@ Login preview: [`01-login.png`](docs/assets/screenshots/01-login.png). Two-to-th
 
 ---
 
-## 7. Security & Tenant Isolation
+## 6. Security & Tenant Isolation
 
 - **Cryptographic Identity:** `auth-service` signs JWTs with an RSA-2048 private key (`RS256`); `ai-service` verifies signatures using `public.pem` and enforces mandatory claims (`sub`, `exp`, `iat`, `hospital_id`, `role`), rejecting `alg=none`, HS256 confusion, and expired/tampered tokens (`tests/security/test_jwt_security.py`).
 - **Tenant Containment:** All clinical records, trial searches, asynchronous upload tasks, and match results scope strictly by JWT `hospital_id` — never caller-supplied hospital query parameters.
@@ -112,7 +94,7 @@ Login preview: [`01-login.png`](docs/assets/screenshots/01-login.png). Two-to-th
 
 ---
 
-## 8. Quick Start (Local Docker Compose)
+## 7. Quick Start (Local Docker Compose)
 
 Prerequisites: Docker, Docker Compose, OpenSSL (or Python `cryptography`), Python 3.11+ (for optional admin bootstrap / tests).
 
@@ -141,7 +123,7 @@ Service URLs: Frontend `http://localhost:5173` (default supported origin; dev `C
 
 ---
 
-## 9. Automated Testing Commands
+## 8. Automated Testing Commands
 
 See [`docs/TESTING_POLICY.md`](docs/TESTING_POLICY.md) for the complete test tier separation (`779` active distinct unit/integration tests configured in [`.github/workflows/ci.yaml`](.github/workflows/ci.yaml), plus `1` E2E functional pytest locally = `780` total active; `25` historical snapshot tests excluded). Note that unit, root active, Testcontainers, and E2E evaluation tests mock external Gemini calls (`GOOGLE_API_KEY=""` or synthetic test keys); live Gemini verification was limited to single-document Celery PDF extraction during isolated Compose E2E checks and prior stored benchmark caches.
 
@@ -170,14 +152,13 @@ cd frontend/medmatch-ui && npm run lint && npx tsc -b --noEmit && npm test && np
 
 ---
 
-## 10. Repository Structure
+## 9. Repository Structure
 
 ```text
 ├── .github/workflows/       # CI, Docker build, security-scan, and deploy gates
 ├── data/                    # Canonical synthetic splits, fixtures, demo PDFs, SHA-256 manifests
 ├── docs/
 │   ├── architecture/        # Architecture docs & 10 Mermaid diagrams (diagrams.md)
-│   ├── assets/screenshots/  # Synthetic UI showcase screenshots
 │   ├── archive/             # Historical phase reports (reports/) & capstone specs (capstone/)
 │   ├── runbooks/            # Local development & production deployment runbooks
 │   ├── BENCHMARKS.md        # Concise benchmark overview & reproduction guide
@@ -201,7 +182,7 @@ cd frontend/medmatch-ui && npm run lint && npx tsc -b --noEmit && npm test && np
 
 ---
 
-## 11. Known Limitations
+## 10. Known Limitations
 
 - **Clinical & Regulatory Scope:** Uses public IR benchmarks and synthetic vignettes; abstention rate (`72.0%`–`78.7%` on balanced test caches) reflects prompt design on terse vignettes and is not a population estimate. Not HIPAA-certified or clinically validated.
 - **SQL BM25 vs Full Text:** Production `trials.search_vector` omits `trial_criteria` descriptions (`-0.0536` `nDCG@10` vs in-memory hybrid on TREC 2021 test), and MedCPT Cross-Encoder reranking remains harness-only due to CPU latency.
@@ -210,7 +191,7 @@ cd frontend/medmatch-ui && npm run lint && npx tsc -b --noEmit && npm test && np
 
 ---
 
-## 12. Licensing & Third-Party Notices
+## 11. Licensing & Third-Party Notices
 
 - **Project License Status:** Original project-authored source code, documentation, infrastructure manifests, evaluation code, tests, and synthetic demo fixtures are licensed under the **MIT License** ([`LICENSE`](LICENSE), `Copyright (c) 2026 Sneha Kumari`).
 - **Third-Party Artifacts & Excluded Scope:** The MIT License does **not** cover third-party software dependencies, vendored pretrained weights (`services/ai-service/models/all-MiniLM-L6-v2`, **Apache-2.0**, unmodified), or externally hosted benchmark datasets (`trec_ct_2021`, `trec_ct_2022`, `sigir_2016`). Production PDF extraction uses **`pdfminer.six`** (**MIT**), synthetic PDF generation uses **`ReportLab`** (**BSD-3-Clause**, dev/test-only), and historical `PyMuPDF` usage has been removed from active dependencies. Full attributions: [`NOTICE`](NOTICE) and [`docs/LICENSING_AND_NOTICES.md`](docs/LICENSING_AND_NOTICES.md).
