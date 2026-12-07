@@ -582,6 +582,39 @@ class EvaluationService:
         with open(target, "r", encoding="utf-8") as f:
             return json.load(f)
 
+    @staticmethod
+    def _build_harness_retrieval_rows(
+        *,
+        dataset: str,
+        split_label: str,
+        default_queries: int,
+        note: str,
+        runs: list[dict[str, Any]],
+    ) -> list[BenchmarkRetrievalRow]:
+        rows: list[BenchmarkRetrievalRow] = []
+        for run in runs:
+            if run.get("split") != "test":
+                continue
+            m = run["retrieval"]
+            ci = m.get("ci_95", {})
+            rows.append(
+                BenchmarkRetrievalRow(
+                    dataset=dataset,
+                    environment="In-Memory Harness",
+                    config=str(run.get("config")),
+                    split=split_label,
+                    queries=int(m.get("evaluated_queries", default_queries)),
+                    ndcg_at_10=float(m["ndcg_at_10"]),
+                    ndcg_at_10_ci=[float(x) for x in ci.get("ndcg_at_10", [])],
+                    p_at_10=float(m["precision_at_10"]),
+                    recall_at_100=float(m["recall_at_100"]),
+                    recall_at_100_ci=[float(x) for x in ci.get("recall_at_100", [])],
+                    mrr=float(m["mrr"]),
+                    note=note,
+                )
+            )
+        return rows
+
     def get_benchmark_summary(self) -> EvaluationSummaryResponse:
         """
         Return read-only verified public benchmark retrieval, Stage-2 LLM verdict,
@@ -627,29 +660,13 @@ class EvaluationService:
                 ],
             )
 
-        retrieval_rows: list[BenchmarkRetrievalRow] = []
-
-        for run in trec_v2.get("runs", []):
-            if run.get("split") != "test":
-                continue
-            m = run["retrieval"]
-            ci = m.get("ci_95", {})
-            retrieval_rows.append(
-                BenchmarkRetrievalRow(
-                    dataset="trec_ct_2021",
-                    environment="In-Memory Harness",
-                    config=str(run.get("config")),
-                    split="test (45)",
-                    queries=int(m.get("evaluated_queries", 45)),
-                    ndcg_at_10=float(m["ndcg_at_10"]),
-                    ndcg_at_10_ci=[float(x) for x in ci.get("ndcg_at_10", [])],
-                    p_at_10=float(m["precision_at_10"]),
-                    recall_at_100=float(m["recall_at_100"]),
-                    recall_at_100_ci=[float(x) for x in ci.get("recall_at_100", [])],
-                    mrr=float(m["mrr"]),
-                    note="top_k=500, full trial text (with eligibility_text)",
-                )
-            )
+        retrieval_rows: list[BenchmarkRetrievalRow] = self._build_harness_retrieval_rows(
+            dataset="trec_ct_2021",
+            split_label="test (45)",
+            default_queries=45,
+            note="top_k=500, full trial text (with eligibility_text)",
+            runs=trec_v2.get("runs", []),
+        )
 
         for row in cross_abl.get("rows", []):
             k = int(row["k"])
@@ -699,27 +716,15 @@ class EvaluationService:
                 )
             )
 
-        for run in sigir_v4.get("runs", []):
-            if run.get("split") != "test":
-                continue
-            m = run["retrieval"]
-            ci = m.get("ci_95", {})
-            retrieval_rows.append(
-                BenchmarkRetrievalRow(
-                    dataset="sigir_2016_v4",
-                    environment="In-Memory Harness",
-                    config=str(run.get("config")),
-                    split="test (36)",
-                    queries=int(m.get("evaluated_queries", 36)),
-                    ndcg_at_10=float(m["ndcg_at_10"]),
-                    ndcg_at_10_ci=[float(x) for x in ci.get("ndcg_at_10", [])],
-                    p_at_10=float(m["precision_at_10"]),
-                    recall_at_100=float(m["recall_at_100"]),
-                    recall_at_100_ci=[float(x) for x in ci.get("recall_at_100", [])],
-                    mrr=float(m["mrr"]),
-                    note="CSIRO v4 qrels (59/60 judged; 82%-94% top-10 unjudged)",
-                )
+        retrieval_rows.extend(
+            self._build_harness_retrieval_rows(
+                dataset="sigir_2016_v4",
+                split_label="test (36)",
+                default_queries=36,
+                note="CSIRO v4 qrels (59/60 judged; 82%-94% top-10 unjudged)",
+                runs=sigir_v4.get("runs", []),
             )
+        )
 
         sigir_vm = sigir_s2["stage2_isolated"]["verdict_metrics"]
         sigir_ci = sigir_vm["ci_95"]

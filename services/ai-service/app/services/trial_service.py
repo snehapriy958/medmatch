@@ -125,6 +125,73 @@ class TrialService:
             exclusion_criteria=exclusion_criteria,
         )
 
+    def _persist_trial_with_criteria_and_audit(
+        self,
+        *,
+        trial: Trial,
+        criteria_specs: list[tuple[str, str]],
+        hospital_id: UUID,
+        current_user: dict[str, Any] | None,
+        audit_details: str,
+        refresh_trial: bool = False,
+    ) -> int:
+        """Persist a trial, its criteria, embeddings, and audit event atomically."""
+        self.repository.create_trial(trial)
+        self.repository.flush()
+
+        created_criteria = [
+            TrialCriteria(
+                trial_id=trial.id,
+                criteria_type=criteria_type,
+                description=description,
+            )
+            for criteria_type, description in criteria_specs
+        ]
+        for entity in created_criteria:
+            self.criteria_repository.create(entity)
+
+        if created_criteria:
+            self.criteria_repository.flush()
+            for entity in created_criteria:
+                self.embedding_service.create_trial_embedding(
+                    criteria_id=entity.id,
+                    text=entity.description,
+                )
+
+        trial_embedding_text = self._build_trial_embedding_text(
+            trial=trial,
+            inclusion_criteria=[
+                c.description
+                for c in created_criteria
+                if (c.criteria_type or "").upper() == "INCLUSION"
+            ],
+            exclusion_criteria=[
+                c.description
+                for c in created_criteria
+                if (c.criteria_type or "").upper() == "EXCLUSION"
+            ],
+        )
+        self.embedding_service.create_or_update_trial_embedding(
+            trial_id=trial.id,
+            text=trial_embedding_text,
+        )
+
+        self.audit_service.log(
+            action="CREATE_TRIAL",
+            resource_type="Trial",
+            resource_id=trial.id,
+            hospital_id=hospital_id,
+            **self._actor_audit_fields(current_user),
+            details=audit_details,
+            commit=False,
+        )
+
+        self.repository.commit()
+        if refresh_trial:
+            self.repository.refresh(trial)
+
+        return len(created_criteria)
+
     def create_trial(
         self,
         trial_data: TrialCreate,
@@ -159,9 +226,6 @@ class TrialService:
                 hospital_id=hospital_id,
             )
 
-            self.repository.create_trial(trial)
-            self.repository.flush()
-
             criteria_inputs = list(trial_data.criteria or [])
             if not criteria_inputs:
                 fallback_parts = [
@@ -169,61 +233,31 @@ class TrialService:
                     for p in (trial.condition, trial.brief_summary, trial.title)
                     if p and p.strip()
                 ]
-                if fallback_parts:
-                    criteria_inputs_entities = [
-                        TrialCriteria(
-                            trial_id=trial.id,
-                            criteria_type="INCLUSION",
-                            description=f"Clinical profile compatible with: {'; '.join(fallback_parts[:2])}"[:2000],
+                criteria_specs = (
+                    [
+                        (
+                            "INCLUSION",
+                            f"Clinical profile compatible with: {'; '.join(fallback_parts[:2])}"[:2000],
                         )
                     ]
-                else:
-                    criteria_inputs_entities = []
+                    if fallback_parts
+                    else []
+                )
             else:
-                criteria_inputs_entities = [
-                    TrialCriteria(
-                        trial_id=trial.id,
-                        criteria_type=c.criteria_type.upper(),
-                        description=c.description.strip(),
-                    )
+                criteria_specs = [
+                    (c.criteria_type.upper(), c.description.strip())
                     for c in criteria_inputs
                     if c.description.strip()
                 ]
 
-            for entity in criteria_inputs_entities:
-                self.criteria_repository.create(entity)
-
-            if criteria_inputs_entities:
-                self.criteria_repository.flush()
-                for entity in criteria_inputs_entities:
-                    self.embedding_service.create_trial_embedding(
-                        criteria_id=entity.id,
-                        text=entity.description,
-                    )
-
-            trial_embedding_text = (
-                self._build_trial_embedding_from_model(trial)
-            )
-
-            self.embedding_service.create_or_update_trial_embedding(
-                trial_id=trial.id,
-                text=trial_embedding_text,
-            )
-
-            self.audit_service.log(
-                action="CREATE_TRIAL",
-                resource_type="Trial",
-                resource_id=trial.id,
+            self._persist_trial_with_criteria_and_audit(
+                trial=trial,
+                criteria_specs=criteria_specs,
                 hospital_id=hospital_id,
-                **self._actor_audit_fields(current_user),
-                details=(
-                    f"Trial '{trial.title}' created."
-                ),
-                commit=False,
+                current_user=current_user,
+                audit_details=f"Trial '{trial.title}' created.",
+                refresh_trial=True,
             )
-
-            self.repository.commit()
-            self.repository.refresh(trial)
 
             return trial
 
@@ -469,135 +503,26 @@ class TrialService:
                 hospital_id=hospital_id,
             )
 
-            # --------------------------------------------------------
-            # CREATE TRIAL
-            # --------------------------------------------------------
-
-            self.repository.create_trial(trial)
-
-            self.repository.flush()
-
-            # --------------------------------------------------------
-            # CREATE CRITERIA
-            # --------------------------------------------------------
-
-            created_criteria: list[TrialCriteria] = []
-
-            for inclusion_text in extraction.inclusion_criteria:
-
-                entity = TrialCriteria(
-                    trial_id=trial.id,
-                    criteria_type="INCLUSION",
-                    description=inclusion_text,
-                )
-
-                self.criteria_repository.create(
-                    entity
-                )
-
-                created_criteria.append(
-                    entity
-                )
-
-            for exclusion_text in extraction.exclusion_criteria:
-
-                entity = TrialCriteria(
-                    trial_id=trial.id,
-                    criteria_type="EXCLUSION",
-                    description=exclusion_text,
-                )
-
-                self.criteria_repository.create(
-                    entity
-                )
-
-                created_criteria.append(
-                    entity
-                )
-
-            # Flush criteria so database-generated IDs exist
-            self.criteria_repository.flush()
-
-            # --------------------------------------------------------
-            # CREATE CRITERIA EMBEDDINGS
-            # --------------------------------------------------------
-
-            for created_criterion in created_criteria:
-
-                self.embedding_service.create_trial_embedding(
-                    criteria_id=created_criterion.id,
-                    text=created_criterion.description,
-                )
-
-
-            # --------------------------------------------------------
-            # CREATE TRIAL-LEVEL EMBEDDING
-            #
-            # This embedding represents the clinical identity of the
-            # entire trial and is used during first-stage candidate
-            # trial retrieval.
-            # --------------------------------------------------------
-
-            inclusion_criteria = [
-                criterion.description
-                for criterion in created_criteria
-                if criterion.criteria_type == "INCLUSION"
+            criteria_specs = [
+                ("INCLUSION", text) for text in extraction.inclusion_criteria
+            ] + [
+                ("EXCLUSION", text) for text in extraction.exclusion_criteria
             ]
 
-            exclusion_criteria = [
-                criterion.description
-                for criterion in created_criteria
-                if criterion.criteria_type == "EXCLUSION"
-            ]
-
-            trial_embedding_text = (
-                self._build_trial_embedding_text(
-                    trial=trial,
-                    inclusion_criteria=inclusion_criteria,
-                    exclusion_criteria=exclusion_criteria,
-                )
-            )
-
-            self.embedding_service.create_or_update_trial_embedding(
-                trial_id=trial.id,
-                text=trial_embedding_text,
-            )
-
-
-            # --------------------------------------------------------
-            # CREATE AUDIT LOG
-            #
-            # The audit log is added to the same database session and
-            # transaction as the trial, criteria, and embeddings.
-            # --------------------------------------------------------
-
-            self.audit_service.log(
-                action="CREATE_TRIAL",
-                resource_type="Trial",
-                resource_id=trial.id,
+            criteria_count = self._persist_trial_with_criteria_and_audit(
+                trial=trial,
+                criteria_specs=criteria_specs,
                 hospital_id=hospital_id,
-                **self._actor_audit_fields(current_user),
-                details=(
-                    f"Trial '{trial.title}' "
-                    "created from PDF import."
-                ),
-                commit=False,
+                current_user=current_user,
+                audit_details=f"Trial '{trial.title}' created from PDF import.",
+                refresh_trial=False,
             )
-
-            # --------------------------------------------------------
-            # COMMIT ENTIRE IMPORT
-            #
-            # Trial + criteria + embeddings + audit log are committed
-            # atomically.
-            # --------------------------------------------------------
-
-            self.repository.commit()
 
             logger.info(
                 "Trial PDF processed successfully. "
                 "trial_id=%s criteria_count=%s",
                 trial.id,
-                len(created_criteria),
+                criteria_count,
             )
 
             return {
