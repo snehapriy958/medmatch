@@ -1,6 +1,6 @@
 # GitHub Publication & Release Preparation Checklist
 
-> **Execution Status:** Prepared for repository owner review. **No** remote push, branch merge, release tag, or public visibility change has been executed. Do not publish publicly until licensing (`LICENSE` + `PyMuPDF`) and owner security decisions below are resolved.
+> **Execution Status:** Local release preparation verified on `release/medmatch-v1-candidate`. **No** remote push, branch merge, release tag, or public visibility change has been executed; approve the promotion commands in Section 2 before publishing.
 
 ---
 
@@ -15,15 +15,16 @@
 
 ## 2. Release Candidate & Branch Promotion Plan (Prepared Commands Only)
 
-1. Review commit history on local branch `release/medmatch-v1-candidate` (`b82ddf52..HEAD`).
-2. Resolve root [`LICENSE`](../LICENSE) selection and `pymupdf` decision per [`docs/LICENSING_AND_NOTICES.md`](LICENSING_AND_NOTICES.md).
-3. Review proposed Task 2 hardening items (`iss`/`aud` JWT claims, ingress `/metrics` blocking, profile-scoped CORS) and apply if desired before public launch.
-4. Suggested release tag (after maintainer sign-off): **`v1.0.0-portfolio`** (or `v1.0.0` once `LICENSE` is populated).
-5. Manual promotion workflow (do **not** execute until items 2–3 are settled):
+1. Verify `release/medmatch-v1-candidate` passes remote `CI` (`ci.yaml`) and `Security Scan` (`security-scan.yaml`) after push.
+2. Root [`LICENSE`](../LICENSE) (`MIT`, `Copyright (c) 2026 Sneha Kumari`), [`NOTICE`](../NOTICE), and `pdfminer.six` + `ReportLab` replacement of `PyMuPDF` are resolved cleanly while preserving Git history and the existing historical tag `v1.0.0` (`ba287c78`).
+3. Production-specific hardening items (`iss`/`aud` JWT claims, ingress `/metrics` blocking, profile-scoped CORS) are intentionally deferred and documented as prototype limitations.
+4. Target new release tag (preserving `v1.0.0`): **`v1.0.0-portfolio`**.
+5. Manual promotion workflow (execute only after owner sign-off):
    ```bash
+   git push -u origin release/medmatch-v1-candidate
    git checkout main
-   git merge --no-ff release/medmatch-v1-candidate
-   git tag -a v1.0.0 -m "MedMatch V2 initial portfolio release"
+   git merge --no-ff release/medmatch-v1-candidate -m "Merge release/medmatch-v1-candidate: MedMatch v1.0.0-portfolio"
+   git tag -a v1.0.0-portfolio -m "MedMatch V2 initial portfolio release"
    git push origin main --follow-tags
    ```
 
@@ -50,8 +51,8 @@
 
 ## 4. Pre-Publication Verification Checklist
 
-- [ ] Root [`LICENSE`](../LICENSE) populated and [`docs/LICENSING_AND_NOTICES.md`](LICENSING_AND_NOTICES.md) `pymupdf` decision finalized.
-- [ ] Optional Git history squash/rewrite evaluated if removing `98a8ccd8` prose header quotes from `docs/archive/reports/security/` history (`2` Gitleaks false-positive prose quotes).
-- [ ] Confirm `.env`, `*.pem`, `evaluation/.cache/`, `evaluation/data/` remain untracked/gitignored.
-- [ ] Verify screenshots under `docs/assets/screenshots/` render cleanly on GitHub and contain synthetic data only.
-- [ ] Configure GitHub repository description, topics, and branch protection on `main`.
+- [x] Root [`LICENSE`](../LICENSE) populated (`MIT`), [`NOTICE`](../NOTICE) created, and `PyMuPDF` replaced by `pdfminer.six` + `ReportLab` ([`docs/LICENSING_AND_NOTICES.md`](LICENSING_AND_NOTICES.md)).
+- [x] History preserved intact (`v1.0.0` preserved; Gitleaks false positives and historical `k8s/secret.yaml` dev placeholder reviewed).
+- [x] Confirm `.env`, `*.pem`, `evaluation/.cache/`, `evaluation/data/` remain untracked/gitignored.
+- [x] Verify screenshots under `docs/assets/screenshots/` render cleanly on GitHub and contain synthetic data only.
+- [ ] Push `release/medmatch-v1-candidate`, verify GitHub Actions (`CI` + `Security Scan`), promote `main`, tag `v1.0.0-portfolio`, and configure repository description/topics.

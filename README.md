@@ -12,7 +12,7 @@ Multi-tenant clinical trial decision-support prototype combining Spring Boot RS2
 - **HNSW Vector Scaling & Filtered Multi-Tenant Fix (`pgvector 0.8.5`, `375,580` rows):** Adding HNSW indexing (`ef_search=100`) cut raw vector scan median latency from **`134.04 ms` to `7.69 ms`** (`Recall@10 = 0.9680`); enabling transaction-local `hnsw.iterative_scan=relaxed_order` recovered small-tenant (`2%` selectivity) filtered retrieval from **`0.97` to `100.0` mean returned rows**.
 - **Eligibility Abstention & Ranking (Stored Gemini 2.5 Flash Caches):** Baseline evaluation recorded **`0/125`** false-`Eligible` predictions across balanced `test` slices (`1/170` including `dev`), while ranking via tier + confidence raised `Eligible` vs `Not Eligible` AUROC from **`0.7173` to `0.9031`** (TREC CT 2021) and **`0.7168` to `0.8534`** (SIGIR 2016).
 - **Frontend Bundle Optimization:** Route-level `React.lazy` splitting cut initial entry JavaScript payload by **`67.9%`**, from **`962.59 kB`** (`276.45 kB` gzip) down to **`309.01 kB`** (`101.36 kB` gzip).
-- **Automated Quality Gate:** **`738`** unique active unit/integration tests verified locally across Python (`623`, including `3` Testcontainers Postgres/Redis tests), Java (`100`), and Vitest/RTL (`15`), alongside a 23-step isolated Docker Compose E2E suite (deterministic mocked LLM evaluation + live Celery/Postgres/Redis), 7-view Chromium Playwright smoke verification, Trivy (`0` CRITICAL/HIGH on lockfiles/manifests), and Gitleaks checks. *(Note: [`.github/workflows/ci.yaml`](.github/workflows/ci.yaml) currently runs `735` offline tests and excludes `tests/integration/test_container_backed_flows.py` unless enabled explicitly.)*
+- **Automated Quality Gate:** **`738`** baseline unit/integration tests + **`7`** PDF regression tests (**`745`** active unit/integration tests across Python `630` including `3` Testcontainers Postgres/pgvector/Redis tests, Java `100`, and Vitest/RTL `15`), alongside a 23-step isolated Docker Compose E2E suite (deterministic mocked LLM evaluation + live Celery/Postgres/Redis), 7-view Chromium Playwright smoke verification, Trivy (`0` CRITICAL/HIGH on lockfiles/manifests), and Gitleaks checks. [`.github/workflows/ci.yaml`](.github/workflows/ci.yaml) configures all `745` unit/integration tests (including enforced Testcontainers execution with `MEDMATCH_REQUIRE_CONTAINER_TESTS=1`).
 
 ---
 
@@ -27,7 +27,7 @@ Screening patients against clinical trial protocols requires matching unstructur
 | Layer | Technologies |
 |---|---|
 | **Identity & Admin Service** (`services/auth-service`) | Java 21, Spring Boot 4.1 / Spring Security, Flyway (`V1`–`V16`), Nimbus JOSE+JWT (`RS256`), PostgreSQL JDBC, Micrometer Prometheus |
-| **AI & Retrieval Service** (`services/ai-service`) | Python 3.12 / 3.13, FastAPI, SQLAlchemy, Alembic (`0001`–`0010`), `pgvector 0.8.5`, Sentence-Transformers (`all-MiniLM-L6-v2` 384-d), PyMuPDF, Celery, Redis 8, `google-genai` (`gemini-2.5-flash`) |
+| **AI & Retrieval Service** (`services/ai-service`) | Python 3.12 / 3.13, FastAPI, SQLAlchemy, Alembic (`0001`–`0010`), `pgvector 0.8.5`, Sentence-Transformers (`all-MiniLM-L6-v2` 384-d), `pdfminer.six`, Celery, Redis 8, `google-genai` (`gemini-2.5-flash`) |
 | **Frontend SPA** (`frontend/medmatch-ui`) | React 19, TypeScript, Vite 8, Tailwind CSS 4, React Hook Form + Zod, Axios, Recharts, Vitest + React Testing Library |
 | **Infrastructure & CI** | Docker Compose, Kubernetes + Kustomize (root [`kustomization.yaml`](kustomization.yaml)), Nginx reverse proxy, GitHub Actions, Trivy, Gitleaks |
 
@@ -143,10 +143,10 @@ Service URLs: Frontend `http://localhost:5173`, Auth Service `http://localhost:8
 
 ## 9. Automated Testing Commands
 
-See [`docs/TESTING_POLICY.md`](docs/TESTING_POLICY.md) for the complete test tier separation (`738` unique active unit/integration tests locally, of which [`.github/workflows/ci.yaml`](.github/workflows/ci.yaml) currently executes `735` offline tests and omits the `3` Testcontainers tests + `1` E2E pytest; `25` historical snapshot tests are excluded). Note that unit, root active, and E2E evaluation tests mock external Gemini calls (`GOOGLE_API_KEY=""` or synthetic test keys); live Gemini verification was limited to single-document Celery PDF extraction during isolated Compose E2E checks and prior stored benchmark caches.
+See [`docs/TESTING_POLICY.md`](docs/TESTING_POLICY.md) for the complete test tier separation (`738` core baseline tests + `7` new `PDFService` regression tests = `745` active unit/integration tests configured in [`.github/workflows/ci.yaml`](.github/workflows/ci.yaml), plus `1` E2E functional pytest locally = `746` total active; `25` historical snapshot tests excluded). Note that unit, root active, Testcontainers, and E2E evaluation tests mock external Gemini calls (`GOOGLE_API_KEY=""` or synthetic test keys); live Gemini verification was limited to single-document Celery PDF extraction during isolated Compose E2E checks and prior stored benchmark caches.
 
 ```bash
-# Python AI Service Unit Tests (195 tests, blank & synthetic API key modes)
+# Python AI Service Unit Tests (202 tests: 195 core + 7 PDFService regression tests, blank & synthetic API key modes)
 cd services/ai-service
 pip install -r requirements.txt -r requirements-dev.txt
 GOOGLE_API_KEY="" PYTHONPATH=. pytest tests/ -q --ignore=tests/integration
@@ -158,8 +158,8 @@ PYTHONPATH=services/ai-service pytest tests \
   --ignore=tests/historical --ignore=tests/reliability \
   --ignore=tests/live_staging_e2e_runner.py --ignore=tests/e2e -q
 
-# Optional Testcontainers Integration (3 tests, requires Docker + requirements-dev.txt)
-cd services/ai-service && PYTHONPATH=. pytest tests/integration/test_container_backed_flows.py -v
+# Enforced Testcontainers Integration (3 tests, requires Docker + requirements-dev.txt; enabled in CI)
+cd services/ai-service && MEDMATCH_REQUIRE_CONTAINER_TESTS=1 GOOGLE_API_KEY="" PYTHONPATH=. pytest tests/integration/test_container_backed_flows.py -v
 
 # Java Auth Service Suite (100 tests across 14 classes)
 cd services/auth-service && mvn -B test
@@ -212,5 +212,5 @@ cd frontend/medmatch-ui && npm run lint && npx tsc -b --noEmit && npm test && np
 
 ## 12. Licensing & Third-Party Notices
 
-- **Project License Status:** No open-source license has been selected yet in [`LICENSE`](LICENSE) (`0` bytes). Do not redistribute or deploy publicly until the repository owner finalizes licensing.
-- **Third-Party Artifacts:** Vendored `services/ai-service/models/all-MiniLM-L6-v2` is **Apache-2.0**; `pymupdf` (`fitz`) carries **AGPL-3.0 / commercial dual licensing** requiring owner resolution (`pypdf` / `pdfminer.six` substitution or AGPL compliance) prior to public release. Full analysis: [`docs/LICENSING_AND_NOTICES.md`](docs/LICENSING_AND_NOTICES.md).
+- **Project License Status:** Original project-authored source code, documentation, infrastructure manifests, evaluation code, tests, and synthetic demo fixtures are licensed under the **MIT License** ([`LICENSE`](LICENSE), `Copyright (c) 2026 Sneha Kumari`).
+- **Third-Party Artifacts & Excluded Scope:** The MIT License does **not** cover third-party software dependencies, vendored pretrained weights (`services/ai-service/models/all-MiniLM-L6-v2`, **Apache-2.0**, unmodified), or externally hosted benchmark datasets (`trec_ct_2021`, `trec_ct_2022`, `sigir_2016`). Production PDF extraction uses **`pdfminer.six`** (**MIT**), synthetic PDF generation uses **`ReportLab`** (**BSD-3-Clause**, dev/test-only), and historical `PyMuPDF` usage has been removed from active dependencies. Full attributions: [`NOTICE`](NOTICE) and [`docs/LICENSING_AND_NOTICES.md`](docs/LICENSING_AND_NOTICES.md).

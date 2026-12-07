@@ -5,7 +5,7 @@ MedMatch separates automated tests by scope, runtime dependency requirements, an
 ## 1. Active Unit Tests
 
 - **AI Service Unit Suite (`services/ai-service/tests/`, excluding `integration/`)**
-  - Covers FastAPI routes, Pydantic schemas, repository queries, clinical eligibility post-processing, caching, hybrid RRF fusion logic, and health checks using deterministic mocks and synthetic keys.
+  - Covers FastAPI routes, Pydantic schemas, repository queries, PDF validation/extraction regression (`pdfminer.six`), clinical eligibility post-processing, caching, hybrid RRF fusion logic, and health checks using deterministic mocks and synthetic keys.
   - **Commands:**
     ```bash
     cd services/ai-service
@@ -42,10 +42,10 @@ MedMatch separates automated tests by scope, runtime dependency requirements, an
     PYTHONPATH=services/ai-service pytest tests/integration/ -q
     ```
 - **Container-Backed PostgreSQL + pgvector + Redis Suite (`services/ai-service/tests/integration/test_container_backed_flows.py`)**
-  - Spins up ephemeral Docker PostgreSQL (`pgvector/pgvector:pg17`) and Redis (`redis:8-alpine`), runs real Flyway/Alembic schemas, and verifies tenant isolation end-to-end.
+  - Spins up ephemeral Docker PostgreSQL (`pgvector/pgvector:pg17`) and Redis (`redis:8-alpine`), verifies tenant isolation and matching end-to-end without a Gemini API key, and stops containers on teardown. Enabled in GitHub Actions (`.github/workflows/ci.yaml`) with `MEDMATCH_REQUIRE_CONTAINER_TESTS=1` so missing Docker/dependencies fail CI instead of silently skipping.
   - **Command:**
     ```bash
-    cd services/ai-service && pytest tests/integration/test_container_backed_flows.py -v
+    cd services/ai-service && MEDMATCH_REQUIRE_CONTAINER_TESTS=1 GOOGLE_API_KEY="" PYTHONPATH=. pytest tests/integration/test_container_backed_flows.py -v
     ```
 
 ## 3. Security Tests

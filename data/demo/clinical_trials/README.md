@@ -78,7 +78,7 @@ POST /api/ai/trials/upload
 Content-Type: multipart/form-data
 ```
 
-The endpoint validates the PDF, extracts text via `pymupdf`, structures the eligibility criteria via Gemini LLM, computes embeddings via `all-MiniLM-L6-v2`, and persists the trial to PostgreSQL/pgvector.
+The endpoint validates the PDF, extracts text via `pdfminer.six`, structures the eligibility criteria via Gemini LLM, computes embeddings via `all-MiniLM-L6-v2`, and persists the trial to PostgreSQL/pgvector.
 
 **Upload order for demo:** Trial A → Trial B → Trial C.
 
