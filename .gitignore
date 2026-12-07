@@ -51,6 +51,7 @@ venv/
 env/
 
 .pytest_cache/
+.ruff_cache/
 .coverage
 htmlcov/
 
@@ -175,12 +176,6 @@ surefire-reports/
 *.pth
 *.onnx
 
-# Generated ML artifacts only
-*.bin
-*.pt
-*.pth
-*.onnx
-
 
 # =========================
 # Frontend Build Cache
@@ -222,5 +217,4 @@ evaluation/.cache/
 .pytest-*/
 services/ai-service/.pytest-*/
 scratch/
-llm_diff.txt
 
