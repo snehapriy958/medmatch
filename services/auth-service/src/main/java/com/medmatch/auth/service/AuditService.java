@@ -16,4 +16,6 @@ public interface AuditService {
     );
 
     List<AuditLog> getUserAuditLogs(UUID userId);
+
+    List<AuditLog> getRecentAuditLogs();
 }

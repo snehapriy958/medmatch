@@ -83,6 +83,18 @@ public class GlobalExceptionHandler {
 
 
 
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ErrorResponse> handleIllegalArgument(
+            IllegalArgumentException ex
+    ) {
+
+        return buildResponse(
+                ex.getMessage(),
+                HttpStatus.BAD_REQUEST
+        );
+    }
+
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGenericException(
             Exception ex

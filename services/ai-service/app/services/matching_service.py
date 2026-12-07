@@ -7,8 +7,6 @@ from app.cache.cache_service import CacheService
 from app.config.settings import settings
 from app.metrics.metrics import (
     EMBEDDING_REQUESTS,
-    EVIDENCE_DROPPED,
-    EVIDENCE_GROUNDED,
     LLM_CACHE_HITS,
     LLM_CACHE_MISSES,
     LLM_REQUESTS,
@@ -18,10 +16,15 @@ from app.metrics.metrics import (
     MATCH_SUCCESS,
     RETRIEVAL_CACHE_HITS,
     RETRIEVAL_CACHE_MISSES,
+    EVIDENCE_DROPPED,
+    EVIDENCE_GROUNDED,
 )
+from app.models.match import Match
 from app.rag.prompt_builder import PromptBuilder
 from app.repositories.hospital_repository import HospitalRepository
+from app.repositories.match_repository import MatchRepository
 from app.repositories.matching_repository import MatchingRepository
+from app.repositories.patient_repository import PatientRepository
 from app.repositories.patient_note_repository import PatientNoteRepository
 from app.repositories.trial_criteria_repository import (
     TrialCriteriaRepository,
@@ -177,6 +180,8 @@ class MatchingService:
         embedding_service: EmbeddingService,
         llm_service: LLMService,
         audit_service: AuditService,
+        match_repository: MatchRepository | None = None,
+        patient_repository: PatientRepository | None = None,
         patient_note_repository: PatientNoteRepository | None = None,
     ) -> None:
         self.repository = repository
@@ -187,6 +192,8 @@ class MatchingService:
         self.embedding_service = embedding_service
         self.llm_service = llm_service
         self.audit_service = audit_service
+        self.match_repository = match_repository
+        self.patient_repository = patient_repository
         self.patient_note_repository = patient_note_repository
         self.cache = CacheService()
 
@@ -489,9 +496,119 @@ class MatchingService:
 
         return trial_ids
 
+    @staticmethod
+    def _extract_trial_metadata(
+        filtered_criteria: list[dict],
+    ) -> dict[str, dict[str, str | None]]:
+        """Map trial_id -> display metadata from retrieved criteria rows."""
+        metadata: dict[str, dict[str, str | None]] = {}
+        for row in filtered_criteria:
+            tid = row.get("trial_id")
+            if tid is None:
+                continue
+            tid_str = str(tid)
+            if tid_str not in metadata:
+                metadata[tid_str] = {
+                    "title": row.get("title"),
+                    "condition": row.get("condition"),
+                    "phase": row.get("phase"),
+                    "status": row.get("status"),
+                    "brief_summary": row.get("brief_summary"),
+                }
+        return metadata
+
+    @staticmethod
+    def _enrich_results_with_trial_metadata(
+        results: list[EligibilityResponse],
+        trial_metadata: dict[str, dict[str, str | None]],
+    ) -> None:
+        """Attach trial title/condition/phase/status to each evaluation result."""
+        for result in results:
+            if len(result.trial_ids_evaluated) != 1:
+                continue
+            meta = trial_metadata.get(result.trial_ids_evaluated[0])
+            if not meta:
+                continue
+            result.trial_title = meta.get("title")
+            result.trial_condition = meta.get("condition")
+            result.trial_phase = meta.get("phase")
+            result.trial_status = meta.get("status")
+
+    def _persist_patient_matches(
+        self,
+        patient_id: UUID,
+        hospital_id: UUID,
+        results: list[EligibilityResponse],
+    ) -> None:
+        """Upsert evaluated trial matches for the given patient and refresh match_count."""
+        if self.patient_repository is None or self.match_repository is None:
+            return
+
+        patient = self.patient_repository.get_patient_by_id(
+            patient_id=patient_id,
+            hospital_id=hospital_id,
+        )
+        if patient is None:
+            return
+
+        for evaluation in results:
+            if len(evaluation.trial_ids_evaluated) != 1:
+                continue
+            try:
+                trial_uuid = UUID(evaluation.trial_ids_evaluated[0])
+            except ValueError:
+                continue
+
+            existing = self.match_repository.get_by_patient_and_trial(
+                patient_id=patient_id,
+                trial_id=trial_uuid,
+                hospital_id=hospital_id,
+            )
+
+            overall_status = (
+                evaluation.eligibility.value
+                if hasattr(evaluation.eligibility, "value")
+                else str(evaluation.eligibility)
+            )
+            matched_list = list(evaluation.matched_inclusion or evaluation.matched_criteria or [])
+            failed_list = list(evaluation.failed_inclusion or evaluation.failed_criteria or [])
+            missing_list = list(evaluation.missing_information or [])
+
+            if existing is not None:
+                existing.confidence = evaluation.confidence
+                existing.overall_status = overall_status
+                existing.matched_criteria = matched_list
+                existing.failed_criteria = failed_list
+                existing.missing_information = missing_list
+                existing.explanation = evaluation.reasoning
+                existing.model_version = settings.LLM_MODEL
+            else:
+                self.match_repository.create_match(
+                    Match(
+                        patient_id=patient_id,
+                        trial_id=trial_uuid,
+                        hospital_id=hospital_id,
+                        confidence=evaluation.confidence,
+                        overall_status=overall_status,
+                        matched_criteria=matched_list,
+                        failed_criteria=failed_list,
+                        missing_information=missing_list,
+                        explanation=evaluation.reasoning,
+                        model_version=settings.LLM_MODEL,
+                    )
+                )
+
+        self.match_repository.db.flush()
+        patient.match_count = self.match_repository.count_positive_matches_for_patient(
+            patient_id=patient_id,
+            hospital_id=hospital_id,
+        )
+        self.match_repository.commit()
+
     def _get_complete_trial_criteria(
         self,
         trial_ids: set[str],
+        trial_metadata: dict[str, dict[str, str | None]] | None = None,
     ) -> list[dict]:
         """
         Fetch every inclusion and exclusion criterion for the candidate
@@ -506,6 +623,22 @@ class MatchingService:
 
         sorted_trial_ids = sorted(trial_ids)
         uuids = [UUID(tid) for tid in sorted_trial_ids]
+
+        trial_meta = trial_metadata or {}
+
+        def _build_entry(criterion, tid_str: str) -> dict:
+            meta = trial_meta.get(tid_str, {})
+            return {
+                "id": str(criterion.id),
+                "trial_id": tid_str,
+                "criteria_type": criterion.criteria_type,
+                "description": criterion.description,
+                "title": meta.get("title"),
+                "condition": meta.get("condition"),
+                "phase": meta.get("phase"),
+                "status": meta.get("status"),
+                "brief_summary": meta.get("brief_summary"),
+            }
 
         # Use set-based batched retrieval if available on repository
         if hasattr(self.trial_criteria_repository, "list_by_trial_ids"):
@@ -522,12 +655,7 @@ class MatchingService:
                 crit_trial_id = str(criterion.trial_id)
                 if crit_trial_id in criteria_by_trial:
                     criteria_by_trial[crit_trial_id].append(
-                        {
-                            "id": str(criterion.id),
-                            "trial_id": crit_trial_id,
-                            "criteria_type": criterion.criteria_type,
-                            "description": criterion.description,
-                        }
+                        _build_entry(criterion, crit_trial_id)
                     )
 
             complete_criteria: list[dict] = []
@@ -546,12 +674,7 @@ class MatchingService:
             )
             for criterion in criteria:
                 complete_criteria.append(
-                    {
-                        "id": str(criterion.id),
-                        "trial_id": str(criterion.trial_id),
-                        "criteria_type": criterion.criteria_type,
-                        "description": criterion.description,
-                    }
+                    _build_entry(criterion, str(criterion.trial_id))
                 )
 
         return complete_criteria
@@ -701,6 +824,14 @@ class MatchingService:
 
             try:
 
+                if patient_id is not None and self.patient_repository is not None:
+                    patient_record = self.patient_repository.get_patient_by_id(
+                        patient_id=patient_id,
+                        hospital_id=validated_hospital_id,
+                    )
+                    if patient_record is None:
+                        raise ValueError("Patient not found in the authenticated hospital.")
+
                 filtered_criteria = (
                     self._retrieve_matching_criteria(
                         patient_note=patient_note,
@@ -708,6 +839,8 @@ class MatchingService:
                         limit=limit,
                     )
                 )
+
+                trial_metadata = self._extract_trial_metadata(filtered_criteria)
 
                 expected_trial_ids = (
                     self._get_retrieved_trial_ids(
@@ -717,7 +850,8 @@ class MatchingService:
 
                 complete_trial_criteria = (
                     self._get_complete_trial_criteria(
-                        expected_trial_ids
+                        expected_trial_ids,
+                        trial_metadata=trial_metadata,
                     )
                 )
 
@@ -857,12 +991,24 @@ class MatchingService:
                             expected_trial_ids
                         ),
                     )
+
+                    self._enrich_results_with_trial_metadata(
+                        response.results,
+                        trial_metadata,
+                    )
                     self._ground_criterion_evidence(
                         response.results,
                         patient_note=patient_note,
                         verified_note_id=verified_note_id,
                         note_id_was_supplied=note_id is not None,
                     )
+
+                    if patient_id is not None:
+                        self._persist_patient_matches(
+                            patient_id=patient_id,
+                            hospital_id=validated_hospital_id,
+                            results=response.results,
+                        )
 
                     for evaluation in response.results:
 
@@ -956,6 +1102,11 @@ class MatchingService:
                     note_id_was_supplied=note_id is not None,
                 )
 
+                self._enrich_results_with_trial_metadata(
+                    llm_results,
+                    trial_metadata,
+                )
+
                 response = (
                     EligibilityEvaluationResponse(
                         results=llm_results
@@ -970,6 +1121,13 @@ class MatchingService:
                     ),
                     ttl=settings.LLM_CACHE_TTL,
                 )
+
+                if patient_id is not None:
+                    self._persist_patient_matches(
+                        patient_id=patient_id,
+                        hospital_id=validated_hospital_id,
+                        results=response.results,
+                    )
 
                 for evaluation in response.results:
 

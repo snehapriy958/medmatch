@@ -23,6 +23,7 @@ import {
   deletePatient,
   addPatientNote,
   listPatientNotes,
+  listPatientMatches,
 } from "../api/patientApi";
 
 import { useAuth } from "../context/AuthContext";
@@ -43,6 +44,7 @@ import type {
   PatientCreate,
   PatientUpdate,
   PatientNote,
+  PatientMatch,
 } from "../types/patient";
 
 const ADMIN_ROLES = [
@@ -127,6 +129,12 @@ export default function Patients() {
 
   const [notes, setNotes] =
     useState<PatientNote[]>([]);
+
+  const [matches, setMatches] =
+    useState<PatientMatch[]>([]);
+
+  const [searchTerm, setSearchTerm] =
+    useState("");
 
   const [notesLoading, setNotesLoading] =
     useState(false);
@@ -382,6 +390,7 @@ export default function Patients() {
       setDetailOpen(true);
 
       setNotes([]);
+      setMatches([]);
       setNotesError(null);
       setNotesLoading(true);
       setAddNoteError(null);
@@ -390,9 +399,11 @@ export default function Patients() {
         const [
           fresh,
           patientNotes,
+          patientMatches,
         ] = await Promise.all([
           getPatient(patient.id),
           listPatientNotes(patient.id),
+          listPatientMatches(patient.id).catch(() => []),
         ]);
 
         setSelectedPatient(fresh);
@@ -406,6 +417,7 @@ export default function Patients() {
         );
 
         setNotes(patientNotes);
+        setMatches(patientMatches);
       } catch (err) {
         setNotesError(
           extractErrorMessage(
@@ -589,19 +601,29 @@ export default function Patients() {
       0
     );
 
+  const filteredPatients = patients.filter((p) => {
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      `${p.first_name} ${p.last_name}`.toLowerCase().includes(q) ||
+      p.mrn.toLowerCase().includes(q) ||
+      p.diagnosis.toLowerCase().includes(q)
+    );
+  });
+
   // ------------------------------------------------------------
   // Render
   // ------------------------------------------------------------
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-4">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-text">
+          <h1 className="text-lg font-semibold text-text">
             Patients
           </h1>
 
-          <p className="text-sm text-text-muted">
+          <p className="text-xs text-text-muted">
             Manage patient records for
             your hospital
           </p>
@@ -610,7 +632,7 @@ export default function Patients() {
         <button
           type="button"
           onClick={openCreateForm}
-          className="flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-dark"
+          className="flex items-center justify-center gap-2 rounded-lg bg-primary px-3.5 py-1.5 text-sm font-medium text-white hover:bg-primary-dark"
         >
           <Plus size={16} />
           Add Patient
@@ -696,84 +718,101 @@ export default function Patients() {
         !loadError &&
         patients.length > 0 && (
           <TableCard
-            title={`All Patients (${totalPatients})`}
+            title={`All Patients (${filteredPatients.length}${searchTerm ? ` of ${totalPatients}` : ""})`}
+            action={
+              <input
+                type="search"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Filter by name, MRN, diagnosis..."
+                className="w-60 rounded-lg border border-border px-3 py-1 text-xs focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+              />
+            }
           >
-            <table className="w-full min-w-[860px] text-left text-sm">
-              <thead>
-                <tr className="text-xs uppercase text-text-muted">
-                  <th className="px-5 py-3">
+            <table className="w-full min-w-[820px] text-left text-xs sm:text-sm">
+              <thead className="sticky top-0 z-10 bg-surface">
+                <tr className="text-[11px] uppercase text-text-muted">
+                  <th className="px-4 py-2.5">
                     MRN
                   </th>
 
-                  <th className="px-5 py-3">
+                  <th className="px-4 py-2.5">
                     Patient
                   </th>
 
-                  <th className="px-5 py-3">
+                  <th className="px-4 py-2.5">
                     Age/Gender
                   </th>
 
-                  <th className="px-5 py-3">
+                  <th className="px-4 py-2.5">
                     Diagnosis
                   </th>
 
-                  <th className="px-5 py-3">
+                  <th className="px-4 py-2.5">
                     Stage
                   </th>
 
-                  <th className="px-5 py-3">
+                  <th className="px-4 py-2.5">
                     Status
                   </th>
 
-                  <th className="px-5 py-3">
+                  <th className="px-4 py-2.5">
                     Potential Matches
                   </th>
 
-                  <th className="px-5 py-3 text-right">
+                  <th className="px-4 py-2.5 text-right">
                     Actions
                   </th>
                 </tr>
               </thead>
 
               <tbody>
-                {patients.map((p) => (
+                {filteredPatients.map((p) => (
                   <tr
                     key={p.id}
-                    className="border-t border-border"
+                    className="border-t border-border hover:bg-surface-alt/50"
                   >
-                    <td className="px-5 py-3 text-text-muted">
+                    <td className="px-4 py-2 text-text-muted">
                       {p.mrn}
                     </td>
 
-                    <td className="px-5 py-3 font-medium text-text">
+                    <td className="px-4 py-2 font-medium text-text">
                       {p.first_name}{" "}
                       {p.last_name}
                     </td>
 
-                    <td className="px-5 py-3 text-text-muted">
+                    <td className="px-4 py-2 text-text-muted">
                       {p.age} /{" "}
                       {p.gender}
                     </td>
 
-                    <td className="px-5 py-3 text-text-muted">
+                    <td className="px-4 py-2 text-text-muted">
                       {p.diagnosis}
                     </td>
 
-                    <td className="px-5 py-3 text-text-muted">
+                    <td className="px-4 py-2 text-text-muted">
                       {p.stage ?? "—"}
                     </td>
 
-                    <td className="px-5 py-3">
+                    <td className="px-4 py-2">
                       <span className="rounded-full bg-primary-bg px-2 py-0.5 text-xs font-medium text-primary-dark">
                         {p.status}
                       </span>
                     </td>
 
-                    <td className="px-5 py-3 text-text-muted">
-                      {p.match_count}
+                    <td className="px-4 py-2">
+                      <span
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
+                          p.match_count > 0
+                            ? "bg-primary-bg text-primary-dark"
+                            : "bg-surface-alt text-text-muted"
+                        }`}
+                      >
+                        {p.match_count}
+                      </span>
                     </td>
 
-                    <td className="px-5 py-3">
+                    <td className="px-4 py-2">
                       <div className="flex justify-end gap-2">
                         <button
                           type="button"
@@ -839,6 +878,7 @@ export default function Patients() {
         isOpen={detailOpen}
         patient={selectedPatient}
         notes={notes}
+        matches={matches}
         notesLoading={notesLoading}
         notesError={notesError}
         isAddingNote={isAddingNote}

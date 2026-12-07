@@ -1,5 +1,6 @@
 import logging
 from pathlib import Path
+from typing import Any
 from uuid import UUID
 
 from celery.exceptions import MaxRetriesExceededError
@@ -69,6 +70,7 @@ def process_trial(
     self,
     file_path: str,
     hospital_id: str,
+    performed_by: dict[str, Any] | None = None,
 ) -> dict[str, str]:
     """
     Process a clinical trial PDF in a Celery worker.
@@ -169,6 +171,7 @@ def process_trial(
         result = trial_service.process_pdf(
             file_path=file_path,
             hospital_id=hospital_uuid,
+            current_user=performed_by,
         )
 
         logger.info(

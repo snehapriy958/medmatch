@@ -111,7 +111,8 @@ class AuditServiceImplTest {
         when(userRepository.findById(targetAtHospitalA.getId()))
                 .thenReturn(Optional.of(targetAtHospitalA));
         List<AuditLog> logs = List.of(AuditLog.builder().action("LOGIN_SUCCESS").build());
-        when(auditLogRepository.findByPerformedById(targetAtHospitalA.getId())).thenReturn(logs);
+        when(auditLogRepository.findByPerformedByIdOrderByCreatedAtDesc(targetAtHospitalA.getId()))
+                .thenReturn(logs);
 
         assertThat(auditService.getUserAuditLogs(targetAtHospitalA.getId())).isEqualTo(logs);
     }
@@ -133,9 +134,35 @@ class AuditServiceImplTest {
         User sysAdmin = User.builder().id(UUID.randomUUID()).email("root@medmatch.org").build();
         authenticateAs(sysAdmin, RoleType.SYSTEM_ADMIN);
         List<AuditLog> logs = List.of(AuditLog.builder().action("LOGIN_SUCCESS").build());
-        when(auditLogRepository.findByPerformedById(targetAtHospitalB.getId())).thenReturn(logs);
+        when(auditLogRepository.findByPerformedByIdOrderByCreatedAtDesc(targetAtHospitalB.getId()))
+                .thenReturn(logs);
 
         assertThat(auditService.getUserAuditLogs(targetAtHospitalB.getId())).isEqualTo(logs);
+    }
+
+    @Test
+    void getRecentAuditLogs_asSystemAdmin_returnsLatestAcrossUsers() {
+        User sysAdmin = User.builder().id(UUID.randomUUID()).email("root@medmatch.org").build();
+        authenticateAs(sysAdmin, RoleType.SYSTEM_ADMIN);
+        List<AuditLog> logs = List.of(AuditLog.builder().action("ELIGIBILITY_EVALUATED").build());
+        when(auditLogRepository.findTop100ByOrderByCreatedAtDesc()).thenReturn(logs);
+
+        assertThat(auditService.getRecentAuditLogs()).isEqualTo(logs);
+    }
+
+    @Test
+    void getRecentAuditLogs_asHospitalAdmin_scopesToHospitalUsers() {
+        authenticateAs(adminAtHospitalA, RoleType.HOSPITAL_ADMIN);
+        when(userRepository.findByEmail(adminAtHospitalA.getEmail()))
+                .thenReturn(Optional.of(adminAtHospitalA));
+        when(userRepository.findByHospitalId(hospitalA.getId()))
+                .thenReturn(List.of(adminAtHospitalA, targetAtHospitalA));
+        List<AuditLog> logs = List.of(AuditLog.builder().action("PATIENT_CREATED").build());
+        when(auditLogRepository.findTop100ByPerformedByIdInOrderByCreatedAtDesc(
+                List.of(adminAtHospitalA.getId(), targetAtHospitalA.getId())))
+                .thenReturn(logs);
+
+        assertThat(auditService.getRecentAuditLogs()).isEqualTo(logs);
     }
 
     @Test

@@ -62,4 +62,20 @@ class AuditControllerTest {
                         .with(user("root@medmatch.org").roles("SYSTEM_ADMIN")))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    void getRecentAuditLogs_asHospitalAdmin_isAllowed() throws Exception {
+        when(auditService.getRecentAuditLogs()).thenReturn(List.of());
+
+        mockMvc.perform(get("/audit-logs/recent")
+                        .with(user("admin@testhosp.org").roles("HOSPITAL_ADMIN")))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void getRecentAuditLogs_asPhysician_isForbidden() throws Exception {
+        mockMvc.perform(get("/audit-logs/recent")
+                        .with(user("physician@testhosp.org").roles("PHYSICIAN")))
+                .andExpect(status().isForbidden());
+    }
 }

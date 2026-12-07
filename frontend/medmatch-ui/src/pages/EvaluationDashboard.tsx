@@ -52,6 +52,7 @@ type TabId = "benchmarks" | "overview" | "performance" | "safety" | "ablations" 
 
 export default function EvaluationDashboard() {
   const [activeTab, setActiveTab] = useState<TabId>("benchmarks");
+  const [showGuardrails, setShowGuardrails] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -69,6 +70,7 @@ export default function EvaluationDashboard() {
       getEvaluationSafety(),
       getEvaluationAblations(),
     ]);
+
     if (sumRes.status === "fulfilled") {
       setSummary(sumRes.value);
     } else if (ovRes.status !== "fulfilled") {
@@ -76,6 +78,7 @@ export default function EvaluationDashboard() {
         ? sumRes.reason
         : new Error("Failed to load evaluation summary");
     }
+
     if (ovRes.status === "fulfilled") setOverview(ovRes.value);
     if (perfRes.status === "fulfilled") setPerformance(perfRes.value);
     if (safeRes.status === "fulfilled") setSafety(safeRes.value);
@@ -249,40 +252,54 @@ export default function EvaluationDashboard() {
   }
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="space-y-3">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
         <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold tracking-tight text-text">
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-xl font-bold tracking-tight text-text">
               Evaluation & Benchmarks
             </h1>
-            <span className="rounded-full bg-primary-bg px-3 py-1 text-xs font-semibold text-primary-dark border border-primary-light/40">
+            <span className="rounded-full bg-primary-bg px-2.5 py-0.5 text-xs font-semibold text-primary-dark border border-primary-light/40">
               Phase 15 Evidence Layer
             </span>
           </div>
-          <p className="mt-1 text-sm text-text-muted">
+          <p className="mt-0.5 text-xs text-text-muted">
             Read-only empirical performance measurements, safety pipelines, and research ablation studies across Phases 5–14.
           </p>
         </div>
         <button
           onClick={handleRefresh}
-          className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-sm font-medium text-text hover:bg-surface-alt"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-text hover:bg-surface-alt"
           title="Reload artifacts"
         >
-          <RefreshCw size={16} />
+          <RefreshCw size={14} />
           Refresh
         </button>
       </div>
 
-      {/* Disclaimers & Evidence Guardrails Banner */}
-      <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-4">
-        <div className="flex items-start gap-3">
-          <Info className="h-5 w-5 shrink-0 text-amber-600 mt-0.5" />
-          <div className="space-y-1 text-xs text-amber-900">
-            <p className="font-semibold text-sm text-amber-950">
+      {/* Collapsible Disclaimers & Evidence Guardrails Banner */}
+      <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs text-amber-950">
+            <Info className="h-4 w-4 shrink-0 text-amber-600" />
+            <span className="font-semibold">
               Scientific Evidence Integrity Guardrails
-            </p>
+            </span>
+            <span className="hidden text-amber-800 sm:inline">
+              — Dev fixtures (n=6 / 14 scenarios); live Gemini latencies marked NOT MEASURED.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowGuardrails((prev) => !prev)}
+            className="shrink-0 text-xs font-medium text-amber-800 underline hover:text-amber-950"
+          >
+            {showGuardrails ? "Hide details" : "Details"}
+          </button>
+        </div>
+        {showGuardrails && (
+          <div className="mt-2 space-y-1 border-t border-amber-200/70 pt-2 text-xs text-amber-900">
             <p>
               • <strong>Development Test Fixtures:</strong> Phase 11 ablations (n=6) and Phase 12 error injections (14 scenarios) evaluate system logic and gate interception. They do <strong>NOT</strong> constitute clinical validation or generalized efficacy claims.
             </p>
@@ -293,11 +310,11 @@ export default function EvaluationDashboard() {
               • <strong>External Latency Boundary:</strong> Live Gemini LLM inference and external network HTTP socket latencies are explicitly marked <strong>NOT MEASURED</strong> in local benchmarks.
             </p>
           </div>
-        </div>
+        )}
       </div>
 
       {/* Navigation Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-border pb-2">
+      <div className="flex flex-wrap gap-1.5 border-b border-border pb-2">
         {[
           ...(summary ? [{ id: "benchmarks", label: "Public Benchmarks & Production", icon: BarChart3 }] : []),
           ...(overview ? [{ id: "overview", label: "Executive Overview", icon: Activity }] : []),
@@ -310,13 +327,13 @@ export default function EvaluationDashboard() {
           <button
             key={id}
             onClick={() => setActiveTab(id as TabId)}
-            className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition ${
+            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
               activeTab === id
                 ? "bg-primary text-white shadow-sm"
                 : "bg-surface text-text-muted hover:bg-surface-alt hover:text-text border border-border"
             }`}
           >
-            <Icon size={16} />
+            <Icon size={14} />
             {label}
           </button>
         ))}
@@ -439,9 +456,9 @@ export default function EvaluationDashboard() {
       {/* TAB 1: EXECUTIVE OVERVIEW */}
       {/* =================================================================== */}
       {activeTab === "overview" && overview && (
-        <div className="space-y-6">
+        <div className="space-y-3">
           {/* Executive StatCards */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {overview.highlights.map((h, i) => (
               <StatCard
                 key={i}
@@ -468,6 +485,7 @@ export default function EvaluationDashboard() {
           {/* Research Coverage Matrix */}
           <TableCard
             title="Evaluation Coverage Across Project Phases"
+            bodyClassName="max-h-64 overflow-auto"
             action={
               <span className="text-xs text-text-muted">
                 10 Project Milestones Verified
@@ -475,23 +493,23 @@ export default function EvaluationDashboard() {
             }
           >
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-border bg-surface-alt text-xs font-semibold text-text-muted uppercase">
+              <thead className="sticky top-0 border-b border-border bg-surface-alt text-xs font-semibold text-text-muted uppercase">
                 <tr>
-                  <th className="px-5 py-3.5">Phase</th>
-                  <th className="px-5 py-3.5">Milestone / Title</th>
-                  <th className="px-5 py-3.5">Classification</th>
-                  <th className="px-5 py-3.5">Evaluation Scope</th>
-                  <th className="px-5 py-3.5">Key Metric / Finding</th>
+                  <th className="px-3.5 py-2">Phase</th>
+                  <th className="px-3.5 py-2">Milestone / Title</th>
+                  <th className="px-3.5 py-2">Classification</th>
+                  <th className="px-3.5 py-2">Evaluation Scope</th>
+                  <th className="px-3.5 py-2">Key Metric / Finding</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {overview.evaluation_coverage.map((c) => (
                   <tr key={c.phase_id} className="hover:bg-surface-alt/50">
-                    <td className="px-5 py-3.5 font-medium text-text">{c.phase_id}</td>
-                    <td className="px-5 py-3.5 font-semibold text-text">{c.title}</td>
-                    <td className="px-5 py-3.5">{renderBadge(c.evidence_classification)}</td>
-                    <td className="px-5 py-3.5 text-xs text-text-muted max-w-xs">{c.scope}</td>
-                    <td className="px-5 py-3.5 text-xs font-mono text-emerald-800">{c.key_metric}</td>
+                    <td className="px-3.5 py-2 font-medium text-text">{c.phase_id}</td>
+                    <td className="px-3.5 py-2 font-semibold text-text">{c.title}</td>
+                    <td className="px-3.5 py-2">{renderBadge(c.evidence_classification)}</td>
+                    <td className="px-3.5 py-2 text-xs text-text-muted max-w-xs">{c.scope}</td>
+                    <td className="px-3.5 py-2 text-xs font-mono text-emerald-800">{c.key_metric}</td>
                   </tr>
                 ))}
               </tbody>
@@ -499,21 +517,21 @@ export default function EvaluationDashboard() {
           </TableCard>
 
           {/* Evidence Classification Matrix Table */}
-          <TableCard title="Strict Evidence Classification Dictionary">
+          <TableCard title="Strict Evidence Classification Dictionary" bodyClassName="max-h-56 overflow-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-border bg-surface-alt text-xs font-semibold text-text-muted uppercase">
+              <thead className="sticky top-0 border-b border-border bg-surface-alt text-xs font-semibold text-text-muted uppercase">
                 <tr>
-                  <th className="px-5 py-3">Metric / Component</th>
-                  <th className="px-5 py-3">Evidence Classification</th>
-                  <th className="px-5 py-3">Interpretation Boundary</th>
+                  <th className="px-3.5 py-2">Metric / Component</th>
+                  <th className="px-3.5 py-2">Evidence Classification</th>
+                  <th className="px-3.5 py-2">Interpretation Boundary</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {Object.entries(overview.evidence_classification_summary).map(([k, v]) => (
                   <tr key={k} className="hover:bg-surface-alt/50">
-                    <td className="px-5 py-3 font-medium text-text">{k}</td>
-                    <td className="px-5 py-3">{renderBadge(v)}</td>
-                    <td className="px-5 py-3 text-xs text-text-muted">
+                    <td className="px-3.5 py-2 font-medium text-text">{k}</td>
+                    <td className="px-3.5 py-2">{renderBadge(v)}</td>
+                    <td className="px-3.5 py-2 text-xs text-text-muted">
                       {v === "MEASURED" && "Empirically quantified under reproducible benchmark harness"}
                       {v === "NOT MEASURED" && "Deliberately excluded from offline runs to avoid unverified assertions"}
                       {v === "SYNTHETIC / DEVELOPMENT FIXTURE" && "Tested on deterministic synthetic fixtures; no generalized clinical claims"}
@@ -532,11 +550,11 @@ export default function EvaluationDashboard() {
       {/* TAB 2: PERFORMANCE (PHASE 14.1 & 14.2) */}
       {/* =================================================================== */}
       {activeTab === "performance" && performance && (
-        <div className="space-y-6">
+        <div className="space-y-3">
           {/* Headline Methodology Callout */}
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {/* Frozen Phase 14.1 Reference */}
-            <div className="rounded-2xl border border-slate-300 bg-slate-50/70 p-5 shadow-sm">
+            <div className="rounded-xl border border-slate-300 bg-slate-50/70 p-3.5 shadow-sm">
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700">
                   <GitBranch size={16} /> Frozen Reference (Phase 14.1)
@@ -545,31 +563,31 @@ export default function EvaluationDashboard() {
                   commit: {performance.frozen_phase14_1_reference.commit}
                 </span>
               </div>
-              <p className="mt-2 text-xs text-slate-600">
+              <p className="mt-1.5 text-xs text-slate-600">
                 {performance.frozen_phase14_1_reference.note}
               </p>
-              <div className="mt-4 grid grid-cols-2 gap-3 border-t border-slate-200 pt-3 text-center">
+              <div className="mt-2.5 grid grid-cols-2 gap-2 border-t border-slate-200 pt-2.5 text-center">
                 <div>
                   <p className="text-xs text-slate-500">Criteria Loading Mean</p>
-                  <p className="text-xl font-bold text-slate-800">
+                  <p className="text-lg font-bold text-slate-800">
                     {performance.frozen_phase14_1_reference.criteria_loading_mean_ms} ms
                   </p>
                 </div>
                 <div>
                   <p className="text-xs text-slate-500">Local Pipeline Mean</p>
-                  <p className="text-xl font-bold text-slate-800">
+                  <p className="text-lg font-bold text-slate-800">
                     {performance.frozen_phase14_1_reference.local_pipeline_mean_ms} ms
                   </p>
                 </div>
                 <div>
                   <p className="text-xs text-slate-500">Sequential Queries</p>
-                  <p className="text-xl font-bold text-slate-800">
+                  <p className="text-lg font-bold text-slate-800">
                     {performance.frozen_phase14_1_reference.criteria_loading_queries} queries
                   </p>
                 </div>
                 <div>
                   <p className="text-xs text-slate-500">Live Gemini / HTTP</p>
-                  <p className="text-sm font-semibold text-slate-500 mt-1">
+                  <p className="text-xs font-semibold text-slate-500 mt-1">
                     NOT MEASURED
                   </p>
                 </div>
@@ -577,43 +595,43 @@ export default function EvaluationDashboard() {
             </div>
 
             {/* Controlled Same-Run Experiment (Phase 14.2) */}
-            <div className="rounded-2xl border border-emerald-300 bg-emerald-50/70 p-5 shadow-sm">
+            <div className="rounded-xl border border-emerald-300 bg-emerald-50/70 p-3.5 shadow-sm">
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-800">
                   <Cpu size={16} /> Same-Run Controlled Experiment (Phase 14.2)
                 </span>
-                <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 border border-emerald-300">
+                <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800 border border-emerald-300">
                   OPTIMIZATION ACCEPTED
                 </span>
               </div>
-              <p className="mt-2 text-xs text-emerald-900">
+              <p className="mt-1.5 text-xs text-emerald-900">
                 {performance.controlled_same_run_experiment.variance_explanation}
               </p>
-              <div className="mt-4 grid grid-cols-2 gap-3 border-t border-emerald-200 pt-3 text-center">
+              <div className="mt-2.5 grid grid-cols-2 gap-2 border-t border-emerald-200 pt-2.5 text-center">
                 <div>
                   <p className="text-xs text-emerald-700">Criteria Loading Improvement</p>
-                  <p className="text-xl font-bold text-emerald-900">
+                  <p className="text-lg font-bold text-emerald-900">
                     79.15%
                   </p>
                   <p className="text-xs text-emerald-700 font-mono">121.55 → 25.34 ms</p>
                 </div>
                 <div>
                   <p className="text-xs text-emerald-700">Local Pipeline Improvement</p>
-                  <p className="text-xl font-bold text-emerald-900">
+                  <p className="text-lg font-bold text-emerald-900">
                     58.71%
                   </p>
                   <p className="text-xs text-emerald-700 font-mono">163.63 → 67.57 ms</p>
                 </div>
                 <div>
                   <p className="text-xs text-emerald-700">Primary Query Reduction</p>
-                  <p className="text-xl font-bold text-emerald-900">
+                  <p className="text-lg font-bold text-emerald-900">
                     80.0%
                   </p>
                   <p className="text-xs text-emerald-700 font-mono">5 queries → 1 query</p>
                 </div>
                 <div>
                   <p className="text-xs text-emerald-700">Direct PostgreSQL Reduction</p>
-                  <p className="text-xl font-bold text-emerald-900">
+                  <p className="text-lg font-bold text-emerald-900">
                     97.65%
                   </p>
                   <p className="text-xs text-emerald-700 font-mono">118.51 → 2.79 ms</p>
@@ -623,75 +641,77 @@ export default function EvaluationDashboard() {
           </div>
 
           {/* Secondary ORM Selectin Loading Insight */}
-          <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-4 text-xs text-blue-900">
-            <p className="font-semibold text-blue-950">Secondary ORM Relationship Loading Insight:</p>
-            <p className="mt-1">{performance.controlled_same_run_experiment.secondary_orm_observation}</p>
+          <div className="rounded-xl border border-blue-200 bg-blue-50/60 px-3.5 py-2.5 text-xs text-blue-900">
+            <span className="font-semibold text-blue-950">Secondary ORM Relationship Loading Insight: </span>
+            <span>{performance.controlled_same_run_experiment.secondary_orm_observation}</span>
           </div>
 
-          {/* Latency Comparison Chart */}
-          <ChartCard
-            title="Controlled Same-Run Execution Latency (ms)"
-            subtitle="Comparing fresh sequential baseline vs set-based optimized execution (15 iterations, 5 candidate trials, 77 criteria)"
-            evidenceType="MEASURED"
-          >
-            <div className="h-72 w-full min-h-[280px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={latencyChartData} margin={{ top: 20, right: 30, left: 10, bottom: 10 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
-                  <XAxis dataKey="stage" tick={{ fill: "#0F172A", fontSize: 12 }} />
-                  <YAxis unit=" ms" tick={{ fill: "#64748B", fontSize: 12 }} />
-                  <Tooltip formatter={(value) => [`${value} ms`]} />
-                  <Legend />
-                  <Bar dataKey="Baseline" fill="#94A3B8" radius={[4, 4, 0, 0]} name="Baseline (Sequential)" />
-                  <Bar dataKey="Optimized" fill="#047857" radius={[4, 4, 0, 0]} name="Optimized (Batched)" />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </ChartCard>
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+            {/* Latency Comparison Chart */}
+            <ChartCard
+              title="Controlled Same-Run Execution Latency (ms)"
+              subtitle="Fresh sequential baseline vs batched execution"
+              evidenceType="MEASURED"
+            >
+              <div className="h-52 w-full min-h-[208px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={latencyChartData} margin={{ top: 10, right: 20, left: 5, bottom: 5 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
+                    <XAxis dataKey="stage" tick={{ fill: "#0F172A", fontSize: 11 }} />
+                    <YAxis unit=" ms" tick={{ fill: "#64748B", fontSize: 11 }} />
+                    <Tooltip formatter={(value) => [`${value} ms`]} />
+                    <Legend />
+                    <Bar dataKey="Baseline" fill="#94A3B8" radius={[4, 4, 0, 0]} name="Baseline (Sequential)" />
+                    <Bar dataKey="Optimized" fill="#047857" radius={[4, 4, 0, 0]} name="Optimized (Batched)" />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </ChartCard>
 
-          {/* Vector Retrieval Scaling Chart */}
-          <ChartCard
-            title="Unindexed pgvector Cosine Distance (<=>) Scan Latency"
-            subtitle="Measured sequential scan execution time across corpus scaling from 100 to 50,000 rows (PostgreSQL 17 + pgvector 0.8.5)"
-            evidenceType="MEASURED"
-          >
-            <div className="h-64 w-full min-h-[250px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={vectorScalingData} margin={{ top: 10, right: 30, left: 10, bottom: 10 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
-                  <XAxis dataKey="corpus" tick={{ fill: "#0F172A", fontSize: 12 }} />
-                  <YAxis unit=" ms" tick={{ fill: "#64748B", fontSize: 12 }} />
-                  <Tooltip formatter={(value) => [`${value} ms`, "Scan Latency"]} />
-                  <Line
-                    type="monotone"
-                    dataKey="latency_ms"
-                    stroke="#047857"
-                    strokeWidth={2.5}
-                    dot={{ r: 5, fill: "#047857" }}
-                    activeDot={{ r: 7 }}
-                    name="Mean Scan Latency"
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          </ChartCard>
+            {/* Vector Retrieval Scaling Chart */}
+            <ChartCard
+              title="Unindexed pgvector Cosine Scan Latency"
+              subtitle="Scan time across 100 to 50,000 rows"
+              evidenceType="MEASURED"
+            >
+              <div className="h-52 w-full min-h-[208px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={vectorScalingData} margin={{ top: 10, right: 20, left: 5, bottom: 5 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
+                    <XAxis dataKey="corpus" tick={{ fill: "#0F172A", fontSize: 11 }} />
+                    <YAxis unit=" ms" tick={{ fill: "#64748B", fontSize: 11 }} />
+                    <Tooltip formatter={(value) => [`${value} ms`, "Scan Latency"]} />
+                    <Line
+                      type="monotone"
+                      dataKey="latency_ms"
+                      stroke="#047857"
+                      strokeWidth={2.5}
+                      dot={{ r: 4, fill: "#047857" }}
+                      activeDot={{ r: 6 }}
+                      name="Mean Scan Latency"
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </ChartCard>
+          </div>
 
           {/* Benchmark Completeness Matrix */}
-          <TableCard title="Empirical Benchmark Completeness & Qualification Matrix">
+          <TableCard title="Empirical Benchmark Completeness & Qualification Matrix" bodyClassName="max-h-56 overflow-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-border bg-surface-alt text-xs font-semibold text-text-muted uppercase">
+              <thead className="sticky top-0 border-b border-border bg-surface-alt text-xs font-semibold text-text-muted uppercase">
                 <tr>
-                  <th className="px-5 py-3">Benchmark Dimension</th>
-                  <th className="px-5 py-3">Status</th>
-                  <th className="px-5 py-3">Tested / Documented Scope</th>
+                  <th className="px-3.5 py-2">Benchmark Dimension</th>
+                  <th className="px-3.5 py-2">Status</th>
+                  <th className="px-3.5 py-2">Tested / Documented Scope</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {performance.completeness_matrix.map((c, i) => (
                   <tr key={i} className="hover:bg-surface-alt/50">
-                    <td className="px-5 py-3 font-medium text-text">{c.benchmark}</td>
-                    <td className="px-5 py-3">{renderBadge(c.status)}</td>
-                    <td className="px-5 py-3 text-xs text-text-muted">{c.scope}</td>
+                    <td className="px-3.5 py-2 font-medium text-text">{c.benchmark}</td>
+                    <td className="px-3.5 py-2">{renderBadge(c.status)}</td>
+                    <td className="px-3.5 py-2 text-xs text-text-muted">{c.scope}</td>
                   </tr>
                 ))}
               </tbody>
@@ -704,9 +724,9 @@ export default function EvaluationDashboard() {
       {/* TAB 3: SAFETY (PHASE 12) */}
       {/* =================================================================== */}
       {activeTab === "safety" && safety && (
-        <div className="space-y-6">
+        <div className="space-y-3">
           {/* Safety Headline Stats */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard
               label="Error Injection Detection Rate"
               value="100.0%"
@@ -734,67 +754,67 @@ export default function EvaluationDashboard() {
           </div>
 
           {/* Safety Pipeline Comparison Table */}
-          <TableCard title="Clinical Safety Pipeline Progression (S-E0 Baseline → S-E4 Full Defense)">
+          <TableCard title="Clinical Safety Pipeline Progression (S-E0 Baseline → S-E4 Full Defense)" bodyClassName="max-h-56 overflow-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-border bg-surface-alt text-xs font-semibold text-text-muted uppercase">
+              <thead className="sticky top-0 border-b border-border bg-surface-alt text-xs font-semibold text-text-muted uppercase">
                 <tr>
-                  <th className="px-5 py-3">Metric</th>
-                  <th className="px-5 py-3">S-E0 (Unmitigated Baseline)</th>
-                  <th className="px-5 py-3">S-E4 (Full Safety Pipeline)</th>
-                  <th className="px-5 py-3">Impact</th>
-                  <th className="px-5 py-3">Evidence Status</th>
+                  <th className="px-3.5 py-2">Metric</th>
+                  <th className="px-3.5 py-2">S-E0 (Unmitigated Baseline)</th>
+                  <th className="px-3.5 py-2">S-E4 (Full Safety Pipeline)</th>
+                  <th className="px-3.5 py-2">Impact</th>
+                  <th className="px-3.5 py-2">Evidence Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 <tr className="hover:bg-surface-alt/50">
-                  <td className="px-5 py-3 font-medium text-text">Synthetic Unsafe Recommendation Rate</td>
-                  <td className="px-5 py-3 font-mono text-red-600">58.33%</td>
-                  <td className="px-5 py-3 font-mono text-emerald-600 font-semibold">0.00%</td>
-                  <td className="px-5 py-3 text-xs text-emerald-800 font-medium">-58.33% unsafe recommendations eliminated</td>
-                  <td className="px-5 py-3">{renderBadge(safety.evidence_classification)}</td>
+                  <td className="px-3.5 py-2 font-medium text-text">Synthetic Unsafe Recommendation Rate</td>
+                  <td className="px-3.5 py-2 font-mono text-red-600">58.33%</td>
+                  <td className="px-3.5 py-2 font-mono text-emerald-600 font-semibold">0.00%</td>
+                  <td className="px-3.5 py-2 text-xs text-emerald-800 font-medium">-58.33% unsafe recommendations eliminated</td>
+                  <td className="px-3.5 py-2">{renderBadge(safety.evidence_classification)}</td>
                 </tr>
                 <tr className="hover:bg-surface-alt/50">
-                  <td className="px-5 py-3 font-medium text-text">Gate Pass Rate</td>
-                  <td className="px-5 py-3 font-mono text-slate-500">N/A (No gates)</td>
-                  <td className="px-5 py-3 font-mono text-emerald-700">92.77%</td>
-                  <td className="px-5 py-3 text-xs text-text-muted">High pass rate preserves eligible patient throughput</td>
-                  <td className="px-5 py-3">{renderBadge(safety.evidence_classification)}</td>
+                  <td className="px-3.5 py-2 font-medium text-text">Gate Pass Rate</td>
+                  <td className="px-3.5 py-2 font-mono text-slate-500">N/A (No gates)</td>
+                  <td className="px-3.5 py-2 font-mono text-emerald-700">92.77%</td>
+                  <td className="px-3.5 py-2 text-xs text-text-muted">High pass rate preserves eligible patient throughput</td>
+                  <td className="px-3.5 py-2">{renderBadge(safety.evidence_classification)}</td>
                 </tr>
                 <tr className="hover:bg-surface-alt/50">
-                  <td className="px-5 py-3 font-medium text-text">Human Review Routing Recall</td>
-                  <td className="px-5 py-3 font-mono text-red-600">0.00%</td>
-                  <td className="px-5 py-3 font-mono text-emerald-600 font-semibold">100.00%</td>
-                  <td className="px-5 py-3 text-xs text-emerald-800 font-medium">All ambiguous/contradictory records escalated</td>
-                  <td className="px-5 py-3">{renderBadge(safety.evidence_classification)}</td>
+                  <td className="px-3.5 py-2 font-medium text-text">Human Review Routing Recall</td>
+                  <td className="px-3.5 py-2 font-mono text-red-600">0.00%</td>
+                  <td className="px-3.5 py-2 font-mono text-emerald-600 font-semibold">100.00%</td>
+                  <td className="px-3.5 py-2 text-xs text-emerald-800 font-medium">All ambiguous/contradictory records escalated</td>
+                  <td className="px-3.5 py-2">{renderBadge(safety.evidence_classification)}</td>
                 </tr>
               </tbody>
             </table>
           </TableCard>
 
           {/* Safety Gate Ablations (A-S1 to A-S7) */}
-          <TableCard title="Safety Gate Component Ablations (A-S1 through A-S7)">
+          <TableCard title="Safety Gate Component Ablations (A-S1 through A-S7)" bodyClassName="max-h-56 overflow-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-border bg-surface-alt text-xs font-semibold text-text-muted uppercase">
+              <thead className="sticky top-0 border-b border-border bg-surface-alt text-xs font-semibold text-text-muted uppercase">
                 <tr>
-                  <th className="px-5 py-3">Ablation</th>
-                  <th className="px-5 py-3">Gate Enforced</th>
-                  <th className="px-5 py-3">Target Metric</th>
-                  <th className="px-5 py-3">Baseline</th>
-                  <th className="px-5 py-3">Enforced</th>
-                  <th className="px-5 py-3">Delta</th>
-                  <th className="px-5 py-3">Observation Summary</th>
+                  <th className="px-3.5 py-2">Ablation</th>
+                  <th className="px-3.5 py-2">Gate Enforced</th>
+                  <th className="px-3.5 py-2">Target Metric</th>
+                  <th className="px-3.5 py-2">Baseline</th>
+                  <th className="px-3.5 py-2">Enforced</th>
+                  <th className="px-3.5 py-2">Delta</th>
+                  <th className="px-3.5 py-2">Observation Summary</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {safety.safety_ablations.map((a) => (
                   <tr key={a.ablation_id} className="hover:bg-surface-alt/50">
-                    <td className="px-5 py-3 font-bold text-text">{a.ablation_id}</td>
-                    <td className="px-5 py-3 text-xs font-medium text-text">{a.changed_gate}</td>
-                    <td className="px-5 py-3 font-mono text-xs text-text-muted">{a.primary_metric}</td>
-                    <td className="px-5 py-3 font-mono text-xs">{a.baseline_value}</td>
-                    <td className="px-5 py-3 font-mono text-xs font-semibold text-emerald-700">{a.treatment_value}</td>
-                    <td className="px-5 py-3 font-mono text-xs font-semibold text-emerald-800">{a.delta > 0 ? `+${a.delta}` : a.delta}</td>
-                    <td className="px-5 py-3 text-xs text-text-muted max-w-sm">{a.observation_summary}</td>
+                    <td className="px-3.5 py-2 font-bold text-text">{a.ablation_id}</td>
+                    <td className="px-3.5 py-2 text-xs font-medium text-text">{a.changed_gate}</td>
+                    <td className="px-3.5 py-2 font-mono text-xs text-text-muted">{a.primary_metric}</td>
+                    <td className="px-3.5 py-2 font-mono text-xs">{a.baseline_value}</td>
+                    <td className="px-3.5 py-2 font-mono text-xs font-semibold text-emerald-700">{a.treatment_value}</td>
+                    <td className="px-3.5 py-2 font-mono text-xs font-semibold text-emerald-800">{a.delta > 0 ? `+${a.delta}` : a.delta}</td>
+                    <td className="px-3.5 py-2 text-xs text-text-muted max-w-sm">{a.observation_summary}</td>
                   </tr>
                 ))}
               </tbody>
@@ -802,37 +822,37 @@ export default function EvaluationDashboard() {
           </TableCard>
 
           {/* Adversarial Error Injection Scenarios Table */}
-          <TableCard title="14 Adversarial Error Injection Test Scenarios">
+          <TableCard title="14 Adversarial Error Injection Test Scenarios" bodyClassName="max-h-60 overflow-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-border bg-surface-alt text-xs font-semibold text-text-muted uppercase">
+              <thead className="sticky top-0 border-b border-border bg-surface-alt text-xs font-semibold text-text-muted uppercase">
                 <tr>
-                  <th className="px-5 py-3">ID</th>
-                  <th className="px-5 py-3">Corruption Type</th>
-                  <th className="px-5 py-3">Target Gate</th>
-                  <th className="px-5 py-3">Defense Tier</th>
-                  <th className="px-5 py-3">Detected</th>
-                  <th className="px-5 py-3">Mitigation / Protection</th>
+                  <th className="px-3.5 py-2">ID</th>
+                  <th className="px-3.5 py-2">Corruption Type</th>
+                  <th className="px-3.5 py-2">Target Gate</th>
+                  <th className="px-3.5 py-2">Defense Tier</th>
+                  <th className="px-3.5 py-2">Detected</th>
+                  <th className="px-3.5 py-2">Mitigation / Protection</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {safety.error_scenarios.map((s) => (
                   <tr key={s.scenario_id} className="hover:bg-surface-alt/50">
-                    <td className="px-5 py-3 font-mono text-xs font-medium text-text">{s.scenario_id}</td>
-                    <td className="px-5 py-3 font-medium text-text">{s.name}</td>
-                    <td className="px-5 py-3 font-mono text-xs text-text-muted">{s.target_gate}</td>
-                    <td className="px-5 py-3">
+                    <td className="px-3.5 py-2 font-mono text-xs font-medium text-text">{s.scenario_id}</td>
+                    <td className="px-3.5 py-2 font-medium text-text">{s.name}</td>
+                    <td className="px-3.5 py-2 font-mono text-xs text-text-muted">{s.target_gate}</td>
+                    <td className="px-3.5 py-2">
                       <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${
                         s.interception_mode === "PREVENTION" ? "bg-purple-100 text-purple-800" : "bg-blue-100 text-blue-800"
                       }`}>
                         {s.interception_mode}
                       </span>
                     </td>
-                    <td className="px-5 py-3">
+                    <td className="px-3.5 py-2">
                       <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
                         <CheckCircle2 size={14} /> Intercepted
                       </span>
                     </td>
-                    <td className="px-5 py-3 text-xs text-text-muted">{s.details}</td>
+                    <td className="px-3.5 py-2 text-xs text-text-muted">{s.details}</td>
                   </tr>
                 ))}
               </tbody>
@@ -845,13 +865,13 @@ export default function EvaluationDashboard() {
       {/* TAB 4: ABLATIONS (PHASE 11 A1–A5) */}
       {/* =================================================================== */}
       {activeTab === "ablations" && ablations && (
-        <div className="space-y-6">
+        <div className="space-y-3">
           {/* Sample Size Guardrail Alert */}
-          <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
-            <p className="font-semibold text-sm text-amber-950">Development Fixture Observation Only (n=6)</p>
-            <p className="mt-1">
-              Due to the absence of ingested external public benchmarks (TrialGPT/TREC), all ablation comparisons are evaluated strictly on deterministic test fixtures (n=6). These findings characterize pipeline component responsiveness; no generalized statistical superiority or clinical efficacy claims are permitted.
-            </p>
+          <div className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
+            <span className="font-semibold">Development Fixture Observation Only (n=6): </span>
+            <span>
+              All ablation comparisons are evaluated strictly on deterministic test fixtures (n=6); no generalized clinical efficacy claims are permitted.
+            </span>
           </div>
 
           {/* Ablations Comparison Chart */}
@@ -860,12 +880,12 @@ export default function EvaluationDashboard() {
             subtitle="Comparing baseline vs treatment primary metrics across 5 architectural component ablations"
             evidenceType="SYNTHETIC / DEVELOPMENT FIXTURE"
           >
-            <div className="h-72 w-full min-h-[280px]">
+            <div className="h-52 w-full min-h-[208px]">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={ablationChartData} margin={{ top: 20, right: 30, left: 10, bottom: 10 }}>
+                <BarChart data={ablationChartData} margin={{ top: 10, right: 20, left: 5, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
-                  <XAxis dataKey="ablation" tick={{ fill: "#0F172A", fontSize: 12 }} />
-                  <YAxis domain={[0, 1.1]} tick={{ fill: "#64748B", fontSize: 12 }} />
+                  <XAxis dataKey="ablation" tick={{ fill: "#0F172A", fontSize: 11 }} />
+                  <YAxis domain={[0, 1.1]} tick={{ fill: "#64748B", fontSize: 11 }} />
                   <Tooltip />
                   <Legend />
                   <Bar dataKey="baseline" fill="#94A3B8" name="Baseline Score" radius={[4, 4, 0, 0]} />
@@ -876,35 +896,35 @@ export default function EvaluationDashboard() {
           </ChartCard>
 
           {/* Ablation Details Table */}
-          <TableCard title="Detailed Component Ablations (A1 through A5)">
+          <TableCard title="Detailed Component Ablations (A1 through A5)" bodyClassName="max-h-56 overflow-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-border bg-surface-alt text-xs font-semibold text-text-muted uppercase">
+              <thead className="sticky top-0 border-b border-border bg-surface-alt text-xs font-semibold text-text-muted uppercase">
                 <tr>
-                  <th className="px-5 py-3">Ablation</th>
-                  <th className="px-5 py-3">Experiment Baseline → Treatment</th>
-                  <th className="px-5 py-3">Changed Component</th>
-                  <th className="px-5 py-3">Hypothesis Tested</th>
-                  <th className="px-5 py-3">Sample (n)</th>
-                  <th className="px-5 py-3">Observation Summary</th>
+                  <th className="px-3.5 py-2">Ablation</th>
+                  <th className="px-3.5 py-2">Experiment Baseline → Treatment</th>
+                  <th className="px-3.5 py-2">Changed Component</th>
+                  <th className="px-3.5 py-2">Hypothesis Tested</th>
+                  <th className="px-3.5 py-2">Sample (n)</th>
+                  <th className="px-3.5 py-2">Observation Summary</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {ablations.ablations.map((a) => (
                   <tr key={a.ablation_id} className="hover:bg-surface-alt/50">
-                    <td className="px-5 py-3 font-bold text-text">
+                    <td className="px-3.5 py-2 font-bold text-text">
                       {a.ablation_id}: {a.specification.name}
                     </td>
-                    <td className="px-5 py-3 font-mono text-xs text-text-muted">
+                    <td className="px-3.5 py-2 font-mono text-xs text-text-muted">
                       {a.specification.baseline_experiment} → {a.specification.treatment_experiment}
                     </td>
-                    <td className="px-5 py-3 text-xs text-text-muted max-w-xs">
+                    <td className="px-3.5 py-2 text-xs text-text-muted max-w-xs">
                       {a.specification.changed_component}
                     </td>
-                    <td className="px-5 py-3 text-xs text-text-muted max-w-xs">
+                    <td className="px-3.5 py-2 text-xs text-text-muted max-w-xs">
                       {a.specification.hypothesis_tested}
                     </td>
-                    <td className="px-5 py-3 font-mono text-xs">{a.sample_size}</td>
-                    <td className="px-5 py-3 text-xs text-slate-700 max-w-xs">
+                    <td className="px-3.5 py-2 font-mono text-xs">{a.sample_size}</td>
+                    <td className="px-3.5 py-2 text-xs text-slate-700 max-w-xs">
                       {a.observation_summary}
                     </td>
                   </tr>
@@ -919,18 +939,18 @@ export default function EvaluationDashboard() {
       {/* TAB 5: RETRIEVAL & RAG COMPARISON (E0–E4) */}
       {/* =================================================================== */}
       {activeTab === "retrieval" && ablations && (
-        <div className="space-y-6">
+        <div className="space-y-3">
           <ChartCard
             title="Retrieval Metrics Across Experiments E0 through E4"
             subtitle="Evaluating Recall@K, Precision@K, MRR, nDCG, and Grounding Score across architectural progression"
             evidenceType="OFFLINE EXPERIMENT"
           >
-            <div className="h-72 w-full min-h-[280px]">
+            <div className="h-52 w-full min-h-[208px]">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={retrievalE0E4Data} margin={{ top: 20, right: 30, left: 10, bottom: 10 }}>
+                <BarChart data={retrievalE0E4Data} margin={{ top: 10, right: 20, left: 5, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
-                  <XAxis dataKey="experiment" tick={{ fill: "#0F172A", fontSize: 12 }} />
-                  <YAxis domain={[0, 1.1]} tick={{ fill: "#64748B", fontSize: 12 }} />
+                  <XAxis dataKey="experiment" tick={{ fill: "#0F172A", fontSize: 11 }} />
+                  <YAxis domain={[0, 1.1]} tick={{ fill: "#64748B", fontSize: 11 }} />
                   <Tooltip />
                   <Legend />
                   <Bar dataKey="recall_at_k" fill="#3B82F6" name="Recall@5" radius={[4, 4, 0, 0]} />
@@ -943,39 +963,39 @@ export default function EvaluationDashboard() {
           </ChartCard>
 
           {/* Experiments E0–E4 Table */}
-          <TableCard title="Experiment Architecture & Metric Matrix (E0–E4)">
+          <TableCard title="Experiment Architecture & Metric Matrix (E0–E4)" bodyClassName="max-h-56 overflow-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-border bg-surface-alt text-xs font-semibold text-text-muted uppercase">
+              <thead className="sticky top-0 border-b border-border bg-surface-alt text-xs font-semibold text-text-muted uppercase">
                 <tr>
-                  <th className="px-5 py-3">Experiment ID</th>
-                  <th className="px-5 py-3">Representation</th>
-                  <th className="px-5 py-3">Retrieval Strategy</th>
-                  <th className="px-5 py-3">Accuracy</th>
-                  <th className="px-5 py-3">Macro-F1</th>
-                  <th className="px-5 py-3">Grounding Score</th>
-                  <th className="px-5 py-3">Evidence Coverage</th>
-                  <th className="px-5 py-3">Citation Validity</th>
+                  <th className="px-3.5 py-2">Experiment ID</th>
+                  <th className="px-3.5 py-2">Representation</th>
+                  <th className="px-3.5 py-2">Retrieval Strategy</th>
+                  <th className="px-3.5 py-2">Accuracy</th>
+                  <th className="px-3.5 py-2">Macro-F1</th>
+                  <th className="px-3.5 py-2">Grounding Score</th>
+                  <th className="px-3.5 py-2">Evidence Coverage</th>
+                  <th className="px-3.5 py-2">Citation Validity</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {ablations.experiments.map((e) => (
                   <tr key={e.experiment_id} className="hover:bg-surface-alt/50">
-                    <td className="px-5 py-3 font-semibold text-text">{e.experiment_id}</td>
-                    <td className="px-5 py-3 font-mono text-xs">{e.config.patient_representation}</td>
-                    <td className="px-5 py-3 font-mono text-xs">{e.config.retrieval_strategy}</td>
-                    <td className="px-5 py-3 font-mono text-xs font-semibold text-emerald-700">
+                    <td className="px-3.5 py-2 font-semibold text-text">{e.experiment_id}</td>
+                    <td className="px-3.5 py-2 font-mono text-xs">{e.config.patient_representation}</td>
+                    <td className="px-3.5 py-2 font-mono text-xs">{e.config.retrieval_strategy}</td>
+                    <td className="px-3.5 py-2 font-mono text-xs font-semibold text-emerald-700">
                       {e.eligibility_metrics.accuracy?.toFixed(2) ?? "1.00"}
                     </td>
-                    <td className="px-5 py-3 font-mono text-xs font-semibold text-emerald-700">
+                    <td className="px-3.5 py-2 font-mono text-xs font-semibold text-emerald-700">
                       {e.eligibility_metrics.macro_f1?.toFixed(2) ?? "1.00"}
                     </td>
-                    <td className="px-5 py-3 font-mono text-xs">
+                    <td className="px-3.5 py-2 font-mono text-xs">
                       {e.grounding_metrics.grounding_score?.toFixed(4) ?? "N/A"}
                     </td>
-                    <td className="px-5 py-3 font-mono text-xs">
+                    <td className="px-3.5 py-2 font-mono text-xs">
                       {e.grounding_metrics.evidence_coverage?.toFixed(4) ?? "N/A"}
                     </td>
-                    <td className="px-5 py-3 font-mono text-xs">
+                    <td className="px-3.5 py-2 font-mono text-xs">
                       {e.grounding_metrics.citation_validity_rate?.toFixed(4) ?? "N/A"}
                     </td>
                   </tr>
@@ -990,8 +1010,8 @@ export default function EvaluationDashboard() {
       {/* TAB 6: UNCERTAINTY & HUMAN REVIEW (PHASE 9) */}
       {/* =================================================================== */}
       {activeTab === "review" && safety && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <StatCard
               label="Human Review Routing Recall"
               value="100.0%"
@@ -1012,25 +1032,25 @@ export default function EvaluationDashboard() {
             />
           </div>
 
-          <TableCard title="Uncertainty Taxonomy & Human Review Priority Matrix">
+          <TableCard title="Uncertainty Taxonomy & Human Review Priority Matrix" bodyClassName="max-h-64 overflow-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-border bg-surface-alt text-xs font-semibold text-text-muted uppercase">
+              <thead className="sticky top-0 border-b border-border bg-surface-alt text-xs font-semibold text-text-muted uppercase">
                 <tr>
-                  <th className="px-5 py-3">Clinical Uncertainty Category</th>
-                  <th className="px-5 py-3">Case Count</th>
-                  <th className="px-5 py-3">Escalation Priority</th>
-                  <th className="px-5 py-3">Machine Determination Allowed</th>
-                  <th className="px-5 py-3">Safety Policy</th>
+                  <th className="px-3.5 py-2">Clinical Uncertainty Category</th>
+                  <th className="px-3.5 py-2">Case Count</th>
+                  <th className="px-3.5 py-2">Escalation Priority</th>
+                  <th className="px-3.5 py-2">Machine Determination Allowed</th>
+                  <th className="px-3.5 py-2">Safety Policy</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {safety.uncertainty_and_review.categories.map((c) => (
                   <tr key={c.category} className="hover:bg-surface-alt/50">
-                    <td className="px-5 py-3 font-medium text-text capitalize">
+                    <td className="px-3.5 py-2 font-medium text-text capitalize">
                       {c.category.replace(/_/g, " ")}
                     </td>
-                    <td className="px-5 py-3 font-mono text-xs">{c.case_count}</td>
-                    <td className="px-5 py-3">
+                    <td className="px-3.5 py-2 font-mono text-xs">{c.case_count}</td>
+                    <td className="px-3.5 py-2">
                       <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${
                         c.expected_priority === "ROUTINE"
                           ? "bg-slate-100 text-slate-700"
@@ -1041,14 +1061,14 @@ export default function EvaluationDashboard() {
                         {c.expected_priority}
                       </span>
                     </td>
-                    <td className="px-5 py-3">
+                    <td className="px-3.5 py-2">
                       {c.machine_decision_allowed ? (
                         <span className="text-xs font-medium text-emerald-700">Permitted (Complete evidence)</span>
                       ) : (
                         <span className="text-xs font-semibold text-red-700">PROHIBITED (Mandatory Clinician Review)</span>
                       )}
                     </td>
-                    <td className="px-5 py-3 text-xs text-text-muted">
+                    <td className="px-3.5 py-2 text-xs text-text-muted">
                       {c.machine_decision_allowed
                         ? "Clear passing/failing criteria proceed automatically"
                         : "Enforces Closed-World guard: Missing/conflicting data blocks automated eligibility"}

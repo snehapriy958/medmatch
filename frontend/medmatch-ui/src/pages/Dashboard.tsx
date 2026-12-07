@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   Activity,
   BarChart3,
@@ -119,18 +120,18 @@ function RoleMetric({
   icon: typeof Users;
 }) {
   return (
-    <Card>
+    <Card className="p-3.5">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-text-muted">{title}</p>
+        <p className="text-xs font-medium text-text-muted">{title}</p>
 
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-bg text-primary">
-          <Icon size={18} />
+        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-bg text-primary">
+          <Icon size={16} />
         </div>
       </div>
 
-      <p className="mt-2 text-2xl font-semibold text-text">{value}</p>
+      <p className="mt-1.5 text-2xl font-semibold text-text">{value}</p>
 
-      <p className="mt-1 text-xs text-text-muted">{description}</p>
+      <p className="mt-0.5 text-xs text-text-muted">{description}</p>
     </Card>
   );
 }
@@ -139,26 +140,43 @@ function QuickAction({
   title,
   description,
   icon: Icon,
+  to,
 }: {
   title: string;
   description: string;
   icon: typeof Search;
+  to?: string;
 }) {
-  return (
-    <div className="rounded-lg border border-border p-4 transition hover:bg-surface-alt">
-      <div className="flex items-start gap-3">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-bg text-primary">
-          <Icon size={18} />
-        </div>
-
-        <div>
-          <p className="text-sm font-medium text-text">{title}</p>
-
-          <p className="mt-1 text-xs text-text-muted">
-            {description}
-          </p>
-        </div>
+  const inner = (
+    <div className="flex items-start gap-2.5">
+      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-bg text-primary">
+        <Icon size={16} />
       </div>
+
+      <div>
+        <p className="text-sm font-medium text-text">{title}</p>
+
+        <p className="mt-0.5 text-xs text-text-muted">
+          {description}
+        </p>
+      </div>
+    </div>
+  );
+
+  if (to) {
+    return (
+      <Link
+        to={to}
+        className="block rounded-lg border border-border p-3 transition hover:border-primary/40 hover:bg-surface-alt"
+      >
+        {inner}
+      </Link>
+    );
+  }
+
+  return (
+    <div className="rounded-lg border border-border p-3 transition hover:bg-surface-alt">
+      {inner}
     </div>
   );
 }
@@ -176,9 +194,9 @@ function SystemAdminDashboard({
   data: SystemDashboardResponse;
 }) {
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* KPI cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {data.metrics.map((metric) => {
           const Icon =
             metricIcons[
@@ -188,32 +206,32 @@ function SystemAdminDashboard({
           const isPositive = metric.growthPercentage >= 0;
 
           return (
-            <Card key={metric.title}>
+            <Card key={metric.title} className="p-3.5">
               <div className="flex items-center justify-between">
-                <p className="text-sm text-text-muted">
+                <p className="text-xs font-medium text-text-muted">
                   {metric.title}
                 </p>
 
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-bg text-primary">
-                  <Icon size={18} />
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-bg text-primary">
+                  <Icon size={16} />
                 </div>
               </div>
 
-              <p className="mt-2 text-2xl font-semibold text-text">
+              <p className="mt-1.5 text-2xl font-semibold text-text">
                 {metric.value}
               </p>
 
               <div
-                className={`mt-1 flex items-center gap-1 text-xs ${
+                className={`mt-0.5 flex items-center gap-1 text-xs ${
                   isPositive
                     ? "text-status-up"
                     : "text-status-down"
                 }`}
               >
                 {isPositive ? (
-                  <TrendingUp size={14} />
+                  <TrendingUp size={13} />
                 ) : (
-                  <TrendingDown size={14} />
+                  <TrendingDown size={13} />
                 )}
 
                 {metric.growthPercentage}% ·{" "}
@@ -225,63 +243,65 @@ function SystemAdminDashboard({
       </div>
 
       {/* Top hospitals */}
-      <Card className="overflow-x-auto p-0">
-        <div className="border-b border-border p-5">
+      <Card className="overflow-hidden p-0">
+        <div className="border-b border-border px-4 py-2.5">
           <h2 className="text-sm font-semibold text-text">
             Top Hospitals
           </h2>
         </div>
 
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="text-xs uppercase text-text-muted">
-              <th className="px-5 py-3">Hospital</th>
-              <th className="px-5 py-3">Users</th>
-              <th className="px-5 py-3">Patients</th>
-              <th className="px-5 py-3">Active Trials</th>
-              <th className="px-5 py-3">Matches</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {data.topHospitals.map((hospital) => (
-              <tr
-                key={hospital.hospitalId}
-                className="border-t border-border"
-              >
-                <td className="px-5 py-3 font-medium text-text">
-                  {hospital.hospitalName}
-                </td>
-
-                <td className="px-5 py-3 text-text-muted">
-                  {hospital.totalUsers}
-                </td>
-
-                <td className="px-5 py-3 text-text-muted">
-                  {hospital.totalPatients}
-                </td>
-
-                <td className="px-5 py-3 text-text-muted">
-                  {hospital.activeTrials}
-                </td>
-
-                <td className="px-5 py-3 text-text-muted">
-                  {hospital.matchesGenerated}
-                </td>
+        <div className="max-h-56 overflow-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="sticky top-0 bg-surface text-xs uppercase text-text-muted">
+              <tr>
+                <th className="px-4 py-2">Hospital</th>
+                <th className="px-4 py-2">Users</th>
+                <th className="px-4 py-2">Patients</th>
+                <th className="px-4 py-2">Active Trials</th>
+                <th className="px-4 py-2">Matches</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+
+            <tbody>
+              {data.topHospitals.map((hospital) => (
+                <tr
+                  key={hospital.hospitalId}
+                  className="border-t border-border hover:bg-surface-alt/50"
+                >
+                  <td className="px-4 py-2 font-medium text-text">
+                    {hospital.hospitalName}
+                  </td>
+
+                  <td className="px-4 py-2 text-text-muted">
+                    {hospital.totalUsers}
+                  </td>
+
+                  <td className="px-4 py-2 text-text-muted">
+                    {hospital.totalPatients}
+                  </td>
+
+                  <td className="px-4 py-2 text-text-muted">
+                    {hospital.activeTrials}
+                  </td>
+
+                  <td className="px-4 py-2 text-text-muted">
+                    {hospital.matchesGenerated}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </Card>
 
       {/* Audit + system health */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card>
-          <h2 className="mb-4 text-sm font-semibold text-text">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <Card className="p-4">
+          <h2 className="mb-3 text-sm font-semibold text-text">
             Audit Summary
           </h2>
 
-          <div className="grid grid-cols-2 gap-4 text-sm">
+          <div className="grid grid-cols-2 gap-3 text-sm">
             <div>
               <p className="text-text-muted">Total Events</p>
 
@@ -379,6 +399,10 @@ function RoleDashboard({
     number | null
   >(null);
 
+  const [totalMatchCount, setTotalMatchCount] = useState<
+    number | null
+  >(null);
+
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -417,6 +441,12 @@ function RoleDashboard({
 
         if (patientsResponse) {
           setPatientCount(patientsResponse.total);
+          setTotalMatchCount(
+            patientsResponse.patients.reduce(
+              (sum, p) => sum + (p.match_count ?? 0),
+              0
+            )
+          );
         }
 
         if (trialsResponse) {
@@ -440,6 +470,7 @@ function RoleDashboard({
 
         setPatientCount(null);
         setActiveTrialCount(null);
+        setTotalMatchCount(null);
         setIsLoading(false);
       }
     }
@@ -463,11 +494,17 @@ function RoleDashboard({
       ? "—"
       : String(activeTrialCount);
 
+  const matchMetricValue = isLoading
+    ? "..."
+    : totalMatchCount === null
+      ? "—"
+      : String(totalMatchCount);
+
   switch (role) {
     case "HOSPITAL_ADMIN":
       return (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <RoleMetric
               title="Hospital Users"
               value="—"
@@ -491,61 +528,67 @@ function RoleDashboard({
 
             <RoleMetric
               title="Matches Generated"
-              value="—"
-              description="AI matching activity"
+              value={matchMetricValue}
+              description="Evaluated eligible / possible matches"
               icon={Activity}
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <Card>
-              <h2 className="mb-4 text-sm font-semibold text-text">
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+            <Card className="p-4">
+              <h2 className="mb-3 text-sm font-semibold text-text">
                 Hospital Management
               </h2>
 
-              <div className="space-y-3">
+              <div className="space-y-2">
                 <QuickAction
                   title="Manage Users"
-                  description="Manage hospital users and roles."
+                  description="Manage hospital users and settings."
                   icon={Users}
+                  to="/settings"
                 />
 
                 <QuickAction
                   title="Manage Patients"
                   description="Review patients belonging to your hospital."
                   icon={Users}
+                  to="/patients"
                 />
 
                 <QuickAction
                   title="Manage Clinical Trials"
                   description="Review and manage available trials."
                   icon={FlaskConical}
+                  to="/trials"
                 />
               </div>
             </Card>
 
-            <Card>
-              <h2 className="mb-4 text-sm font-semibold text-text">
+            <Card className="p-4">
+              <h2 className="mb-3 text-sm font-semibold text-text">
                 Hospital Activity
               </h2>
 
-              <div className="space-y-3">
+              <div className="space-y-2">
                 <QuickAction
                   title="Matching Activity"
                   description="Review AI-powered matching activity."
                   icon={Search}
+                  to="/matching"
                 />
 
                 <QuickAction
                   title="Reports"
                   description="Review hospital reports and analytics."
                   icon={FileText}
+                  to="/reports"
                 />
 
                 <QuickAction
                   title="Audit Logs"
                   description="Review hospital-level audit activity."
                   icon={ShieldCheck}
+                  to="/audit"
                 />
               </div>
             </Card>
@@ -555,8 +598,8 @@ function RoleDashboard({
 
     case "RESEARCH_COORDINATOR":
       return (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <RoleMetric
               title="Patients"
               value={patientMetricValue}
@@ -573,68 +616,74 @@ function RoleDashboard({
 
             <RoleMetric
               title="Matches"
-              value="—"
-              description="AI matching results"
+              value={matchMetricValue}
+              description="Evaluated clinical trial matches"
               icon={Search}
             />
 
             <RoleMetric
               title="Reports"
-              value="—"
+              value="Available"
               description="Generated research reports"
               icon={FileText}
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <Card>
-              <h2 className="mb-4 text-sm font-semibold text-text">
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+            <Card className="p-4">
+              <h2 className="mb-3 text-sm font-semibold text-text">
                 Research Actions
               </h2>
 
-              <div className="space-y-3">
+              <div className="space-y-2">
                 <QuickAction
                   title="Upload Trial Protocol"
                   description="Upload a clinical trial PDF for processing."
                   icon={Upload}
+                  to="/trials"
                 />
 
                 <QuickAction
                   title="Find Trial Matches"
                   description="Evaluate patient eligibility against trials."
                   icon={Search}
+                  to="/matching"
                 />
 
                 <QuickAction
                   title="Review Trials"
                   description="View and manage clinical trial criteria."
                   icon={FlaskConical}
+                  to="/trials"
                 />
               </div>
             </Card>
 
-            <Card>
-              <h2 className="mb-4 text-sm font-semibold text-text">
+            <Card className="p-4">
+              <h2 className="mb-3 text-sm font-semibold text-text">
                 Research Overview
               </h2>
 
-              <div className="space-y-3">
+              <div className="space-y-2">
                 <QuickAction
                   title="Patients"
                   description="Review patients available for matching."
                   icon={Users}
+                  to="/patients"
                 />
 
                 <QuickAction
                   title="Matching Results"
                   description="Review AI eligibility evaluations."
                   icon={ClipboardCheck}
+                  to="/matching"
                 />
 
                 <QuickAction
-                  title="Reports"
-                  description="Review available research reports."
+                  title="Reports & Analytics"
+                  description="Review hospital patient and trial activity reports."
                   icon={BarChart3}
+                  to="/reports"
                 />
               </div>
             </Card>
@@ -644,8 +693,8 @@ function RoleDashboard({
 
     case "PHYSICIAN":
       return (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <RoleMetric
               title="Patients"
               value={patientMetricValue}
@@ -655,8 +704,8 @@ function RoleDashboard({
 
             <RoleMetric
               title="Trial Matches"
-              value="—"
-              description="Potential clinical trial matches"
+              value={matchMetricValue}
+              description="Evaluated clinical trial matches"
               icon={Search}
             />
 
@@ -669,49 +718,62 @@ function RoleDashboard({
 
             <RoleMetric
               title="Reports"
-              value="—"
+              value="Available"
               description="Patient and matching reports"
               icon={FileText}
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <Card>
-              <h2 className="mb-4 text-sm font-semibold text-text">
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+            <Card className="p-4">
+              <h2 className="mb-3 text-sm font-semibold text-text">
                 Clinical Actions
               </h2>
 
-              <div className="space-y-3">
+              <div className="space-y-2">
                 <QuickAction
                   title="My Patients"
                   description="Review your patients and clinical information."
                   icon={Users}
+                  to="/patients"
                 />
 
                 <QuickAction
                   title="Find Trial Matches"
                   description="Search for potentially suitable trials."
                   icon={Search}
+                  to="/matching"
                 />
 
                 <QuickAction
                   title="Clinical Trials"
                   description="Review available clinical trials."
                   icon={FlaskConical}
+                  to="/trials"
                 />
               </div>
             </Card>
 
-            <Card>
-              <h2 className="mb-4 text-sm font-semibold text-text">
+            <Card className="p-4">
+              <h2 className="mb-3 text-sm font-semibold text-text">
                 Matching Overview
               </h2>
 
-              <QuickAction
-                title="AI Eligibility Evaluation"
-                description="Evaluate patient notes against relevant trial criteria."
-                icon={Stethoscope}
-              />
+              <div className="space-y-2">
+                <QuickAction
+                  title="AI Eligibility Evaluation"
+                  description="Evaluate patient notes against relevant trial criteria."
+                  icon={Stethoscope}
+                  to="/matching"
+                />
+
+                <QuickAction
+                  title="Reports & Analytics"
+                  description="Review hospital patient and trial activity reports."
+                  icon={BarChart3}
+                  to="/reports"
+                />
+              </div>
             </Card>
           </div>
         </div>
@@ -719,8 +781,8 @@ function RoleDashboard({
 
     case "TRIAL_SPONSOR":
       return (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <RoleMetric
               title="My Trials"
               value={trialMetricValue}
@@ -744,35 +806,37 @@ function RoleDashboard({
 
             <RoleMetric
               title="Reports"
-              value="—"
+              value="Available"
               description="Trial reports"
               icon={FileText}
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <Card>
-              <h2 className="mb-4 text-sm font-semibold text-text">
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+            <Card className="p-4">
+              <h2 className="mb-3 text-sm font-semibold text-text">
                 Trial Management
               </h2>
 
-              <div className="space-y-3">
+              <div className="space-y-2">
                 <QuickAction
                   title="Clinical Trials"
                   description="Review your clinical trials."
                   icon={FlaskConical}
+                  to="/trials"
                 />
 
                 <QuickAction
                   title="Trial Reports"
                   description="Review trial performance and reports."
                   icon={FileText}
+                  to="/reports"
                 />
               </div>
             </Card>
 
-            <Card>
-              <h2 className="mb-4 text-sm font-semibold text-text">
+            <Card className="p-4">
+              <h2 className="mb-3 text-sm font-semibold text-text">
                 Trial Activity
               </h2>
 
@@ -780,6 +844,7 @@ function RoleDashboard({
                 title="Trial Overview"
                 description="Monitor trial activity and available information."
                 icon={BarChart3}
+                to="/trials"
               />
             </Card>
           </div>
@@ -788,8 +853,8 @@ function RoleDashboard({
 
     case "PATIENT":
       return (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <RoleMetric
               title="Potential Matches"
               value="—"
@@ -819,35 +884,31 @@ function RoleDashboard({
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <Card>
-              <h2 className="mb-4 text-sm font-semibold text-text">
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+            <Card className="p-4">
+              <h2 className="mb-3 text-sm font-semibold text-text">
                 Find Clinical Trials
               </h2>
 
-              <div className="space-y-3">
+              <div className="space-y-2">
                 <QuickAction
                   title="Find Trials"
                   description="Discover clinical trials that may be relevant to your profile."
                   icon={Search}
+                  to="/settings"
                 />
 
                 <QuickAction
                   title="My Matches"
                   description="Review your clinical trial matches."
                   icon={ClipboardCheck}
-                />
-
-                <QuickAction
-                  title="Recommended Trials"
-                  description="View recommended trials based on your available information."
-                  icon={FlaskConical}
+                  to="/settings"
                 />
               </div>
             </Card>
 
-            <Card>
-              <h2 className="mb-4 text-sm font-semibold text-text">
+            <Card className="p-4">
+              <h2 className="mb-3 text-sm font-semibold text-text">
                 My Information
               </h2>
 
@@ -855,6 +916,7 @@ function RoleDashboard({
                 title="My Profile"
                 description="Review and maintain your personal information."
                 icon={Users}
+                to="/settings"
               />
             </Card>
           </div>
@@ -920,14 +982,14 @@ export default function Dashboard() {
   const role = user.role;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Dashboard heading */}
       <div>
         <h1 className="text-xl font-semibold text-text">
           {getRoleTitle(role)}
         </h1>
 
-        <p className="mt-1 text-sm text-text-muted">
+        <p className="mt-0.5 text-xs text-text-muted">
           {getRoleSubtitle(role)}
         </p>
       </div>

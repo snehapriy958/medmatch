@@ -17,6 +17,7 @@ from app.config.roles import (
 
 from app.api.deps import (
     get_current_hospital_id,
+    get_match_repository,
     get_patient_note_service,
     get_patient_service,
     require_admin_or_doctor,
@@ -24,6 +25,7 @@ from app.api.deps import (
 )
 
 from app.config.rate_limit import limiter
+from app.repositories.match_repository import MatchRepository
 
 from app.schemas import (
     PatientCreate,
@@ -31,6 +33,8 @@ from app.schemas import (
     PatientResponse,
     PatientUpdate,
 )
+
+from app.schemas.match import MatchResponse
 
 from app.schemas.patient_note import (
     PatientNoteCreate,
@@ -309,3 +313,71 @@ def list_patient_notes(
         patient_id=patient_id,
         hospital_id=hospital_id,
     )
+
+
+@router.get(
+    "/{patient_id}/matches",
+    response_model=list[MatchResponse],
+)
+@limiter.limit("60/minute")
+def list_patient_matches(
+    request: Request,
+    patient_id: UUID,
+    _: Annotated[
+        dict[str, Any],
+        Depends(require_admin_or_doctor()),
+    ],
+    patient_service: Annotated[
+        PatientService,
+        Depends(get_patient_service),
+    ],
+    match_repository: Annotated[
+        MatchRepository,
+        Depends(get_match_repository),
+    ],
+    hospital_id: Annotated[
+        UUID,
+        Depends(get_current_hospital_id),
+    ],
+) -> list[MatchResponse]:
+    """
+    Retrieve persisted clinical trial matches for a patient
+    belonging to the authenticated hospital.
+    """
+
+    patient = patient_service.get_patient(
+        patient_id=patient_id,
+        hospital_id=hospital_id,
+    )
+    if patient is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Patient not found.",
+        )
+
+    matches = match_repository.list_matches_for_patient(
+        patient_id=patient_id,
+        hospital_id=hospital_id,
+    )
+    return [
+        MatchResponse(
+            id=m.id,
+            patient_id=m.patient_id,
+            trial_id=m.trial_id,
+            hospital_id=m.hospital_id,
+            trial_title=m.trial.title if m.trial else None,
+            trial_condition=m.trial.condition if m.trial else None,
+            trial_phase=m.trial.phase if m.trial else None,
+            trial_status=m.trial.status if m.trial else None,
+            confidence=m.confidence,
+            overall_status=m.overall_status,
+            matched_criteria=list(m.matched_criteria or []),
+            failed_criteria=list(m.failed_criteria or []),
+            missing_information=list(m.missing_information or []),
+            explanation=m.explanation,
+            model_version=m.model_version,
+            created_at=m.created_at,
+            updated_at=m.updated_at,
+        )
+        for m in matches
+    ]

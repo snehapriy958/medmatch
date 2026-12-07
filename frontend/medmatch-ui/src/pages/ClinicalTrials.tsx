@@ -112,6 +112,9 @@ export default function ClinicalTrials() {
   const [deleteError, setDeleteError] =
     useState<string | null>(null);
 
+  const [searchTerm, setSearchTerm] =
+    useState("");
+
   // ---------------------------------------------------------------------------
   // Permissions
   // ---------------------------------------------------------------------------
@@ -233,6 +236,20 @@ export default function ClinicalTrials() {
           return;
         }
 
+        const inclusionLines = (values.inclusion_criteria_text ?? "")
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .filter(Boolean)
+          .map((description) => ({ criteria_type: "INCLUSION" as const, description }));
+
+        const exclusionLines = (values.exclusion_criteria_text ?? "")
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .filter(Boolean)
+          .map((description) => ({ criteria_type: "EXCLUSION" as const, description }));
+
+        const criteria = [...inclusionLines, ...exclusionLines];
+
         const payload: TrialCreate = {
           title: values.title,
           brief_summary:
@@ -243,6 +260,7 @@ export default function ClinicalTrials() {
             values.phase || undefined,
           status:
             values.status || undefined,
+          criteria: criteria.length > 0 ? criteria : undefined,
         };
 
         const created =
@@ -416,22 +434,32 @@ export default function ClinicalTrials() {
       0
     );
 
+  const filteredTrials = trials.filter((trial) => {
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      trial.title.toLowerCase().includes(q) ||
+      (trial.condition ?? "").toLowerCase().includes(q) ||
+      (trial.phase ?? "").toLowerCase().includes(q)
+    );
+  });
+
   // ---------------------------------------------------------------------------
   // Render
   // ---------------------------------------------------------------------------
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
 
       {/* Header */}
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-text">
+          <h1 className="text-lg font-semibold text-text">
             Clinical Trials
           </h1>
 
-          <p className="text-sm text-text-muted">
+          <p className="text-xs text-text-muted">
             Manage trials for your hospital
           </p>
         </div>
@@ -571,34 +599,43 @@ export default function ClinicalTrials() {
         !loadError &&
         trials.length > 0 && (
           <TableCard
-            title={`All Trials (${totalTrials})`}
+            title={`All Trials (${filteredTrials.length}${searchTerm ? ` of ${totalTrials}` : ""})`}
+            action={
+              <input
+                type="search"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Filter by title, condition, phase..."
+                className="w-64 rounded-lg border border-border px-3 py-1 text-xs focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+              />
+            }
           >
-            <table className="w-full min-w-[860px] text-left text-sm">
+            <table className="w-full min-w-[820px] text-left text-xs sm:text-sm">
 
-              <thead>
-                <tr className="text-xs uppercase text-text-muted">
+              <thead className="sticky top-0 z-10 bg-surface">
+                <tr className="text-[11px] uppercase text-text-muted">
 
-                  <th className="px-5 py-3">
+                  <th className="px-4 py-2.5">
                     Title
                   </th>
 
-                  <th className="px-5 py-3">
+                  <th className="px-4 py-2.5">
                     Condition
                   </th>
 
-                  <th className="px-5 py-3">
+                  <th className="px-4 py-2.5">
                     Phase
                   </th>
 
-                  <th className="px-5 py-3">
+                  <th className="px-4 py-2.5">
                     Status
                   </th>
 
-                  <th className="px-5 py-3">
+                  <th className="px-4 py-2.5">
                     Criteria
                   </th>
 
-                  <th className="px-5 py-3 text-right">
+                  <th className="px-4 py-2.5 text-right">
                     Actions
                   </th>
 
@@ -607,28 +644,28 @@ export default function ClinicalTrials() {
 
               <tbody>
 
-                {trials.map(
+                {filteredTrials.map(
                   (trial) => (
                     <tr
                       key={trial.id}
-                      className="border-t border-border"
+                      className="border-t border-border hover:bg-surface-alt/50"
                     >
 
-                      <td className="px-5 py-3 font-medium text-text">
-                        {trial.title}
+                      <td className="max-w-md px-4 py-2 font-medium text-text">
+                        <span className="line-clamp-2">{trial.title}</span>
                       </td>
 
-                      <td className="px-5 py-3 text-text-muted">
+                      <td className="px-4 py-2 text-text-muted">
                         {trial.condition ??
                           "—"}
                       </td>
 
-                      <td className="px-5 py-3 text-text-muted">
+                      <td className="px-4 py-2 text-text-muted">
                         {trial.phase ??
                           "—"}
                       </td>
 
-                      <td className="px-5 py-3">
+                      <td className="px-4 py-2">
 
                         {trial.status ? (
                           <span className="rounded-full bg-primary-bg px-2 py-0.5 text-xs font-medium text-primary-dark">
@@ -642,11 +679,11 @@ export default function ClinicalTrials() {
 
                       </td>
 
-                      <td className="px-5 py-3 text-text-muted">
+                      <td className="px-4 py-2 text-text-muted">
                         {trial.criteria.length}
                       </td>
 
-                      <td className="px-5 py-3">
+                      <td className="px-4 py-2">
 
                         <div className="flex justify-end gap-2">
 

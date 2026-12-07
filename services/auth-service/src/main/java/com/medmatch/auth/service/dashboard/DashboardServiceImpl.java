@@ -396,7 +396,7 @@ public class DashboardServiceImpl implements DashboardService {
                 "SELECT COUNT(*) " +
                 "FROM trials " +
                 "WHERE hospital_id = ? " +
-                "AND status = 'Recruiting'";
+                "AND LOWER(status) IN ('recruiting', 'active')";
 
         try (Connection connection =
                      dataSource.getConnection();

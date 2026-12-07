@@ -83,6 +83,37 @@ public class AuditServiceImpl implements AuditService {
             }
         }
 
-        return auditLogRepository.findByPerformedById(userId);
+        return auditLogRepository.findByPerformedByIdOrderByCreatedAtDesc(userId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AuditLog> getRecentAuditLogs() {
+        Authentication authentication =
+                SecurityContextHolder.getContext().getAuthentication();
+
+        boolean isSystemAdmin = authentication.getAuthorities().stream()
+                .anyMatch(authority ->
+                        authority.getAuthority().equals("ROLE_SYSTEM_ADMIN"));
+
+        if (isSystemAdmin) {
+            return auditLogRepository.findTop100ByOrderByCreatedAtDesc();
+        }
+
+        User currentUser = userRepository.findByEmail(authentication.getName())
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Current user not found"));
+
+        List<UUID> hospitalUserIds = userRepository
+                .findByHospitalId(currentUser.getHospital().getId())
+                .stream()
+                .map(User::getId)
+                .toList();
+
+        if (hospitalUserIds.isEmpty()) {
+            return List.of();
+        }
+
+        return auditLogRepository.findTop100ByPerformedByIdInOrderByCreatedAtDesc(hospitalUserIds);
     }
 }

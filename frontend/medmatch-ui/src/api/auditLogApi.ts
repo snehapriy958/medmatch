@@ -10,3 +10,11 @@ export async function getUserAuditLogs(
 
   return data;
 }
+
+export async function getRecentAuditLogs(): Promise<AuditLog[]> {
+  const { data } = await authApiClient.get<AuditLog[]>(
+    "/audit-logs/recent"
+  );
+
+  return data;
+}

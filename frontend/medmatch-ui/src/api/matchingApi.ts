@@ -2,6 +2,7 @@ import { aiApiClient } from "./axios";
 import type {
   MatchingRequest,
   MatchingResponse,
+  MatchingSummaryResponse,
   EligibilityEvaluationResponse,
 } from "../types/matching";
 
@@ -22,6 +23,21 @@ export async function evaluateEligibility(
   const { data } = await aiApiClient.post<EligibilityEvaluationResponse>(
     "/api/matching/evaluate",
     payload
+  );
+  return data;
+}
+
+export async function getMatchingSummary(params?: {
+  start_date?: string;
+  end_date?: string;
+}): Promise<MatchingSummaryResponse> {
+  const query: Record<string, string> = {};
+  if (params?.start_date) query.start_date = params.start_date;
+  if (params?.end_date) query.end_date = params.end_date;
+
+  const { data } = await aiApiClient.get<MatchingSummaryResponse>(
+    "/api/matching/summary",
+    { params: query }
   );
   return data;
 }

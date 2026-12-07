@@ -25,6 +25,7 @@ interface AuthContextValue {
   user: CurrentUser | null;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  refreshUser: () => Promise<void>;
   logout: () => void;
 }
 
@@ -72,6 +73,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(currentUser);
   }
 
+  async function refreshUser() {
+    const currentUser = await getCurrentUser();
+    setUser(currentUser);
+  }
+
   function logout() {
     clearStoredToken();
     setUser(null);
@@ -84,6 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         isLoading,
         login,
+        refreshUser,
         logout,
       }}
     >

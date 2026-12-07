@@ -1,6 +1,9 @@
 from uuid import UUID
 import logging
 
+from sqlalchemy.exc import IntegrityError
+
+from app.exceptions.api_exceptions import BadRequestException
 from app.models.patient import Patient
 from app.repositories.patient_repository import PatientRepository
 from app.repositories.hospital_repository import HospitalRepository
@@ -263,6 +266,12 @@ class PatientService:
                 )
 
             return True
+
+        except IntegrityError as exc:
+            self.repository.rollback()
+            raise BadRequestException(
+                "Cannot delete patient because they have recorded clinical trial matches."
+            ) from exc
 
         except Exception:
             self.repository.rollback()

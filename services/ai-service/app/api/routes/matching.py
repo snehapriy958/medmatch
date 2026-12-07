@@ -1,18 +1,24 @@
+from datetime import date, datetime, timezone
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.deps import (
     get_current_hospital_id,
+    get_match_repository,
     get_matching_service,
-    require_admin_or_researcher,
+    require_doctor_or_researcher,
+    require_trial_viewer,
 )
 from app.config.rate_limit import limiter
+from app.config.roles import TRIAL_SPONSOR
 from app.config.settings import settings
+from app.repositories.match_repository import MatchRepository
 from app.schemas import MatchingResponse
 from app.schemas.eligibility import EligibilityEvaluationResponse
+from app.schemas.match import MatchSummaryResponse
 from app.services.matching_service import MatchingService
 
 
@@ -40,7 +46,7 @@ class MatchingRequest(BaseModel):
 
     patient_id: UUID | None = Field(
         default=None,
-        description="Patient whose saved note is being evaluated.",
+        description="Patient whose saved note is being evaluated and whose matches may be persisted.",
     )
 
     note_id: UUID | None = Field(
@@ -74,7 +80,7 @@ def search_matching_trials(
     body: MatchingRequest,
     _: Annotated[
         dict[str, Any],
-        Depends(require_admin_or_researcher()),
+        Depends(require_doctor_or_researcher()),
     ],
     service: Annotated[
         MatchingService,
@@ -111,7 +117,7 @@ def evaluate_patient_eligibility(
     body: MatchingRequest,
     current_user: Annotated[
         dict[str, Any],
-        Depends(require_admin_or_researcher()),
+        Depends(require_doctor_or_researcher()),
     ],
     service: Annotated[
         MatchingService,
@@ -135,3 +141,79 @@ def evaluate_patient_eligibility(
         patient_id=body.patient_id,
         note_id=body.note_id,
     )
+
+
+@router.get(
+    "/summary",
+    response_model=MatchSummaryResponse,
+    summary="Hospital Eligibility Evaluation Summary",
+    description=(
+        "Aggregate counts of persisted eligibility evaluations for the "
+        "authenticated hospital, optionally filtered by date range."
+    ),
+)
+@limiter.limit("60/minute")
+def get_matching_summary(
+    request: Request,
+    current_user: Annotated[
+        dict[str, Any],
+        Depends(require_trial_viewer()),
+    ],
+    match_repository: Annotated[
+        MatchRepository,
+        Depends(get_match_repository),
+    ],
+    hospital_id: Annotated[
+        UUID,
+        Depends(get_current_hospital_id),
+    ],
+    start_date: date | None = None,
+    end_date: date | None = None,
+) -> MatchSummaryResponse:
+    """
+    Return persisted match statistics for the authenticated hospital.
+    """
+
+    if start_date and end_date and start_date > end_date:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="start_date must not be after end_date.",
+        )
+
+    start_dt = (
+        datetime(
+            start_date.year,
+            start_date.month,
+            start_date.day,
+            0,
+            0,
+            0,
+            tzinfo=timezone.utc,
+        )
+        if start_date
+        else None
+    )
+    end_dt = (
+        datetime(
+            end_date.year,
+            end_date.month,
+            end_date.day,
+            23,
+            59,
+            59,
+            999999,
+            tzinfo=timezone.utc,
+        )
+        if end_date
+        else None
+    )
+
+    summary = match_repository.get_hospital_summary(
+        hospital_id=hospital_id,
+        start_dt=start_dt,
+        end_dt=end_dt,
+    )
+    if current_user.get("role") == TRIAL_SPONSOR:
+        summary["patients_matched_count"] = None
+
+    return MatchSummaryResponse(**summary)

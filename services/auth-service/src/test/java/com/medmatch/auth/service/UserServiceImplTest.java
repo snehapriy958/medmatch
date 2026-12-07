@@ -44,6 +44,7 @@ class UserServiceImplTest {
     @Mock private HospitalRepository hospitalRepository;
     @Mock private RoleRepository roleRepository;
     @Mock private PasswordEncoder passwordEncoder;
+    @Mock private AuditService auditService;
 
     @InjectMocks
     private UserServiceImpl userService;
@@ -164,5 +165,54 @@ class UserServiceImplTest {
         userService.deleteUser(targetAtHospitalA.getId());
 
         verify(userRepository).delete(targetAtHospitalA);
+    }
+
+    @Test
+    void updateCurrentUserProfile_updatesFieldsAndEncodesValidNewPassword() {
+        callerAtHospitalA.setPassword("hashed-old");
+        when(userRepository.findByEmail(callerAtHospitalA.getEmail()))
+                .thenReturn(Optional.of(callerAtHospitalA));
+        when(passwordEncoder.matches("oldpass123", "hashed-old")).thenReturn(true);
+        when(passwordEncoder.encode("newpass123")).thenReturn("hashed-new");
+        when(userRepository.save(callerAtHospitalA)).thenReturn(callerAtHospitalA);
+
+        com.medmatch.auth.dto.ProfileUpdateRequest req = com.medmatch.auth.dto.ProfileUpdateRequest.builder()
+                .firstName("Updated")
+                .lastName("Doctor")
+                .phone("9998887776")
+                .currentPassword("oldpass123")
+                .newPassword("newpass123")
+                .build();
+
+        com.medmatch.auth.dto.UserResponse updated =
+                userService.updateCurrentUserProfile(callerAtHospitalA.getEmail(), req);
+
+        assertThat(updated.getFirstName()).isEqualTo("Updated");
+        assertThat(callerAtHospitalA.getPassword()).isEqualTo("hashed-new");
+        verify(auditService).createAuditLog(
+                callerAtHospitalA.getId(),
+                "PASSWORD_CHANGED",
+                "USER",
+                callerAtHospitalA.getId(),
+                "User updated profile and password: " + callerAtHospitalA.getEmail()
+        );
+    }
+
+    @Test
+    void updateCurrentUserProfile_wrongCurrentPassword_throwsInvalidCredentials() {
+        callerAtHospitalA.setPassword("hashed-old");
+        when(userRepository.findByEmail(callerAtHospitalA.getEmail()))
+                .thenReturn(Optional.of(callerAtHospitalA));
+        when(passwordEncoder.matches("wrongpass", "hashed-old")).thenReturn(false);
+
+        com.medmatch.auth.dto.ProfileUpdateRequest req = com.medmatch.auth.dto.ProfileUpdateRequest.builder()
+                .firstName("Updated")
+                .lastName("Doctor")
+                .currentPassword("wrongpass")
+                .newPassword("newpass123")
+                .build();
+
+        assertThatThrownBy(() -> userService.updateCurrentUserProfile(callerAtHospitalA.getEmail(), req))
+                .isInstanceOf(com.medmatch.auth.exception.InvalidCredentialsException.class);
     }
 }

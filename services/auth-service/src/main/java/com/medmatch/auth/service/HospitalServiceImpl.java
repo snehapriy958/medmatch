@@ -63,6 +63,10 @@ public class HospitalServiceImpl implements HospitalService {
         }
 
 
+        if (hospital.getActive() == null) {
+            hospital.setActive(true);
+        }
+
         return hospitalRepository.save(hospital);
     }
 
@@ -108,6 +112,10 @@ public class HospitalServiceImpl implements HospitalService {
                 updatedHospital.getAddress()
         );
 
+
+        if (hospital.getActive() == null) {
+            hospital.setActive(true);
+        }
 
         return hospitalRepository.save(hospital);
     }

@@ -1,13 +1,14 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import axios from "axios";
 import {
   ShieldAlert,
   AlertCircle,
   Search,
   User,
+  Activity,
 } from "lucide-react";
 
-import { getUserAuditLogs } from "../api/auditLogApi";
+import { getRecentAuditLogs, getUserAuditLogs } from "../api/auditLogApi";
 import { useAuth } from "../context/AuthContext";
 import TableCard from "../components/common/TableCard";
 import type { AuditLog } from "../types/auditLog";
@@ -38,13 +39,10 @@ export default function AuditLogs() {
     ? ADMIN_ROLES.includes(user.role)
     : false;
 
-  const [lookupUserId, setLookupUserId] = useState<string>(
-    user?.id ?? ""
-  );
-
-  const [inputValue, setInputValue] = useState<string>(
-    user?.id ?? ""
-  );
+  const [mode, setMode] = useState<"recent" | "user">("recent");
+  const [lookupUserId, setLookupUserId] = useState<string>("");
+  const [inputValue, setInputValue] = useState<string>("");
+  const [actionFilter, setActionFilter] = useState<string>("ALL");
 
   const [logs, setLogs] = useState<AuditLog[]>([]);
 
@@ -53,7 +51,7 @@ export default function AuditLogs() {
    * the first API request is expected immediately.
    */
   const [isLoading, setIsLoading] = useState<boolean>(
-    Boolean(user?.id && isAuthorized)
+    Boolean(isAuthorized)
   );
 
   const [loadError, setLoadError] = useState<string | null>(
@@ -61,21 +59,25 @@ export default function AuditLogs() {
   );
 
   /*
-   * Load audit logs whenever the selected user ID changes.
-   *
-   * Important:
-   * This effect does NOT synchronously call setState before
-   * starting the request. The state updates happen only when
-   * the asynchronous API request resolves/rejects.
+   * Load recent audit logs across hospital/system or logs for a specific user.
    */
   useEffect(() => {
-    if (!isAuthorized || !lookupUserId) {
+    if (!isAuthorized) {
+      return;
+    }
+
+    if (mode === "user" && !lookupUserId) {
       return;
     }
 
     let cancelled = false;
 
-    getUserAuditLogs(lookupUserId)
+    const request =
+      mode === "recent"
+        ? getRecentAuditLogs()
+        : getUserAuditLogs(lookupUserId);
+
+    request
       .then((result) => {
         if (cancelled) {
           return;
@@ -108,7 +110,29 @@ export default function AuditLogs() {
     return () => {
       cancelled = true;
     };
-  }, [isAuthorized, lookupUserId]);
+  }, [isAuthorized, mode, lookupUserId]);
+
+  const availableActions = useMemo(() => {
+    const unique = new Set(logs.map((l) => l.action));
+    return ["ALL", ...Array.from(unique).sort()];
+  }, [logs]);
+
+  const visibleLogs = useMemo(() => {
+    if (actionFilter === "ALL") {
+      return logs;
+    }
+    return logs.filter((l) => l.action === actionFilter);
+  }, [logs, actionFilter]);
+
+  function showAllRecent() {
+    setMode("recent");
+    setInputValue("");
+    setLookupUserId("");
+    setActionFilter("ALL");
+    setIsLoading(true);
+    setLoadError(null);
+    setLogs([]);
+  }
 
   function handleLookupSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -116,13 +140,12 @@ export default function AuditLogs() {
     const trimmed = inputValue.trim();
 
     if (!trimmed) {
+      showAllRecent();
       return;
     }
 
-    /*
-     * These state updates happen from the user event handler,
-     * not synchronously inside an effect.
-     */
+    setMode("user");
+    setActionFilter("ALL");
     setIsLoading(true);
     setLoadError(null);
     setLogs([]);
@@ -137,10 +160,9 @@ export default function AuditLogs() {
       return;
     }
 
-    /*
-     * These updates happen from a click event.
-     */
+    setMode("user");
     setInputValue(trimmed);
+    setActionFilter("ALL");
     setIsLoading(true);
     setLoadError(null);
     setLogs([]);
@@ -171,32 +193,29 @@ export default function AuditLogs() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Page heading */}
       <div>
         <h1 className="text-xl font-semibold text-text">
           Audit Logs
         </h1>
 
-        <p className="text-sm text-text-muted">
-          Showing audit history for a specific user ID. There is
-          currently no hospital-wide audit endpoint — this always
-          reflects one user's actions at a time, defaulting to
-          your own.
+        <p className="text-xs text-text-muted">
+          Showing newest-first audit activity across authentication, clinical trials, patients, and AI eligibility evaluations.
         </p>
       </div>
 
-      {/* User lookup */}
+      {/* User lookup & filters */}
       <form
         onSubmit={handleLookupSubmit}
-        className="flex flex-wrap items-end gap-3 rounded-2xl border border-border bg-surface p-5 shadow-sm"
+        className="flex flex-wrap items-end gap-2.5 rounded-2xl border border-border bg-surface p-3.5 shadow-sm"
       >
-        <div className="min-w-[280px] flex-1">
+        <div className="min-w-[240px] flex-1">
           <label
             htmlFor="audit-user-id"
-            className="mb-1 block text-sm font-medium text-text"
+            className="mb-1 block text-xs font-medium text-text"
           >
-            User ID
+            Filter by User ID
           </label>
 
           <input
@@ -206,27 +225,65 @@ export default function AuditLogs() {
             onChange={(e) =>
               setInputValue(e.target.value)
             }
-            placeholder="User UUID"
+            placeholder="Paste User UUID or leave empty for all recent"
             autoComplete="off"
-            className="w-full rounded-lg border border-border px-3 py-2 font-mono text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            className="w-full rounded-lg border border-border px-3 py-2 font-mono text-xs focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
           />
+        </div>
+
+        <div>
+          <label
+            htmlFor="audit-action-filter"
+            className="mb-1 block text-xs font-medium text-text"
+          >
+            Action
+          </label>
+          <select
+            id="audit-action-filter"
+            value={actionFilter}
+            onChange={(e) => setActionFilter(e.target.value)}
+            className="rounded-lg border border-border bg-surface px-3 py-2 text-xs text-text focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+          >
+            {availableActions.map((act) => (
+              <option key={act} value={act}>
+                {act === "ALL" ? "All Actions" : act}
+              </option>
+            ))}
+          </select>
         </div>
 
         <button
           type="submit"
-          className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-dark"
+          className="flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-medium text-white hover:bg-primary-dark"
         >
-          <Search size={16} />
+          <Search size={14} />
           Look up
+        </button>
+
+        <button
+          type="button"
+          onClick={showAllRecent}
+          className={`flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-medium ${
+            mode === "recent"
+              ? "border-primary bg-primary-bg text-primary-dark"
+              : "border-border text-text hover:bg-surface-alt"
+          }`}
+        >
+          <Activity size={14} />
+          All recent
         </button>
 
         {user && (
           <button
             type="button"
             onClick={() => viewUser(user.id)}
-            className="flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium text-text hover:bg-surface-alt"
+            className={`flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-medium ${
+              mode === "user" && lookupUserId === user.id
+                ? "border-primary bg-primary-bg text-primary-dark"
+                : "border-border text-text hover:bg-surface-alt"
+            }`}
           >
-            <User size={16} />
+            <User size={14} />
             My own logs
           </button>
         )}
@@ -250,14 +307,14 @@ export default function AuditLogs() {
       {/* Empty state */}
       {!isLoading &&
         !loadError &&
-        logs.length === 0 && (
+        visibleLogs.length === 0 && (
           <div className="rounded-2xl border border-border bg-surface p-10 text-center shadow-sm">
             <p className="text-sm font-medium text-text">
               No audit log entries
             </p>
 
             <p className="mt-1 text-sm text-text-muted">
-              This user has no recorded actions yet.
+              No matching audit entries recorded for this filter.
             </p>
           </div>
         )}
@@ -265,69 +322,70 @@ export default function AuditLogs() {
       {/* Audit table */}
       {!isLoading &&
         !loadError &&
-        logs.length > 0 && (
+        visibleLogs.length > 0 && (
           <TableCard
-            title={`Audit Log Entries (${logs.length})`}
+            title={`Audit Log Entries (${visibleLogs.length})`}
+            bodyClassName="max-h-[calc(100vh-300px)] overflow-auto"
           >
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[960px] text-left text-sm">
-                <thead>
-                  <tr className="text-xs uppercase text-text-muted">
-                    <th className="px-5 py-3">
-                      Timestamp
-                    </th>
+            <table className="w-full min-w-[900px] text-left text-sm">
+              <thead className="sticky top-0 bg-surface-alt">
+                <tr className="text-xs uppercase text-text-muted">
+                  <th className="px-3.5 py-2">
+                    Timestamp
+                  </th>
 
-                    <th className="px-5 py-3">
-                      Action
-                    </th>
+                  <th className="px-3.5 py-2">
+                    Action
+                  </th>
 
-                    <th className="px-5 py-3">
-                      Resource
-                    </th>
+                  <th className="px-3.5 py-2">
+                    Resource
+                  </th>
 
-                    <th className="px-5 py-3">
-                      Performed By
-                    </th>
+                  <th className="px-3.5 py-2">
+                    Performed By
+                  </th>
 
-                    <th className="px-5 py-3">
-                      IP Address
-                    </th>
+                  <th className="px-3.5 py-2">
+                    IP Address
+                  </th>
 
-                    <th className="px-5 py-3">
-                      Details
-                    </th>
-                  </tr>
-                </thead>
+                  <th className="px-3.5 py-2">
+                    Details
+                  </th>
+                </tr>
+              </thead>
 
-                <tbody>
-                  {logs.map((log) => (
-                    <tr
-                      key={log.id}
-                      className="border-t border-border align-top"
-                    >
-                      <td className="whitespace-nowrap px-5 py-3 text-text-muted">
-                        {new Date(
-                          log.createdAt
-                        ).toLocaleString()}
-                      </td>
+              <tbody>
+                {visibleLogs.map((log) => (
+                  <tr
+                    key={log.id}
+                    className="border-t border-border align-top hover:bg-surface-alt/50"
+                  >
+                    <td className="whitespace-nowrap px-3.5 py-2 text-xs text-text-muted">
+                      {new Date(
+                        log.createdAt
+                      ).toLocaleString()}
+                    </td>
 
-                      <td className="px-5 py-3">
-                        <span className="rounded-full bg-surface-alt px-2 py-0.5 text-xs font-medium text-text">
-                          {log.action}
-                        </span>
-                      </td>
+                    <td className="px-3.5 py-2">
+                      <span className="rounded-full bg-surface-alt px-2 py-0.5 text-xs font-medium text-text">
+                        {log.action}
+                      </span>
+                    </td>
 
-                      <td className="px-5 py-3 text-text-muted">
-                        <p className="text-text">
-                          {log.resourceType}
-                        </p>
+                    <td className="px-3.5 py-2 text-text-muted">
+                      <p className="text-xs font-medium text-text">
+                        {log.resourceType}
+                      </p>
 
-                        <p className="font-mono text-xs text-text-muted">
-                          {log.resourceId}
-                        </p>
-                      </td>
+                      <p className="font-mono text-xs text-text-muted">
+                        {log.resourceId ?? "—"}
+                      </p>
+                    </td>
 
-                      <td className="px-5 py-3">
+                    <td className="px-3.5 py-2">
+                      {log.performedById ? (
                         <button
                           type="button"
                           onClick={() =>
@@ -338,20 +396,22 @@ export default function AuditLogs() {
                         >
                           {log.performedById}
                         </button>
-                      </td>
+                      ) : (
+                        <span className="text-xs text-text-muted">System</span>
+                      )}
+                    </td>
 
-                      <td className="px-5 py-3 text-text-muted">
-                        {log.ipAddress}
-                      </td>
+                    <td className="px-3.5 py-2 text-xs text-text-muted">
+                      {log.ipAddress || "—"}
+                    </td>
 
-                      <td className="max-w-xs whitespace-pre-wrap break-words px-5 py-3 text-text-muted">
-                        {log.details}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                    <td className="max-w-xs whitespace-pre-wrap break-words px-3.5 py-2 text-xs text-text-muted">
+                      {log.details}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </TableCard>
         )}
     </div>

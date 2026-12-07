@@ -1,7 +1,9 @@
+from datetime import datetime
 import logging
 from typing import Any
 from uuid import UUID
 
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from app.models.match import Match
@@ -97,6 +99,100 @@ class MatchRepository:
             )
             .all()
         )
+
+    def get_by_patient_and_trial(
+        self,
+        patient_id: UUID,
+        trial_id: UUID,
+        hospital_id: UUID,
+    ) -> Match | None:
+        """
+        Retrieve an existing match for a specific patient and trial inside a hospital.
+        """
+
+        return (
+            self.db.query(Match)
+            .filter(
+                Match.patient_id == patient_id,
+                Match.trial_id == trial_id,
+                Match.hospital_id == hospital_id,
+            )
+            .first()
+        )
+
+    def count_positive_matches_for_patient(
+        self,
+        patient_id: UUID,
+        hospital_id: UUID,
+    ) -> int:
+        """
+        Count matches for a patient that are Eligible or Possibly Eligible.
+        """
+
+        return (
+            self.db.query(Match)
+            .filter(
+                Match.patient_id == patient_id,
+                Match.hospital_id == hospital_id,
+                Match.overall_status.in_(["Eligible", "Possibly Eligible"]),
+            )
+            .count()
+        )
+
+    def get_hospital_summary(
+        self,
+        hospital_id: UUID,
+        start_dt: datetime | None = None,
+        end_dt: datetime | None = None,
+    ) -> dict[str, int]:
+        """
+        Aggregate persisted eligibility match statistics for a hospital.
+        """
+
+        query = self.db.query(
+            func.count(Match.id),
+            func.coalesce(
+                func.sum(case((Match.overall_status == "Eligible", 1), else_=0)),
+                0,
+            ),
+            func.coalesce(
+                func.sum(
+                    case((Match.overall_status == "Possibly Eligible", 1), else_=0)
+                ),
+                0,
+            ),
+            func.coalesce(
+                func.sum(case((Match.overall_status == "Not Eligible", 1), else_=0)),
+                0,
+            ),
+            func.count(
+                func.distinct(
+                    case(
+                        (
+                            Match.overall_status.in_(
+                                ["Eligible", "Possibly Eligible"]
+                            ),
+                            Match.patient_id,
+                        )
+                    )
+                )
+            ),
+        ).filter(Match.hospital_id == hospital_id)
+
+        if start_dt is not None:
+            query = query.filter(Match.created_at >= start_dt)
+
+        if end_dt is not None:
+            query = query.filter(Match.created_at <= end_dt)
+
+        row = query.one()
+        return {
+            "total_evaluations": int(row[0] or 0),
+            "eligible_count": int(row[1] or 0),
+            "possibly_eligible_count": int(row[2] or 0),
+            "not_eligible_count": int(row[3] or 0),
+            "patients_matched_count": int(row[4] or 0),
+        }
 
     def commit(self) -> None:
         """

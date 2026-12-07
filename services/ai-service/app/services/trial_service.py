@@ -2,6 +2,7 @@ import logging
 from typing import Any
 from uuid import UUID
 
+from sqlalchemy.exc import IntegrityError
 from app.models.trial import Trial
 from app.models.trial_criteria import TrialCriteria
 from app.repositories.trial_criteria_repository import (
@@ -45,6 +46,25 @@ class TrialService:
         self.embedding_service = embedding_service
         self.audit_service = audit_service
 
+    @staticmethod
+    def _actor_audit_fields(
+        current_user: dict[str, Any] | None,
+    ) -> dict[str, Any]:
+        if not current_user:
+            return {}
+        fields: dict[str, Any] = {}
+        sub = current_user.get("sub")
+        if sub:
+            try:
+                fields["performed_by_id"] = UUID(str(sub))
+            except (TypeError, ValueError):
+                pass
+        if current_user.get("email"):
+            fields["performed_by_username"] = current_user["email"]
+        if current_user.get("role"):
+            fields["performed_by_role"] = current_user["role"]
+        return fields
+
     def _build_trial_embedding_text(
         self,
         trial: Trial,
@@ -81,6 +101,28 @@ class TrialService:
             part
             for part in text_parts
             if part.strip()
+        )
+
+    def _build_trial_embedding_from_model(
+        self,
+        trial: Trial,
+    ) -> str:
+        """Build canonical trial embedding text preserving existing criteria."""
+        criteria = getattr(trial, "criteria", None) or []
+        inclusion_criteria = [
+            c.description
+            for c in criteria
+            if (c.criteria_type or "").upper() == "INCLUSION"
+        ]
+        exclusion_criteria = [
+            c.description
+            for c in criteria
+            if (c.criteria_type or "").upper() == "EXCLUSION"
+        ]
+        return self._build_trial_embedding_text(
+            trial=trial,
+            inclusion_criteria=inclusion_criteria,
+            exclusion_criteria=exclusion_criteria,
         )
 
     def create_trial(
@@ -120,10 +162,47 @@ class TrialService:
             self.repository.create_trial(trial)
             self.repository.flush()
 
+            criteria_inputs = list(trial_data.criteria or [])
+            if not criteria_inputs:
+                fallback_parts = [
+                    p.strip()
+                    for p in (trial.condition, trial.brief_summary, trial.title)
+                    if p and p.strip()
+                ]
+                if fallback_parts:
+                    criteria_inputs_entities = [
+                        TrialCriteria(
+                            trial_id=trial.id,
+                            criteria_type="INCLUSION",
+                            description=f"Clinical profile compatible with: {'; '.join(fallback_parts[:2])}"[:2000],
+                        )
+                    ]
+                else:
+                    criteria_inputs_entities = []
+            else:
+                criteria_inputs_entities = [
+                    TrialCriteria(
+                        trial_id=trial.id,
+                        criteria_type=c.criteria_type.upper(),
+                        description=c.description.strip(),
+                    )
+                    for c in criteria_inputs
+                    if c.description.strip()
+                ]
+
+            for entity in criteria_inputs_entities:
+                self.criteria_repository.create(entity)
+
+            if criteria_inputs_entities:
+                self.criteria_repository.flush()
+                for entity in criteria_inputs_entities:
+                    self.embedding_service.create_trial_embedding(
+                        criteria_id=entity.id,
+                        text=entity.description,
+                    )
+
             trial_embedding_text = (
-                self._build_trial_embedding_text(
-                    trial=trial,
-                )
+                self._build_trial_embedding_from_model(trial)
             )
 
             self.embedding_service.create_or_update_trial_embedding(
@@ -136,9 +215,11 @@ class TrialService:
                 resource_type="Trial",
                 resource_id=trial.id,
                 hospital_id=hospital_id,
+                **self._actor_audit_fields(current_user),
                 details=(
                     f"Trial '{trial.title}' created."
                 ),
+                commit=False,
             )
 
             self.repository.commit()
@@ -206,9 +287,7 @@ class TrialService:
             self.repository.flush()
 
             trial_embedding_text = (
-                self._build_trial_embedding_text(
-                    trial=trial,
-                )
+                self._build_trial_embedding_from_model(trial)
             )
 
             self.embedding_service.create_or_update_trial_embedding(
@@ -221,9 +300,11 @@ class TrialService:
                 resource_type="Trial",
                 resource_id=trial.id,
                 hospital_id=hospital_id,
+                **self._actor_audit_fields(current_user),
                 details=(
                     f"Trial '{trial.title}' updated."
                 ),
+                commit=False,
             )
 
             self.repository.commit()
@@ -285,14 +366,22 @@ class TrialService:
                 resource_type="Trial",
                 resource_id=trial_id,
                 hospital_id=hospital_id,
+                **self._actor_audit_fields(current_user),
                 details=(
                     f"Trial '{trial_title}' deleted."
                 ),
+                commit=False,
             )
 
             self.repository.commit()
 
             return True
+
+        except IntegrityError as exc:
+            self.repository.rollback()
+            raise BadRequestException(
+                "Cannot delete trial because it has recorded patient matches."
+            ) from exc
 
         except Exception:
             self.repository.rollback()
@@ -308,6 +397,7 @@ class TrialService:
         self,
         file_path: str,
         hospital_id: UUID,
+        current_user: dict[str, Any] | None = None,
     ) -> dict[str, str]:
         """
         Process a saved clinical trial PDF.
@@ -486,10 +576,12 @@ class TrialService:
                 resource_type="Trial",
                 resource_id=trial.id,
                 hospital_id=hospital_id,
+                **self._actor_audit_fields(current_user),
                 details=(
                     f"Trial '{trial.title}' "
                     "created from PDF import."
                 ),
+                commit=False,
             )
 
             # --------------------------------------------------------

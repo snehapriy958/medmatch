@@ -19,7 +19,9 @@ from app.api.deps import (
     get_current_hospital_id,
     get_pdf_service,
     get_trial_service,
+    require_admin,
     require_admin_or_researcher,
+    require_trial_viewer,
 )
 from app.celery.tasks import process_trial
 from app.config.rate_limit import limiter
@@ -80,7 +82,7 @@ def list_trials(
     request: Request,
     _: Annotated[
         dict[str, Any],
-        Depends(require_admin_or_researcher()),
+        Depends(require_trial_viewer()),
     ],
     hospital_id: Annotated[
         UUID,
@@ -172,7 +174,7 @@ def get_trial(
     trial_id: UUID,
     _: Annotated[
         dict[str, Any],
-        Depends(require_admin_or_researcher()),
+        Depends(require_trial_viewer()),
     ],
     hospital_id: Annotated[
         UUID,
@@ -257,7 +259,7 @@ def delete_trial(
     trial_id: UUID,
     current_user: Annotated[
         dict[str, Any],
-        Depends(require_admin_or_researcher()),
+        Depends(require_admin()),
     ],
     hospital_id: Annotated[
         UUID,
@@ -292,7 +294,7 @@ def delete_trial(
 @limiter.limit("5/minute")
 def upload_trial_pdf(
     request: Request,
-    _: Annotated[
+    current_user: Annotated[
         dict[str, Any],
         Depends(require_admin_or_researcher()),
     ],
@@ -336,9 +338,15 @@ def upload_trial_pdf(
         file.file.close()
 
     try:
+        performed_by = {
+            key: current_user.get(key)
+            for key in ("sub", "email", "role")
+            if current_user.get(key) is not None
+        }
         task = process_trial.delay(
             file_path=str(file_path),
             hospital_id=str(hospital_id),
+            performed_by=performed_by or None,
         )
         record_task_tenant(
             task_id=task.id,

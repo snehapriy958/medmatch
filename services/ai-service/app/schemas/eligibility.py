@@ -115,6 +115,26 @@ class EligibilityResponse(BaseModel):
         description="Detailed clinical reasoning.",
     )
 
+    trial_title: str | None = Field(
+        default=None,
+        description="Display title of the evaluated clinical trial.",
+    )
+
+    trial_condition: str | None = Field(
+        default=None,
+        description="Target condition of the evaluated clinical trial.",
+    )
+
+    trial_phase: str | None = Field(
+        default=None,
+        description="Clinical trial phase.",
+    )
+
+    trial_status: str | None = Field(
+        default=None,
+        description="Recruitment status of the clinical trial.",
+    )
+
     model_config = ConfigDict(
         extra="forbid",
     )
