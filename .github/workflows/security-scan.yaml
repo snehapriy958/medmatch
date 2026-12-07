@@ -74,7 +74,7 @@ jobs:
           version: "v0.76.2"
           scanners: vuln
           severity: CRITICAL
-          skip-dirs: "services/ai-service/.venv,frontend/medmatch-ui/node_modules,services/auth-service/target"
+          skip-dirs: ".venv,frontend/medmatch-ui/node_modules,services/auth-service/target"
           ignore-unfixed: true
           format: "sarif"
           output: "trivy-results.sarif"

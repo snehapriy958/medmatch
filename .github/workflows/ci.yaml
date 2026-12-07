@@ -202,11 +202,41 @@ jobs:
           sha256sum -c data/manifests/checksums.sha256
 
       - name: Validate Docker Compose & Kustomize manifests
+        shell: bash
         run: |
           docker compose config -q
+          if git ls-files --error-unmatch infra/kubernetes/secrets/secrets.yaml >/dev/null 2>&1; then
+            echo "infra/kubernetes/secrets/secrets.yaml must not be tracked in Git."
+            exit 1
+          fi
+          git check-ignore -q infra/kubernetes/secrets/secrets.yaml
+          grep -q "REPLACE_ME" infra/kubernetes/secrets/secrets.yaml.example
+
+          created_temp_secrets=0
+          cleanup() {
+            if [ "${created_temp_secrets}" -eq 1 ]; then
+              rm -f infra/kubernetes/secrets/secrets.yaml
+            fi
+            rm -f /tmp/kustomize-rendered.yaml
+          }
+          trap cleanup EXIT
+
+          if [ ! -f infra/kubernetes/secrets/secrets.yaml ]; then
+            sed \
+              -e 's/REPLACE_ME_DATABASE_USERNAME/ci_synthetic_user/g' \
+              -e 's/REPLACE_ME_DATABASE_PASSWORD/ci_synthetic_password/g' \
+              -e 's/REPLACE_ME_GEMINI_API_KEY/ci-synthetic-api-key/g' \
+              -e 's/REPLACE_ME_WITH_REAL_RSA_PRIVATE_KEY_PEM_CONTENTS/CI_SYNTHETIC_RSA_PRIVATE_KEY_PLACEHOLDER/g' \
+              -e 's/REPLACE_ME_WITH_REAL_RSA_PUBLIC_KEY_PEM_CONTENTS/CI_SYNTHETIC_RSA_PUBLIC_KEY_PLACEHOLDER/g' \
+              -e 's/REPLACE_ME_REDIS_PASSWORD/ci_synthetic_redis_password/g' \
+              infra/kubernetes/secrets/secrets.yaml.example > infra/kubernetes/secrets/secrets.yaml
+            created_temp_secrets=1
+          fi
+
           curl -fsSL "https://dl.k8s.io/release/$(curl -fsSL https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl" -o /tmp/kubectl
           chmod +x /tmp/kubectl
-          /tmp/kubectl kustomize . > /dev/null
+          /tmp/kubectl kustomize . > /tmp/kustomize-rendered.yaml
+          python -c "import yaml; docs=[d for d in yaml.safe_load_all(open('/tmp/kustomize-rendered.yaml', encoding='utf-8')) if d]; assert len(docs) > 0; assert any(d.get('kind')=='Secret' and d.get('metadata',{}).get('name')=='medmatch-secrets' for d in docs); assert any(d.get('kind')=='ConfigMap' and d.get('metadata',{}).get('name','').startswith('auth-migration-sql') for d in docs)"
 
       - name: Check repository for accidentally tracked secrets
         shell: bash
