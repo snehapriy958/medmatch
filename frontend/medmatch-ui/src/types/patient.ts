@@ -63,3 +63,23 @@ export interface PatientNote {
 export interface PatientNoteCreate {
   note: string;
 }
+
+export interface PatientMatch {
+  id: string;
+  patient_id: string;
+  trial_id: string;
+  hospital_id: string;
+  trial_title: string | null;
+  trial_condition: string | null;
+  trial_phase: string | null;
+  trial_status: string | null;
+  confidence: number;
+  overall_status: string;
+  matched_criteria: string[];
+  failed_criteria: string[];
+  missing_information: string[];
+  explanation: string;
+  model_version: string;
+  created_at: string;
+  updated_at: string;
+}

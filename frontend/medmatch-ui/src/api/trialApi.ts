@@ -4,6 +4,7 @@ import type {
   TrialCreate,
   TrialUpdate,
   TrialUploadResponse,
+  TrialUploadStatusResponse,
 } from "../types/trial";
 
 export async function listTrials(): Promise<TrialResponse[]> {
@@ -52,6 +53,16 @@ export async function uploadTrialPdf(
   const { data } = await apiClient.post<TrialUploadResponse>(
     "/trials/upload",
     formData
+  );
+
+  return data;
+}
+
+export async function getTrialUploadStatus(
+  taskId: string
+): Promise<TrialUploadStatusResponse> {
+  const { data } = await apiClient.get<TrialUploadStatusResponse>(
+    `/trials/upload/status/${taskId}`
   );
 
   return data;

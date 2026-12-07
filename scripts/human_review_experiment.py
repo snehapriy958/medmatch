@@ -125,7 +125,6 @@ class HumanReviewExperimentHarness:
         """
         case_id = case["case_id"]
         trial_id = case["trial_id"]
-        case["patient_id"]
 
         # 1. Reconstruct TrialEligibilityEvaluation
         criterion_records: List[CriterionEvaluationRecord] = []

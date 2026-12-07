@@ -11,6 +11,8 @@ const trialFormSchema = z.object({
   condition: z.string().max(255).optional().or(z.literal("")),
   phase: z.string().max(100).optional().or(z.literal("")),
   status: z.string().max(100).optional().or(z.literal("")),
+  inclusion_criteria_text: z.string().max(5000).optional().or(z.literal("")),
+  exclusion_criteria_text: z.string().max(5000).optional().or(z.literal("")),
 });
 
 export type TrialFormValues = z.infer<typeof trialFormSchema>;
@@ -21,6 +23,8 @@ const emptyDefaults: TrialFormValues = {
   condition: "",
   phase: "",
   status: "",
+  inclusion_criteria_text: "",
+  exclusion_criteria_text: "",
 };
 
 interface TrialFormModalProps {
@@ -141,6 +145,37 @@ export default function TrialFormModal({
             placeholder="e.g. Recruiting"
           />
         </Field>
+
+        {!isEdit && (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field
+              id="trial-inclusion"
+              label="Inclusion criteria (one per line, optional)"
+              error={errors.inclusion_criteria_text?.message}
+            >
+              <textarea
+                id="trial-inclusion"
+                {...register("inclusion_criteria_text")}
+                rows={3}
+                className={inputClass}
+                placeholder={"Age >= 18 years\nConfirmed diagnosis"}
+              />
+            </Field>
+            <Field
+              id="trial-exclusion"
+              label="Exclusion criteria (one per line, optional)"
+              error={errors.exclusion_criteria_text?.message}
+            >
+              <textarea
+                id="trial-exclusion"
+                {...register("exclusion_criteria_text")}
+                rows={3}
+                className={inputClass}
+                placeholder={"Pregnancy or lactation\nActive infection"}
+              />
+            </Field>
+          </div>
+        )}
 
         {errorMessage && (
           <p className="text-sm text-status-down">{errorMessage}</p>

@@ -14,6 +14,7 @@ import com.medmatch.auth.repository.HospitalRepository;
 import com.medmatch.auth.repository.RoleRepository;
 import com.medmatch.auth.repository.UserRepository;
 import com.medmatch.auth.security.JwtService;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -36,6 +37,11 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public UserResponse register(RegisterRequest request) {
+        UUID actingUserId = UserCreationPolicy.assertAuthorizedAndResolveActorId(
+                userRepository,
+                request.getHospitalId(),
+                request.getRole()
+        );
 
         if (userRepository.existsByEmail(request.getEmail())) {
 
@@ -83,9 +89,10 @@ public class AuthServiceImpl implements AuthService {
 
         User savedUser = userRepository.save(user);
 
+        UUID actorId = actingUserId != null ? actingUserId : savedUser.getId();
 
         auditService.createAuditLog(
-                savedUser.getId(),
+                actorId,
                 "USER_REGISTERED",
                 "USER",
                 savedUser.getId(),
@@ -99,8 +106,8 @@ public class AuthServiceImpl implements AuthService {
 
 
     @Override
-        @Transactional
-        public AuthResponse login(LoginRequest request) {
+    @Transactional
+    public AuthResponse login(LoginRequest request) {
 
         User user = userRepository.findByEmail(request.getEmail())
                 .orElse(null);
@@ -190,7 +197,7 @@ public class AuthServiceImpl implements AuthService {
                 .expiresIn(3600000L)
                 .user(toUserResponse(user))
                 .build();
-        }
+    }
 
 
 

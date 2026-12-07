@@ -28,3 +28,29 @@ export interface CurrentUser {
   status: string;
   enabled: boolean;
 }
+
+export interface ProfileUpdateRequest {
+  firstName: string;
+  lastName: string;
+  phone?: string;
+  currentPassword?: string;
+  newPassword?: string;
+}
+
+export interface CreateUserRequest {
+  firstName: string;
+  lastName: string;
+  email: string;
+  password: string;
+  phone?: string;
+  hospitalId: string;
+  role: UserRole;
+}
+
+export interface HospitalSummary {
+  id: string;
+  code: string;
+  name: string;
+  address: string | null;
+  active: boolean;
+}

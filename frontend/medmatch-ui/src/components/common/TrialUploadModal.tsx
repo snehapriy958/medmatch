@@ -1,18 +1,17 @@
-import { useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import axios from "axios";
-import { UploadCloud, CheckCircle2, AlertCircle } from "lucide-react";
+import { UploadCloud, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import Modal from "./Modal";
-import { uploadTrialPdf } from "../../api/trialApi";
+import { getTrialUploadStatus, uploadTrialPdf } from "../../api/trialApi";
 import type { TrialUploadResponse } from "../../types/trial";
 
 interface TrialUploadModalProps {
   isOpen: boolean;
   onClose: () => void;
-  // Called once the file is successfully queued, so the page can refresh the
-  // trial list. There's no endpoint to poll the Celery task_id for completion,
-  // so this is a one-shot refresh trigger, not real progress tracking.
   onQueued: () => void;
 }
+
+const TERMINAL_STATUSES = new Set(["SUCCESS", "FAILURE", "REVOKED"]);
 
 export default function TrialUploadModal({
   isOpen,
@@ -23,11 +22,56 @@ export default function TrialUploadModal({
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<TrialUploadResponse | null>(null);
+  const [taskStatus, setTaskStatus] = useState<string | null>(null);
+  const [taskError, setTaskError] = useState<string | null>(null);
+  const onQueuedRef = useRef(onQueued);
+
+  useEffect(() => {
+    onQueuedRef.current = onQueued;
+  }, [onQueued]);
+
+  useEffect(() => {
+    if (!isOpen || !result?.task_id) {
+      return;
+    }
+
+    const currentStatus = (taskStatus ?? result.status).toUpperCase();
+    if (TERMINAL_STATUSES.has(currentStatus)) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const timer = window.setTimeout(async () => {
+      try {
+        const statusRes = await getTrialUploadStatus(result.task_id);
+        if (cancelled) {
+          return;
+        }
+        setTaskStatus(statusRes.status);
+        if (statusRes.error) {
+          setTaskError(statusRes.error);
+        }
+        if (statusRes.status.toUpperCase() === "SUCCESS") {
+          onQueuedRef.current();
+        }
+      } catch {
+        // Keep polling on transient errors until user closes modal
+      }
+    }, 2000);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [isOpen, result, taskStatus]);
 
   function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
     const selected = e.target.files?.[0] ?? null;
     setError(null);
     setResult(null);
+    setTaskStatus(null);
+    setTaskError(null);
     if (selected && selected.type !== "application/pdf") {
       setError("Only PDF files are accepted.");
       setFile(null);
@@ -40,9 +84,12 @@ export default function TrialUploadModal({
     if (!file) return;
     setIsUploading(true);
     setError(null);
+    setTaskStatus(null);
+    setTaskError(null);
     try {
       const res = await uploadTrialPdf(file);
       setResult(res);
+      setTaskStatus(res.status);
       onQueued();
     } catch (err) {
       if (axios.isAxiosError(err) && err.response?.status === 415) {
@@ -59,8 +106,15 @@ export default function TrialUploadModal({
     setFile(null);
     setResult(null);
     setError(null);
+    setTaskStatus(null);
+    setTaskError(null);
     onClose();
   }
+
+  const displayStatus = taskStatus ?? result?.status ?? "queued";
+  const normalizedStatus = displayStatus.toUpperCase();
+  const isSuccess = normalizedStatus === "SUCCESS";
+  const isFailure = normalizedStatus === "FAILURE" || normalizedStatus === "REVOKED";
 
   return (
     <Modal isOpen={isOpen} onClose={handleClose} title="Upload Trial PDF" widthClassName="max-w-lg">
@@ -107,19 +161,33 @@ export default function TrialUploadModal({
         )}
 
         {result && (
-          <div className="space-y-3 rounded-xl bg-primary-bg p-4">
-            <div className="flex items-center gap-2 text-primary-dark">
-              <CheckCircle2 size={18} />
-              <p className="text-sm font-medium">File queued for processing</p>
+          <div className={`space-y-3 rounded-xl p-4 ${isFailure ? "bg-red-50" : "bg-primary-bg"}`}>
+            <div className={`flex items-center gap-2 ${isFailure ? "text-status-down" : "text-primary-dark"}`}>
+              {isSuccess ? (
+                <CheckCircle2 size={18} />
+              ) : isFailure ? (
+                <AlertCircle size={18} />
+              ) : (
+                <Loader2 size={18} className="animate-spin" />
+              )}
+              <p className="text-sm font-medium">
+                {isSuccess
+                  ? "Trial PDF processed successfully"
+                  : isFailure
+                    ? "Trial PDF processing failed"
+                    : "Processing trial PDF..."}
+              </p>
             </div>
             <p className="text-xs text-text-muted">
               Task ID: <span className="font-mono">{result.task_id}</span> · Status:{" "}
-              {result.status}
+              <span className="font-medium">{displayStatus}</span>
             </p>
             <p className="text-xs text-text-muted">
-              Extraction runs asynchronously in the background. There's currently no
-              status-check endpoint for this task, so refresh the trial list in a moment
-              to see the trial once processing completes.
+              {isSuccess
+                ? "The trial and its eligibility criteria have been extracted and added to the list."
+                : isFailure
+                  ? (taskError ?? "Extraction failed in the background worker.")
+                  : "Extraction is running in the background; this modal checks status automatically."}
             </p>
             <div className="flex justify-end">
               <button

@@ -1,12 +1,11 @@
 import {
-  useCallback,
-  useEffect,
-  useState,
-  useMemo,
   lazy,
   Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
 } from "react";
-import axios from "axios";
 import { Link } from "react-router-dom";
 import {
   Users,
@@ -31,6 +30,7 @@ import {
   deletePatient,
   addPatientNote,
   listPatientNotes,
+  listPatientMatches,
 } from "../api/patientApi";
 
 import { useAuth } from "../context/AuthContext";
@@ -54,34 +54,21 @@ import type {
   PatientCreate,
   PatientUpdate,
   PatientNote,
+  PatientMatch,
 } from "../types/patient";
+
+import { extractApiErrorMessage } from "../utils/errors";
 
 const ADMIN_ROLES = [
   "SYSTEM_ADMIN",
   "HOSPITAL_ADMIN",
 ];
 
-function extractErrorMessage(
-  err: unknown,
-  fallback: string
-): string {
-  if (axios.isAxiosError(err)) {
-    const detail = err.response?.data?.detail;
-
-    if (typeof detail === "string") {
-      return detail;
-    }
-
-    if (err.response?.status === 403) {
-      return "You don't have permission to perform this action.";
-    }
-
-    if (err.response?.status === 404) {
-      return "Patient not found. It may have been removed.";
-    }
-  }
-
-  return fallback;
+function extractErrorMessage(err: unknown, fallback: string): string {
+  return extractApiErrorMessage(err, fallback, {
+    403: "You don't have permission to perform this action.",
+    404: "Patient not found. It may have been removed.",
+  });
 }
 
 export default function Patients() {
@@ -91,13 +78,8 @@ export default function Patients() {
     ? ADMIN_ROLES.includes(user.role)
     : false;
 
-  const [patients, setPatients] = useState<PatientResponse[]>([]);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
-  const [diagnosisFilter, setDiagnosisFilter] = useState("ALL");
-  const [stageFilter, setStageFilter] = useState("ALL");
-  const [sortOrder, setSortOrder] = useState("name");
-  const [page, setPage] = useState(1);
+  const [patients, setPatients] =
+    useState<PatientResponse[]>([]);
 
   const [isLoading, setIsLoading] =
     useState(true);
@@ -143,6 +125,17 @@ export default function Patients() {
 
   const [notes, setNotes] =
     useState<PatientNote[]>([]);
+
+  const [matches, setMatches] =
+    useState<PatientMatch[]>([]);
+
+  const [searchTerm, setSearchTerm] =
+    useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [diagnosisFilter, setDiagnosisFilter] = useState("ALL");
+  const [stageFilter, setStageFilter] = useState("ALL");
+  const [sortOrder, setSortOrder] = useState("name");
+  const [page, setPage] = useState(1);
 
   const [notesLoading, setNotesLoading] =
     useState(false);
@@ -398,6 +391,7 @@ export default function Patients() {
       setDetailOpen(true);
 
       setNotes([]);
+      setMatches([]);
       setNotesError(null);
       setNotesLoading(true);
       setAddNoteError(null);
@@ -406,9 +400,11 @@ export default function Patients() {
         const [
           fresh,
           patientNotes,
+          patientMatches,
         ] = await Promise.all([
           getPatient(patient.id),
           listPatientNotes(patient.id),
+          listPatientMatches(patient.id).catch(() => []),
         ]);
 
         setSelectedPatient(fresh);
@@ -422,6 +418,7 @@ export default function Patients() {
         );
 
         setNotes(patientNotes);
+        setMatches(patientMatches);
       } catch (err) {
         setNotesError(
           extractErrorMessage(
@@ -606,38 +603,69 @@ export default function Patients() {
     );
 
   const filteredPatients = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    return patients.filter((patient) => {
-      const matchesQuery = !query || [patient.first_name, patient.last_name, patient.mrn, patient.diagnosis].some((value) => value.toLowerCase().includes(query));
-      return matchesQuery
-        && (statusFilter === "ALL" || patient.status === statusFilter)
-        && (diagnosisFilter === "ALL" || patient.diagnosis === diagnosisFilter)
-        && (stageFilter === "ALL" || (patient.stage ?? "Not specified") === stageFilter);
-    }).sort((a, b) => {
-      if (sortOrder === "age") return a.age - b.age;
-      if (sortOrder === "diagnosis") return a.diagnosis.localeCompare(b.diagnosis);
-      return `${a.last_name} ${a.first_name}`.localeCompare(`${b.last_name} ${b.first_name}`);
-    });
-  }, [patients, searchQuery, statusFilter, diagnosisFilter, stageFilter, sortOrder]);
+    const query = searchTerm.trim().toLowerCase();
+    return patients
+      .filter((patient) => {
+        const matchesQuery =
+          !query ||
+          [
+            patient.first_name,
+            patient.last_name,
+            patient.mrn,
+            patient.diagnosis,
+          ].some((value) => value.toLowerCase().includes(query));
+        return (
+          matchesQuery &&
+          (statusFilter === "ALL" || patient.status === statusFilter) &&
+          (diagnosisFilter === "ALL" || patient.diagnosis === diagnosisFilter) &&
+          (stageFilter === "ALL" ||
+            (patient.stage ?? "Not specified") === stageFilter)
+        );
+      })
+      .sort((a, b) => {
+        if (sortOrder === "age") return a.age - b.age;
+        if (sortOrder === "diagnosis")
+          return a.diagnosis.localeCompare(b.diagnosis);
+        return `${a.last_name} ${a.first_name}`.localeCompare(
+          `${b.last_name} ${b.first_name}`
+        );
+      });
+  }, [
+    patients,
+    searchTerm,
+    statusFilter,
+    diagnosisFilter,
+    stageFilter,
+    sortOrder,
+  ]);
+
   const pageSize = 10;
   const pageCount = Math.max(1, Math.ceil(filteredPatients.length / pageSize));
-  const pagePatients = filteredPatients.slice((page - 1) * pageSize, page * pageSize);
-  const diagnoses = [...new Set(patients.map((patient) => patient.diagnosis))].sort();
-  const stages = [...new Set(patients.map((patient) => patient.stage || "Not specified"))].sort();
+  const safePage = Math.min(page, pageCount);
+  const pagePatients = filteredPatients.slice(
+    (safePage - 1) * pageSize,
+    safePage * pageSize
+  );
+  const diagnoses = [
+    ...new Set(patients.map((patient) => patient.diagnosis)),
+  ].sort();
+  const stages = [
+    ...new Set(patients.map((patient) => patient.stage || "Not specified")),
+  ].sort();
 
   // ------------------------------------------------------------
   // Render
   // ------------------------------------------------------------
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-4">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-text">
+          <h1 className="text-lg font-semibold text-text">
             Patients
           </h1>
 
-          <p className="text-sm text-text-muted">
+          <p className="text-xs text-text-muted">
             Manage patient records for
             your hospital
           </p>
@@ -646,7 +674,7 @@ export default function Patients() {
         <button
           type="button"
           onClick={openCreateForm}
-          className="flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-dark"
+          className="flex items-center justify-center gap-2 rounded-lg bg-primary px-3.5 py-1.5 text-sm font-medium text-white hover:bg-primary-dark"
         >
           <Plus size={16} />
           Add Patient
@@ -691,11 +719,29 @@ export default function Patients() {
       </div>
 
       {!isLoading && !loadError && patients.length > 0 && (
-        <Suspense fallback={<div className="grid grid-cols-1 gap-4 lg:grid-cols-3"><div className="h-72 animate-pulse rounded-2xl bg-slate-100" /><div className="h-72 animate-pulse rounded-2xl bg-slate-100" /><div className="h-72 animate-pulse rounded-2xl bg-slate-100" /></div>}>
+        <Suspense
+          fallback={
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+              <div className="h-72 animate-pulse rounded-2xl bg-slate-100" />
+              <div className="h-72 animate-pulse rounded-2xl bg-slate-100" />
+              <div className="h-72 animate-pulse rounded-2xl bg-slate-100" />
+            </div>
+          }
+        >
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <DistributionChart title="Patients by diagnosis" data={countBy(patients, (patient) => patient.diagnosis, 5)} />
-            <DistributionChart title="Age distribution" data={patientAgeBands(patients)} />
-            <DistributionChart title="Patient status" data={countBy(patients, (patient) => patient.status)} variant="donut" />
+            <DistributionChart
+              title="Patients by diagnosis"
+              data={countBy(patients, (patient) => patient.diagnosis, 5)}
+            />
+            <DistributionChart
+              title="Age distribution"
+              data={patientAgeBands(patients)}
+            />
+            <DistributionChart
+              title="Patient status"
+              data={countBy(patients, (patient) => patient.status)}
+              variant="donut"
+            />
           </div>
         </Suspense>
       )}
@@ -743,46 +789,113 @@ export default function Patients() {
         patients.length > 0 && (
           <TableCard
             title={`Patients (${filteredPatients.length} of ${totalPatients})`}
-            action={<div className="flex flex-wrap items-center gap-2">
-              <label className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" /><input value={searchQuery} onChange={(event) => { setSearchQuery(event.target.value); setPage(1); }} placeholder="Search patients" className="w-44 rounded-lg border border-border bg-surface py-2 pl-9 pr-3 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" /></label>
-              <select aria-label="Filter by status" value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }} className="rounded-lg border border-border bg-surface px-2 py-2 text-sm"><option value="ALL">All statuses</option>{[...new Set(patients.map((patient) => patient.status))].map((status) => <option key={status}>{status}</option>)}</select>
-              <select aria-label="Filter by diagnosis" value={diagnosisFilter} onChange={(event) => { setDiagnosisFilter(event.target.value); setPage(1); }} className="max-w-40 rounded-lg border border-border bg-surface px-2 py-2 text-sm"><option value="ALL">All diagnoses</option>{diagnoses.map((diagnosis) => <option key={diagnosis}>{diagnosis}</option>)}</select>
-              <select aria-label="Filter by stage" value={stageFilter} onChange={(event) => { setStageFilter(event.target.value); setPage(1); }} className="rounded-lg border border-border bg-surface px-2 py-2 text-sm"><option value="ALL">All stages</option>{stages.map((stage) => <option key={stage}>{stage}</option>)}</select>
-              <select aria-label="Sort patients" value={sortOrder} onChange={(event) => setSortOrder(event.target.value)} className="rounded-lg border border-border bg-surface px-2 py-2 text-sm"><option value="name">Sort: name</option><option value="age">Sort: age</option><option value="diagnosis">Sort: diagnosis</option></select>
-            </div>}
+            action={
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="relative">
+                  <Search
+                    size={15}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted"
+                  />
+                  <input
+                    type="search"
+                    value={searchTerm}
+                    onChange={(e) => {
+                      setSearchTerm(e.target.value);
+                      setPage(1);
+                    }}
+                    placeholder="Filter by name, MRN, diagnosis..."
+                    className="w-52 rounded-lg border border-border bg-surface py-1.5 pl-9 pr-3 text-xs focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                  />
+                </label>
+                <select
+                  aria-label="Filter by status"
+                  value={statusFilter}
+                  onChange={(e) => {
+                    setStatusFilter(e.target.value);
+                    setPage(1);
+                  }}
+                  className="rounded-lg border border-border bg-surface px-2 py-1.5 text-xs"
+                >
+                  <option value="ALL">All statuses</option>
+                  {[...new Set(patients.map((patient) => patient.status))].map(
+                    (status) => (
+                      <option key={status}>{status}</option>
+                    )
+                  )}
+                </select>
+                <select
+                  aria-label="Filter by diagnosis"
+                  value={diagnosisFilter}
+                  onChange={(e) => {
+                    setDiagnosisFilter(e.target.value);
+                    setPage(1);
+                  }}
+                  className="max-w-44 rounded-lg border border-border bg-surface px-2 py-1.5 text-xs"
+                >
+                  <option value="ALL">All diagnoses</option>
+                  {diagnoses.map((diagnosis) => (
+                    <option key={diagnosis}>{diagnosis}</option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Filter by stage"
+                  value={stageFilter}
+                  onChange={(e) => {
+                    setStageFilter(e.target.value);
+                    setPage(1);
+                  }}
+                  className="rounded-lg border border-border bg-surface px-2 py-1.5 text-xs"
+                >
+                  <option value="ALL">All stages</option>
+                  {stages.map((stage) => (
+                    <option key={stage}>{stage}</option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Sort patients"
+                  value={sortOrder}
+                  onChange={(e) => setSortOrder(e.target.value)}
+                  className="rounded-lg border border-border bg-surface px-2 py-1.5 text-xs"
+                >
+                  <option value="name">Sort: name</option>
+                  <option value="age">Sort: age</option>
+                  <option value="diagnosis">Sort: diagnosis</option>
+                </select>
+              </div>
+            }
           >
-            <table className="w-full min-w-[860px] text-left text-sm">
-              <thead>
-                <tr className="text-xs uppercase text-text-muted">
-                  <th className="px-5 py-3">
+            <table className="w-full min-w-[820px] text-left text-xs sm:text-sm">
+              <thead className="sticky top-0 z-10 bg-surface">
+                <tr className="text-[11px] uppercase text-text-muted">
+                  <th className="px-4 py-2.5">
                     MRN
                   </th>
 
-                  <th className="px-5 py-3">
+                  <th className="px-4 py-2.5">
                     Patient
                   </th>
 
-                  <th className="px-5 py-3">
+                  <th className="px-4 py-2.5">
                     Age/Gender
                   </th>
 
-                  <th className="px-5 py-3">
+                  <th className="px-4 py-2.5">
                     Diagnosis
                   </th>
 
-                  <th className="px-5 py-3">
+                  <th className="px-4 py-2.5">
                     Stage
                   </th>
 
-                  <th className="px-5 py-3">
+                  <th className="px-4 py-2.5">
                     Status
                   </th>
 
-                  <th className="px-5 py-3">
+                  <th className="px-4 py-2.5">
                     Potential Matches
                   </th>
 
-                  <th className="px-5 py-3 text-right">
+                  <th className="px-4 py-2.5 text-right">
                     Actions
                   </th>
                 </tr>
@@ -792,42 +905,64 @@ export default function Patients() {
                 {pagePatients.map((p) => (
                   <tr
                     key={p.id}
-                    className="border-t border-border"
+                    className="border-t border-border hover:bg-surface-alt/50"
                   >
-                    <td className="px-5 py-3 text-text-muted">
+                    <td className="px-4 py-2 text-text-muted">
                       {p.mrn}
                     </td>
 
-                    <td className="px-5 py-3 font-medium text-text">
-                      <button type="button" onClick={() => openDetail(p)} className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary hover:text-primary">{p.first_name} {p.last_name}</button>
+                    <td className="px-4 py-2 font-medium text-text">
+                      <button
+                        type="button"
+                        onClick={() => openDetail(p)}
+                        className="rounded text-left hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                      >
+                        {p.first_name} {p.last_name}
+                      </button>
                     </td>
 
-                    <td className="px-5 py-3 text-text-muted">
+                    <td className="px-4 py-2 text-text-muted">
                       {p.age} /{" "}
                       {p.gender}
                     </td>
 
-                    <td className="px-5 py-3 text-text-muted">
+                    <td className="px-4 py-2 text-text-muted">
                       {p.diagnosis}
                     </td>
 
-                    <td className="px-5 py-3 text-text-muted">
+                    <td className="px-4 py-2 text-text-muted">
                       {p.stage ?? "—"}
                     </td>
 
-                    <td className="px-5 py-3">
+                    <td className="px-4 py-2">
                       <span className="rounded-full bg-primary-bg px-2 py-0.5 text-xs font-medium text-primary-dark">
                         {p.status}
                       </span>
                     </td>
 
-                    <td className="px-5 py-3 text-text-muted">
-                      {p.match_count}
+                    <td className="px-4 py-2">
+                      <span
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
+                          p.match_count > 0
+                            ? "bg-primary-bg text-primary-dark"
+                            : "bg-surface-alt text-text-muted"
+                        }`}
+                      >
+                        {p.match_count}
+                      </span>
                     </td>
 
-                    <td className="px-5 py-3">
+                    <td className="px-4 py-2">
                       <div className="flex justify-end gap-2">
-                        <Link to={`/matching?patientId=${encodeURIComponent(p.id)}`} onClick={(event) => event.stopPropagation()} title="Find matching trials" aria-label={`Find matching trials for ${p.first_name} ${p.last_name}`} className="rounded-lg p-1.5 text-primary hover:bg-primary-bg"><ArrowUpRight size={16} /></Link>
+                        <Link
+                          to={`/matching?patientId=${encodeURIComponent(p.id)}`}
+                          onClick={(event) => event.stopPropagation()}
+                          title="Find matching trials"
+                          aria-label={`Find matching trials for ${p.first_name} ${p.last_name}`}
+                          className="rounded-lg p-1.5 text-primary hover:bg-primary-bg"
+                        >
+                          <ArrowUpRight size={16} />
+                        </Link>
                         <button
                           type="button"
                           onClick={() =>
@@ -870,8 +1005,44 @@ export default function Patients() {
             </table>
           </TableCard>
         )}
-      {!isLoading && !loadError && patients.length > 0 && filteredPatients.length === 0 && <p className="rounded-xl border border-dashed border-border bg-surface p-8 text-center text-sm text-text-muted">No patients match these filters. Clear a filter or search a different term.</p>}
-      {!isLoading && !loadError && filteredPatients.length > pageSize && <div className="flex items-center justify-end gap-2 text-sm text-text-muted"><span>Page {page} of {pageCount}</span><button type="button" aria-label="Previous page" disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))} className="rounded-lg border border-border bg-surface p-2 disabled:opacity-40"><ChevronLeft size={16} /></button><button type="button" aria-label="Next page" disabled={page >= pageCount} onClick={() => setPage((current) => Math.min(pageCount, current + 1))} className="rounded-lg border border-border bg-surface p-2 disabled:opacity-40"><ChevronRight size={16} /></button></div>}
+
+      {!isLoading &&
+        !loadError &&
+        patients.length > 0 &&
+        filteredPatients.length === 0 && (
+          <p className="rounded-xl border border-dashed border-border bg-surface p-8 text-center text-sm text-text-muted">
+            No patients match these filters. Clear a filter or search a different
+            term.
+          </p>
+        )}
+
+      {!isLoading && !loadError && filteredPatients.length > pageSize && (
+        <div className="flex items-center justify-end gap-2 text-sm text-text-muted">
+          <span>
+            Page {safePage} of {pageCount}
+          </span>
+          <button
+            type="button"
+            aria-label="Previous page"
+            disabled={safePage <= 1}
+            onClick={() => setPage((current) => Math.max(1, current - 1))}
+            className="rounded-lg border border-border bg-surface p-2 disabled:opacity-40"
+          >
+            <ChevronLeft size={16} />
+          </button>
+          <button
+            type="button"
+            aria-label="Next page"
+            disabled={safePage >= pageCount}
+            onClick={() =>
+              setPage((current) => Math.min(pageCount, current + 1))
+            }
+            className="rounded-lg border border-border bg-surface p-2 disabled:opacity-40"
+          >
+            <ChevronRight size={16} />
+          </button>
+        </div>
+      )}
 
       <PatientFormModal
         isOpen={formOpen}
@@ -894,6 +1065,7 @@ export default function Patients() {
         isOpen={detailOpen}
         patient={selectedPatient}
         notes={notes}
+        matches={matches}
         notesLoading={notesLoading}
         notesError={notesError}
         isAddingNote={isAddingNote}

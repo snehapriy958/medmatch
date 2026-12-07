@@ -2,21 +2,21 @@
 """Idempotent live seeder for MedMatch hospitals, users, trial PDFs, patients, notes, and matches.
 
 Runs against the live auth-service (http://localhost:8081) and ai-service (http://localhost:8000):
-  1. Authenticates as the local SYSTEM_ADMIN demo account.
-  2. Ensures HOSP001, HOSP002, FORTIS001, and MAYO001 hospitals exist.
+  1. Authenticates as the local SYSTEM_ADMIN demo account (bootstrapping it in dev/testing if absent).
+  2. Ensures HOSP001, HOSP002, FORTIS001, and MAYO001 hospitals exist before registering users.
   3. Registers diverse users across all roles and hospitals.
-  4. Uploads all 13 synthetic trial PDFs into HOSP001 via POST /api/trials/upload + polling
-     (creating Trial + TrialCriteria + pgvector CriteriaEmbedding via Celery/Gemini),
-     and provisions multi-specialty trials with structured criteria across HOSP002, FORTIS001, MAYO001.
-  5. Creates 22+ realistic patients with full clinical notes across all 4 hospitals.
-  6. Evaluates matching with patient_id for every patient so Match records and match_count populate.
+  4. Seeds the 27 deterministic synthetic trials from demo_catalog without Gemini, and when
+     GOOGLE_API_KEY is configured, uploads all 13 synthetic trial PDFs into HOSP001 and
+     provisions multi-specialty trials across HOSP002, FORTIS001, MAYO001.
+  5. Creates 22+26 deterministic synthetic patients with clinical notes across hospitals.
+  6. When GOOGLE_API_KEY is configured, evaluates matching with patient_id so Match records populate.
 """
 
 from __future__ import annotations
 
-import sys
 import os
 import subprocess
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -30,8 +30,8 @@ if str(REPO_ROOT / "scripts") not in sys.path:
 from demo_catalog import generate_patient_catalog, generate_trial_catalog  # noqa: E402
 
 
-AUTH_BASE = "http://localhost:8081"
-AI_BASE = "http://localhost:8000"
+AUTH_BASE = os.getenv("MEDMATCH_AUTH_URL", "http://localhost:8081").rstrip("/")
+AI_BASE = os.getenv("MEDMATCH_AI_URL", "http://localhost:8000").rstrip("/")
 PDF_DIR = REPO_ROOT / "data" / "demo" / "clinical_trials"
 DEFAULT_PASSWORD = "password123"
 
@@ -617,6 +617,7 @@ def _compose_project_name() -> str:
     configured = _local_setting("COMPOSE_PROJECT_NAME").strip()
     return configured or REPO_ROOT.name or "medmatch"
 
+
 def bootstrap_demo_admin() -> None:
     """Create the local demo hospital/admin only in an explicit non-production environment."""
     environment = _local_setting("ENVIRONMENT").strip().lower()
@@ -651,7 +652,6 @@ def bootstrap_demo_admin() -> None:
         "psql",
         "-U",
         "postgres",
-        "-d",
         "medmatch",
         "-v",
         "ON_ERROR_STOP=1",
@@ -794,7 +794,7 @@ def ensure_generated_trials(
     client: httpx.Client,
     researcher_tokens: dict[str, str],
 ) -> set[str]:
-    """Create the fixed synthetic catalog via the regular trial API."""
+    """Create the fixed 27-trial synthetic catalog via the regular trial API."""
     added_hospitals: set[str] = set()
     hospital_codes = ("HOSP001", "HOSP002", "FORTIS001")
     existing_by_hospital: dict[str, set[str]] = {}
@@ -831,18 +831,23 @@ def ensure_generated_trials(
             existing_by_hospital[hospital_code].add(title_key)
             added_hospitals.add(hospital_code)
         else:
-            print(f"  Synthetic trial create failed ({hospital_code}): {response.status_code} {response.text[:160]}")
+            print(
+                f"  Synthetic trial create failed ({hospital_code}): "
+                f"{response.status_code} {response.text[:160]}"
+            )
     return added_hospitals
 
 
 def ensure_trials_in_hospitals(client: httpx.Client, researcher_tokens: dict[str, str]) -> set[str]:
-    """Ensure the 27 structured demo trials and, when enabled, the existing PDFs."""
     added_hospitals = ensure_generated_trials(client, researcher_tokens)
+    # 1. For HOSP001: upload any missing demo PDFs via the real /api/trials/upload pipeline!
     h1_headers = {"Authorization": f"Bearer {researcher_tokens['HOSP001']}"}
     existing_h1 = {
-        trial["title"].strip().casefold()
-        for trial in client.get(f"{AI_BASE}/api/trials", headers=h1_headers).json()
+        t["title"].strip().lower()
+        for t in client.get(f"{AI_BASE}/api/trials", headers=h1_headers).json()
     }
+    print(f"HOSP001 currently has {len(existing_h1)} trials")
+
     pdf_checks = [
         ("trial_A_NCT02484404_osimertinib_demo.pdf", ["osimertinib", "flaura", "nct02484404"]),
         ("trial_B_KRAS_G12C_sotorasib_demo.pdf", ["sotorasib", "kras g12c"]),
@@ -858,8 +863,10 @@ def ensure_trials_in_hospitals(client: httpx.Client, researcher_tokens: dict[str
         ("trial_L_T2DM_tirzepatide_cardiorenal_demo.pdf", ["cardiorenal outcomes", "gip/glp-1", "tirzepatide"]),
         ("trial_M_HTN_baxdrostat_demo.pdf", ["baxdrostat", "aldosterone synthase"]),
     ]
+
     for filename, hints in pdf_checks:
-        if any(any(hint in title for hint in hints) for title in existing_h1):
+        already = any(any(h in title for h in hints) for title in existing_h1)
+        if already:
             continue
         pdf_path = PDF_DIR / filename
         if not pdf_path.exists():
@@ -868,14 +875,58 @@ def ensure_trials_in_hospitals(client: httpx.Client, researcher_tokens: dict[str
         print(f"Uploading {filename} to HOSP001 via Celery pipeline...")
         if upload_pdf_and_wait(client, h1_headers, pdf_path):
             added_hospitals.add("HOSP001")
-        time.sleep(13.0)
+        time.sleep(13.0)  # respect 5/minute upload rate limit cleanly
+
+    # 2. For secondary hospitals (HOSP002, FORTIS001, MAYO001): ensure multi-specialty trials with structured criteria
+    from generate_demo_pdfs import TRIAL_SPECS
+
+    all_structured_specs = BASE_ABC_TRIALS + TRIAL_SPECS
+    for hosp_code in ("HOSP002", "FORTIS001", "MAYO001"):
+        headers = {"Authorization": f"Bearer {researcher_tokens[hosp_code]}"}
+        existing_titles = {
+            t["title"].strip().lower()
+            for t in client.get(f"{AI_BASE}/api/trials", headers=headers).json()
+        }
+        created_count = 0
+        for spec in all_structured_specs:
+            title_l = spec["title"].strip().lower()
+            short_hint = spec["title"][:24].lower()
+            if title_l in existing_titles or any(short_hint in et for et in existing_titles):
+                continue
+            criteria_payload = [
+                {"criteria_type": "INCLUSION", "description": text} for text in spec["inclusion"]
+            ] + [
+                {"criteria_type": "EXCLUSION", "description": text} for text in spec["exclusion"]
+            ]
+            trial_payload = {
+                "title": spec["title"],
+                "brief_summary": spec.get("description") or f"{spec['title']} ({spec['condition']}) - Sponsor: {spec['sponsor']}.",
+                "phase": spec["phase"],
+                "status": spec.get("status", "RECRUITING"),
+                "condition": spec["condition"],
+                "criteria": criteria_payload,
+            }
+            r = req_with_retry(
+                client,
+                "POST",
+                f"{AI_BASE}/api/trials",
+                headers=headers,
+                json=trial_payload,
+            )
+            if r.status_code in (200, 201):
+                created_count += 1
+                added_hospitals.add(hosp_code)
+            else:
+                print(f"  Create trial failed in {hosp_code} ({spec['title'][:30]}): {r.status_code} {r.text[:160]}")
+        print(f"{hosp_code} trials ensured: {created_count} newly created (already had {len(existing_titles)})")
     return added_hospitals
+
 
 def ensure_patients_and_matches(
     client: httpx.Client,
     clinician_tokens: dict[str, str],
     added_hospitals: set[str],
-    run_evaluations: bool,
+    run_evaluations: bool = True,
 ) -> None:
     for hosp_code, token in clinician_tokens.items():
         headers = {"Authorization": f"Bearer {token}"}
@@ -972,7 +1023,11 @@ def main() -> None:
     environment = _local_setting("ENVIRONMENT").strip().lower()
     if environment not in {"development", "dev", "testing"}:
         raise RuntimeError("Demo catalog seeding is allowed only in development or testing.")
-    has_google_key = bool(_local_setting("GOOGLE_API_KEY").strip())
+    has_google_key = (
+        False
+        if os.getenv("MEDMATCH_SKIP_LLM", "").strip() == "1"
+        else bool(_local_setting("GOOGLE_API_KEY").strip())
+    )
 
     with httpx.Client(timeout=120.0) as client:
         try:

@@ -1,12 +1,17 @@
 """Generate 10 synthetic demonstration clinical trial protocol PDFs in data/demo/clinical_trials/.
 
-Uses PyMuPDF (fitz/pymupdf) so it runs natively using the ai-service virtual environment
-without external system dependencies. Every PDF is watermarked as synthetic demonstration data
+Uses ReportLab for PDF synthesis and pdfminer.six for extraction verification so it runs
+natively without AGPL dependencies. Every PDF is watermarked as synthetic demonstration data
 with zero PHI.
 """
 
 from pathlib import Path
-import pymupdf
+from xml.sax.saxutils import escape
+
+from pdfminer.high_level import extract_text as pdfminer_extract_text
+from reportlab.lib.pagesizes import letter
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 
 
 OUTPUT_DIR = Path(__file__).resolve().parents[1] / "data" / "demo" / "clinical_trials"
@@ -251,47 +256,75 @@ TRIAL_SPECS = [
 
 
 def build_pdf(spec: dict, out_path: Path) -> None:
-    doc = pymupdf.open()
-    page = doc.new_page(width=612, height=792)  # US Letter
+    doc = SimpleDocTemplate(
+        str(out_path),
+        pagesize=letter,
+        leftMargin=42,
+        rightMargin=42,
+        topMargin=42,
+        bottomMargin=42,
+    )
+    base_style = getSampleStyleSheet()["Normal"]
+    body_style = ParagraphStyle(
+        "MedMatchDemoBody",
+        parent=base_style,
+        fontName="Helvetica",
+        fontSize=10.5,
+        leading=13.9,
+        spaceAfter=4,
+    )
+    heading_style = ParagraphStyle(
+        "MedMatchDemoHeading",
+        parent=body_style,
+        fontName="Helvetica-Bold",
+        spaceBefore=6,
+        spaceAfter=4,
+    )
 
-    lines = [
-        "WARNING: SYNTHETIC DEMONSTRATION DOCUMENT - NOT AN OFFICIAL CLINICAL-TRIAL PROTOCOL",
-        f"Trial Identifier: {spec['trial_id']}",
-        f"Title: {spec['title']}",
-        f"Target Condition: {spec['condition']}",
-        f"Phase: {spec['phase']}    Status: {spec['status']}",
-        f"Sponsor: {spec['sponsor']}",
-        f"Investigational Intervention: {spec['intervention']}",
-        "",
-        "STUDY OVERVIEW",
-        f"This synthetic clinical trial protocol evaluates {spec['intervention']} in adult patients with {spec['condition']}.",
-        "Zero real patient records or protected health information (PHI) appear in this document.",
-        "",
-        "INCLUSION CRITERIA",
+    story = [
+        Paragraph(
+            escape(
+                "WARNING: SYNTHETIC DEMONSTRATION DOCUMENT - NOT AN OFFICIAL CLINICAL-TRIAL PROTOCOL"
+            ),
+            heading_style,
+        ),
+        Paragraph(escape(f"Trial Identifier: {spec['trial_id']}"), body_style),
+        Paragraph(escape(f"Title: {spec['title']}"), body_style),
+        Paragraph(escape(f"Target Condition: {spec['condition']}"), body_style),
+        Paragraph(
+            escape(f"Phase: {spec['phase']}    Status: {spec['status']}"),
+            body_style,
+        ),
+        Paragraph(escape(f"Sponsor: {spec['sponsor']}"), body_style),
+        Paragraph(
+            escape(f"Investigational Intervention: {spec['intervention']}"),
+            body_style,
+        ),
+        Spacer(1, 6),
+        Paragraph("STUDY OVERVIEW", heading_style),
+        Paragraph(
+            escape(
+                f"This synthetic clinical trial protocol evaluates {spec['intervention']} "
+                f"in adult patients with {spec['condition']}."
+            ),
+            body_style,
+        ),
+        Paragraph(
+            "Zero real patient records or protected health information (PHI) appear in this document.",
+            body_style,
+        ),
+        Spacer(1, 6),
+        Paragraph("INCLUSION CRITERIA", heading_style),
     ]
     for idx, item in enumerate(spec["inclusion"], start=1):
-        lines.append(f"  {idx}. {item}")
+        story.append(Paragraph(escape(f"{idx}. {item}"), body_style))
 
-    lines.append("")
-    lines.append("EXCLUSION CRITERIA")
+    story.append(Spacer(1, 6))
+    story.append(Paragraph("EXCLUSION CRITERIA", heading_style))
     for idx, item in enumerate(spec["exclusion"], start=1):
-        lines.append(f"  {idx}. {item}")
+        story.append(Paragraph(escape(f"{idx}. {item}"), body_style))
 
-    rect = pymupdf.Rect(42, 42, 570, 750)
-    full_text = "\n".join(lines)
-    rc = page.insert_textbox(
-        rect,
-        full_text,
-        fontsize=10.5,
-        fontname="helv",
-        lineheight=1.32,
-        align=pymupdf.TEXT_ALIGN_LEFT,
-    )
-    if rc < 0:
-        raise RuntimeError(f"Text overflow creating {out_path.name} (rc={rc})")
-
-    doc.save(out_path)
-    doc.close()
+    doc.build(story)
 
 
 def main() -> None:
@@ -299,9 +332,8 @@ def main() -> None:
     for spec in TRIAL_SPECS:
         out_path = OUTPUT_DIR / spec["filename"]
         build_pdf(spec, out_path)
-        with pymupdf.open(out_path) as check:
-            extracted = check[0].get_text()
-            assert "INCLUSION CRITERIA" in extracted and "EXCLUSION CRITERIA" in extracted
+        extracted = pdfminer_extract_text(str(out_path))
+        assert "INCLUSION CRITERIA" in extracted and "EXCLUSION CRITERIA" in extracted
         print(f"Generated {out_path.name} ({out_path.stat().st_size} bytes)")
 
 

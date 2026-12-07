@@ -1,6 +1,7 @@
 package com.medmatch.auth.service;
 
 
+import com.medmatch.auth.dto.ProfileUpdateRequest;
 import com.medmatch.auth.dto.RegisterRequest;
 import com.medmatch.auth.dto.UserResponse;
 
@@ -23,6 +24,9 @@ public interface UserService {
 
 
     UserResponse getUserByEmail(String email);
+
+
+    UserResponse updateCurrentUserProfile(String email, ProfileUpdateRequest request);
 
 
     void deleteUser(UUID id);

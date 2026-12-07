@@ -9,7 +9,6 @@ WITHOUT access to retrieved trial passages, vector rankings, or similarity score
 
 from __future__ import annotations
 
-import time
 from typing import Any, Dict, List, Optional
 
 try:
@@ -88,8 +87,6 @@ class NonRAGExperimentRunner:
         """
         Evaluates a trial under Condition E5.
         """
-        time.perf_counter()
-
         # 1. Anti-leakage guardrail
         self.assert_no_retrieval_leakage({"criteria": criteria})
 

@@ -109,18 +109,20 @@ class LLMService:
     structured validation, and logging.
     """
 
-    def __init__(self) -> None:
-        self._client = None
+    def __init__(self, client: Any = None) -> None:
+        self._client = client
 
     @property
-    def client(self):
-        """Create the Gemini client only when an LLM operation needs it."""
-        if self._client is None:
-            self._client = get_llm()
-        return self._client
+    def client(self) -> Any:
+        """Lazily obtain the Gemini client only when an LLM operation executes."""
+        client = getattr(self, "_client", None)
+        if client is None:
+            client = get_llm()
+            self._client = client
+        return client
 
     @client.setter
-    def client(self, value) -> None:
+    def client(self, value: Any) -> None:
         self._client = value
 
     @staticmethod
@@ -180,9 +182,6 @@ class LLMService:
             return LLMConfigurationError(
                 str(exc)
             )
-
-        if isinstance(exc, RuntimeError) and "GOOGLE_API_KEY is not configured" in str(exc):
-            return LLMConfigurationError(str(exc))
 
         if isinstance(exc, APIError):
             status_code = getattr(
@@ -304,6 +303,15 @@ class LLMService:
         """
 
         try:
+            client = self.client
+        except (RuntimeError, LLMConfigurationError) as exc:
+            logger.error(
+                "LLM client is not configured. error=%s",
+                exc,
+            )
+            raise LLMConfigurationError(str(exc)) from exc
+
+        try:
             config_kwargs: dict[str, Any] = {
                 "temperature": 0.0,
                 "response_mime_type": "application/json",
@@ -317,7 +325,7 @@ class LLMService:
                     response_schema
                 )
 
-            response = self.client.models.generate_content(
+            response = client.models.generate_content(
                 model=settings.LLM_MODEL,
                 contents=prompt,
                 config=GenerateContentConfig(**config_kwargs),

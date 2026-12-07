@@ -26,6 +26,7 @@ class AuditService:
         hospital_name: str | None = None,
         resource_id: uuid.UUID | None = None,
         details: str | None = None,
+        commit: bool = True,
     ) -> AuditLogResponse | None:
 
         try:
@@ -44,6 +45,9 @@ class AuditService:
             created = self.repository.create(
                 audit_log
             )
+
+            if commit:
+                self.repository.commit()
 
             return AuditLogResponse.model_validate(
                 created

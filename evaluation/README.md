@@ -4,10 +4,6 @@
 >
 > **Smoke-Test Note:** Results generated from `tiny_fixture` (`evaluation/results/smoke_test_*.json`) are **smoke tests only** to verify loaders, metrics, splits, and caching end-to-end. Never treat smoke-test numbers as benchmark performance claims.
 
-## Production defaults and reported safety behavior
-
-The AI service defaults to `RETRIEVAL_MODE=dense`; hybrid retrieval is opt-in. Criterion evidence grounding is disabled unless `EVIDENCE_GROUNDING_PROMPT_ENABLED=true`. The README's held-out benchmark summary reports model-declared abstention between 72.0% and 78.7% in balanced test caches and one false-Eligible verdict among 170 gold Not Eligible cases. These are evaluation results, not population estimates; see the linked result artifacts and verification script in [the root README](../README.md).
-
 ---
 
 ## 1. Supported Benchmarks & Manual Download Instructions

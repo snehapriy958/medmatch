@@ -24,4 +24,10 @@ public class AuditController {
     public ResponseEntity<List<AuditLog>> getUserAuditLogs(@PathVariable UUID userId) {
         return ResponseEntity.ok(auditService.getUserAuditLogs(userId));
     }
+
+    @GetMapping("/recent")
+    @PreAuthorize("hasAnyRole('SYSTEM_ADMIN', 'HOSPITAL_ADMIN')")
+    public ResponseEntity<List<AuditLog>> getRecentAuditLogs() {
+        return ResponseEntity.ok(auditService.getRecentAuditLogs());
+    }
 }

@@ -2,7 +2,7 @@
 
 **Date:** November 17, 2026
 **Auditor:** Automated DevSecOps Pipeline
-**Repository:** `c:/Developers/Sneha/Projects/MEDMATCH_V2`
+**Repository:** `<repo-root>`
 
 ---
 
@@ -58,7 +58,7 @@
 ## 2. Kubernetes Deployment Security Audit (`infra/k8s/`)
 
 ### 2.1 Secret Management & Configuration Decoupling
-All Kubernetes deployment manifests ([ai-service-deployment.yaml](../../../../infra/k8s/ai-service-deployment.yaml), [auth-service-deployment.yaml](../../../../infra/k8s/auth-service-deployment.yaml), and [worker-deployment.yaml](../../../../infra/k8s/worker-deployment.yaml)) enforce secret decoupling:
+All Kubernetes deployment manifests ([ai-service-deployment.yaml](../../infra/k8s/ai-service-deployment.yaml), [auth-service-deployment.yaml](../../infra/k8s/auth-service-deployment.yaml), and [worker-deployment.yaml](../../infra/k8s/worker-deployment.yaml)) enforce secret decoupling:
 - **No Inline Secrets:** No plaintext passwords, database connection strings, or API tokens appear anywhere in the manifest YAML files.
 - **`secretKeyRef` References:** All sensitive parameters (`DATABASE_URL`, `REDIS_URL`, `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND`, `GOOGLE_API_KEY`, `SPRING_DATASOURCE_PASSWORD`) are resolved dynamically via `secretKeyRef` targeting the `medmatch-secrets` Kubernetes Secret.
 - **Read-Only Secret Mounts:** Cryptographic RSA public and private keys are mounted as read-only volumes (`readOnly: true`) under `/app/keys`.

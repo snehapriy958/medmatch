@@ -33,28 +33,39 @@ from scripts.performance.harness import (
 
 
 def generate_synthetic_pdf_bytes() -> bytes:
-    """Generate a minimal valid PDF containing realistic clinical trial protocol text using pymupdf."""
-    import pymupdf
+    """Generate a minimal valid PDF containing realistic clinical trial protocol text using ReportLab."""
+    import io
 
-    doc = pymupdf.open()
-    page = doc.new_page()
-    protocol_text = (
-        "CLINICAL TRIAL PROTOCOL: ONCOLOGY STUDY MED-2026-01\n"
-        "Title: Phase 2 Study of Osimertinib in Advanced EGFR-Mutant NSCLC\n"
-        "Condition: Stage IV Non-Small Cell Lung Cancer\n"
-        "Phase: Phase 2 | Status: Recruiting\n"
-        "Summary: Open-label, multicenter trial evaluating intracranial efficacy.\n\n"
-        "Inclusion Criteria:\n"
-        "1. Documented EGFR exon 19 deletion or L858R mutation.\n"
-        "2. Age >= 18 years with ECOG performance status 0-1.\n"
-        "3. Adequate organ and marrow function as defined in protocol.\n\n"
-        "Exclusion Criteria:\n"
-        "1. Prior treatment with third-generation EGFR TKIs.\n"
-        "2. Active leptomeningeal disease or uncontrolled CNS metastases.\n"
-        "3. Clinically significant cardiovascular disease.\n"
-    )
-    page.insert_text((72, 72), protocol_text, fontsize=11)
-    return doc.tobytes()
+    from reportlab.lib.pagesizes import letter
+    from reportlab.pdfgen import canvas
+
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=letter)
+    text_obj = c.beginText(72, 740)
+    text_obj.setFont("Helvetica", 11)
+    protocol_lines = [
+        "CLINICAL TRIAL PROTOCOL: ONCOLOGY STUDY MED-2026-01",
+        "Title: Phase 2 Study of Osimertinib in Advanced EGFR-Mutant NSCLC",
+        "Condition: Stage IV Non-Small Cell Lung Cancer",
+        "Phase: Phase 2 | Status: Recruiting",
+        "Summary: Open-label, multicenter trial evaluating intracranial efficacy.",
+        "",
+        "Inclusion Criteria:",
+        "1. Documented EGFR exon 19 deletion or L858R mutation.",
+        "2. Age >= 18 years with ECOG performance status 0-1.",
+        "3. Adequate organ and marrow function as defined in protocol.",
+        "",
+        "Exclusion Criteria:",
+        "1. Prior treatment with third-generation EGFR TKIs.",
+        "2. Active leptomeningeal disease or uncontrolled CNS metastases.",
+        "3. Clinically significant cardiovascular disease.",
+    ]
+    for line in protocol_lines:
+        text_obj.textLine(line)
+    c.drawText(text_obj)
+    c.showPage()
+    c.save()
+    return buf.getvalue()
 
 
 def run_local_ingestion_benchmark(

@@ -114,16 +114,6 @@ def test_missing_api_key_produces_controlled_error(monkeypatch):
     monkeypatch.setattr(llm_config, "_client", None)
 
 
-def test_empty_api_key_produces_controlled_error_when_llm_is_requested(monkeypatch):
-    monkeypatch.setattr(llm_config, "_client", None)
-    monkeypatch.setattr(settings, "GOOGLE_API_KEY", "")
-
-    with pytest.raises(RuntimeError, match="Set GOOGLE_API_KEY in .env"):
-        llm_config.get_llm()
-
-    monkeypatch.setattr(llm_config, "_client", None)
-
-
 def test_unknown_clinical_criteria_routes_to_needs_review():
     """6. UNKNOWN clinical criteria still route to NEEDS_REVIEW triage state."""
     service = LLMService.__new__(LLMService)

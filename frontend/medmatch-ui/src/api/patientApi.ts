@@ -6,6 +6,7 @@ import type {
   PatientUpdate,
   PatientNote,
   PatientNoteCreate,
+  PatientMatch,
 } from "../types/patient";
 
 export async function listPatients(): Promise<PatientListResponse> {
@@ -60,6 +61,16 @@ export async function listPatientNotes(
 ): Promise<PatientNote[]> {
   const { data } = await apiClient.get<PatientNote[]>(
     `/patients/${patientId}/notes`
+  );
+
+  return data;
+}
+
+export async function listPatientMatches(
+  patientId: string
+): Promise<PatientMatch[]> {
+  const { data } = await apiClient.get<PatientMatch[]>(
+    `/patients/${patientId}/matches`
   );
 
   return data;

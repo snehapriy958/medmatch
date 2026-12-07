@@ -59,7 +59,6 @@ def run_in_process_matching_benchmark(
 
     # Set up deterministic test data: 5 candidate trials, 77 criteria total
     hospital_id = uuid4()
-    user_id = uuid4()
     candidate_trials = [uuid4() for _ in range(5)]
     criteria_per_trial = [16, 15, 14, 16, 16]  # sum = 77 criteria
 
@@ -143,12 +142,6 @@ def run_in_process_matching_benchmark(
     service.cache.get.return_value = None
     service.cache.set.return_value = True
 
-    {
-        "sub": str(user_id),
-        "email": "researcher@benchmark.local",
-        "role": "CLINICIAN",
-        "hospital_id": str(hospital_id),
-    }
     patient_note = (
         "62-year-old female with stage IV non-small cell lung adenocarcinoma, "
         "EGFR exon 19 deletion, ECOG PS 1. Prior first-line carboplatin/pemetrexed."
@@ -158,9 +151,7 @@ def run_in_process_matching_benchmark(
     t0_first = time.perf_counter()
     _ = service._retrieve_matching_criteria(patient_note, hospital_id, limit=5)
     retrieved_trials = service._get_retrieved_trial_ids(mock_matching_repo.find_similar_criteria.return_value)
-    t_criteria_start = time.perf_counter()
     service._get_complete_trial_criteria(retrieved_trials)
-    (time.perf_counter() - t_criteria_start) * 1000.0
     first_request_ms = (time.perf_counter() - t0_first) * 1000.0
 
     # Measured warm iterations

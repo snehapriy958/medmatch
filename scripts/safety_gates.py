@@ -43,7 +43,6 @@ class DeterministicSafetyGates:
         """GATE-01: Patient Fact Provenance Gate."""
         snippet = fact.get("snippet")
         start = fact.get("start_offset", -1)
-        fact.get("end_offset", -1)
         src = fact.get("source_field", "")
 
         # Safe if valid text snippet appears in raw note or unanchored with valid field

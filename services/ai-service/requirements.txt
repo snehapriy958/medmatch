@@ -17,7 +17,7 @@ torch==2.10.0+cpu
 sentence-transformers==5.7.0
 numpy>=2.1.0,<3.0
 
-pymupdf
+pdfminer.six>=20260107
 python-multipart
 
 httpx
@@ -32,10 +32,10 @@ prometheus-fastapi-instrumentator
 
 slowapi
 google-genai
+tenacity
 
 transformers==5.10.0
 huggingface-hub==1.27.0
 
 # Database migrations
 alembic
-psycopg[binary]

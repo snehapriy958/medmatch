@@ -73,7 +73,6 @@ def run_benchmark(iterations: int = 15) -> dict[str, Any]:
 
     # 1. Setup identical test workload: 5 candidate trials, 77 criteria total
     hospital_id = uuid4()
-    uuid4()
     candidate_trials = [uuid4() for _ in range(5)]
     criteria_per_trial = [16, 15, 14, 16, 16]  # sum = 77 criteria
 

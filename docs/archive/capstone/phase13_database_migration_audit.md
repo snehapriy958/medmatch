@@ -327,7 +327,7 @@ If `alembic upgrade head` is executed against a clean database in the current wo
 
 ## 10. Test Coverage Audit
 
-Existing migration tests in [tests/production_engineering/test_production_engineering_baseline.py](../../../tests/production_engineering/test_production_engineering_baseline.py):
+Existing migration tests in [tests/production_engineering/test_production_engineering_baseline.py](../../tests/production_engineering/test_production_engineering_baseline.py):
 - `test_alembic_single_head_in_ai_service`: Asserts `6f0604b23df6` exists. (Passes, but does not test clean-clone graph resolution).
 - `test_root_alembic_disconnected_versions`: Asserts root contains 3 disconnected files. (Passes).
 - `test_flyway_version_collision_hazard`: Asserts that duplicate version prefixes exist on disk. (Passes, verifying local working-tree collision hazard).

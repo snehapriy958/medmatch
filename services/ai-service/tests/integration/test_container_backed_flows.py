@@ -1,12 +1,31 @@
 """Optional PostgreSQL/Redis integration smoke tests using disposable containers."""
 
+import os
 import pytest
 from uuid import uuid4
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
-pytest.importorskip("testcontainers.postgres")
-pytest.importorskip("testcontainers.redis")
+_REQUIRE_CONTAINER_TESTS = os.getenv("MEDMATCH_REQUIRE_CONTAINER_TESTS", "").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+}
+
+
+def _import_or_require(module_name: str):
+    try:
+        return pytest.importorskip(module_name)
+    except pytest.skip.Exception as exc:
+        if _REQUIRE_CONTAINER_TESTS:
+            pytest.fail(
+                f"Required Testcontainers dependency unavailable: {module_name} ({exc})"
+            )
+        raise
+
+
+_import_or_require("testcontainers.postgres")
+_import_or_require("testcontainers.redis")
 
 from testcontainers.postgres import PostgresContainer
 from testcontainers.redis import RedisContainer
@@ -39,20 +58,29 @@ def services():
         postgres.start()
         redis.start()
     except Exception as exc:
-        postgres.stop()
-        redis.stop()
-        pytest.skip(f"Docker-backed integration services unavailable: {type(exc).__name__}")
+        for container in (redis, postgres):
+            try:
+                container.stop()
+            except Exception:
+                pass
+        message = f"Docker-backed integration services unavailable: {type(exc).__name__}: {exc}"
+        if _REQUIRE_CONTAINER_TESTS:
+            pytest.fail(message)
+        pytest.skip(message)
 
     engine = create_engine(postgres.get_connection_url())
-    with engine.begin() as connection:
-        connection.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
-    Base.metadata.create_all(engine)
     try:
+        with engine.begin() as connection:
+            connection.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+        Base.metadata.create_all(engine)
         yield engine, redis
     finally:
         engine.dispose()
-        redis.stop()
-        postgres.stop()
+        for container in (redis, postgres):
+            try:
+                container.stop()
+            except Exception:
+                pass
 
 
 def test_postgres_patient_note_trial_and_match_flows_are_tenant_scoped(services):

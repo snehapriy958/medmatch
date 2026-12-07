@@ -1,14 +1,90 @@
+import io
 import logging
 from pathlib import Path
+from typing import BinaryIO
 from uuid import uuid4
 
-import pymupdf
 from fastapi import UploadFile
+from pdfminer.converter import TextConverter
+from pdfminer.layout import LAParams
+from pdfminer.pdfdocument import (
+    PDFDocument,
+    PDFPasswordIncorrect,
+    PDFTextExtractionNotAllowed,
+)
+from pdfminer.pdfinterp import PDFPageInterpreter, PDFResourceManager
+from pdfminer.pdfpage import PDFPage
+from pdfminer.pdfparser import PDFParser, PDFSyntaxError
+from pdfminer.pdftypes import PDFException
 
 from app.config.settings import settings
 
 
 logger = logging.getLogger(__name__)
+
+
+class _PDFValidationError(ValueError):
+    """Internal domain ValueError preserved across pdfminer exception mapping."""
+
+
+def _load_pdf_pages(
+    stream: BinaryIO,
+    *,
+    invalid_message: str,
+) -> list[PDFPage]:
+    """Parse a binary PDF stream with pdfminer.six and return readable pages."""
+    try:
+        parser = PDFParser(stream)
+        document = PDFDocument(parser)
+    except (PDFPasswordIncorrect, PDFTextExtractionNotAllowed) as exc:
+        raise _PDFValidationError(
+            "Encrypted or protected PDF files are not supported."
+        ) from exc
+    except (PDFSyntaxError, PDFException, Exception) as exc:
+        raise _PDFValidationError(invalid_message) from exc
+
+    if not document.is_extractable:
+        raise _PDFValidationError(
+            "Encrypted or protected PDF files are not supported."
+        )
+
+    try:
+        pages = list(PDFPage.create_pages(document))
+    except (PDFPasswordIncorrect, PDFTextExtractionNotAllowed) as exc:
+        raise _PDFValidationError(
+            "Encrypted or protected PDF files are not supported."
+        ) from exc
+    except (PDFSyntaxError, PDFException, Exception) as exc:
+        raise _PDFValidationError(invalid_message) from exc
+
+    if not pages:
+        raise _PDFValidationError("PDF contains no pages.")
+
+    return pages
+
+
+def _extract_page_text(
+    page: PDFPage,
+    resource_manager: PDFResourceManager,
+    laparams: LAParams,
+) -> str:
+    """Extract text for a single parsed PDF page."""
+    buffer = io.StringIO()
+    device = TextConverter(
+        resource_manager,
+        buffer,
+        laparams=laparams,
+    )
+    interpreter = PDFPageInterpreter(
+        resource_manager,
+        device,
+    )
+    try:
+        interpreter.process_page(page)
+        return buffer.getvalue().replace("\x0c", "")
+    finally:
+        device.close()
+        buffer.close()
 
 
 class PDFService:
@@ -190,19 +266,24 @@ class PDFService:
             )
 
         try:
-            with pymupdf.open(
-                pdf_path
-            ) as document:
-
-                if document.page_count == 0:
-                    raise ValueError(
-                        "PDF contains no pages."
-                    )
-
+            with pdf_path.open("rb") as stream:
+                document_pages = _load_pdf_pages(
+                    stream,
+                    invalid_message="Invalid or unreadable PDF file.",
+                )
+                resource_manager = PDFResourceManager(caching=True)
+                laparams = LAParams()
                 pages = [
-                    page.get_text()
-                    for page in document
+                    _extract_page_text(
+                        page,
+                        resource_manager,
+                        laparams,
+                    )
+                    for page in document_pages
                 ]
+
+        except _PDFValidationError as exc:
+            raise ValueError(str(exc)) from exc
 
         except ValueError:
             raise
@@ -241,16 +322,22 @@ class PDFService:
         """
         Verify that the saved file is a readable PDF.
         """
+        path = Path(pdf_path)
 
         try:
-            with pymupdf.open(
-                pdf_path
-            ) as document:
+            with path.open("rb") as stream:
+                _load_pdf_pages(
+                    stream,
+                    invalid_message="Uploaded file is not a valid PDF.",
+                )
 
-                if document.page_count == 0:
-                    raise ValueError(
-                        "PDF contains no pages."
-                    )
+        except _PDFValidationError as exc:
+            logger.warning(
+                "Uploaded file failed PDF validation (%s): %s",
+                path,
+                exc,
+            )
+            raise ValueError(str(exc)) from exc
 
         except ValueError:
             raise
@@ -259,7 +346,7 @@ class PDFService:
 
             logger.warning(
                 "Uploaded file is not a valid PDF: %s",
-                pdf_path,
+                path,
             )
 
             raise ValueError(

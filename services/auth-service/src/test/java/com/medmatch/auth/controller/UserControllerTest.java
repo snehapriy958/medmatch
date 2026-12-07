@@ -6,9 +6,11 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.medmatch.auth.dto.ProfileUpdateRequest;
 import com.medmatch.auth.dto.RegisterRequest;
 import com.medmatch.auth.dto.UserResponse;
 import com.medmatch.auth.entity.RoleType;
@@ -146,5 +148,22 @@ class UserControllerTest {
 
         mockMvc.perform(delete("/users/" + id).with(user("admin@testhosp.org").roles("HOSPITAL_ADMIN")))
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void updateCurrentUser_asAuthenticatedUser_isAllowed() throws Exception {
+        ProfileUpdateRequest req = ProfileUpdateRequest.builder()
+                .firstName("Jane")
+                .lastName("Doe")
+                .phone("555-1234")
+                .build();
+        when(userService.updateCurrentUserProfile(any(), any()))
+                .thenReturn(UserResponse.builder().email("physician@testhosp.org").firstName("Jane").lastName("Doe").role(RoleType.PHYSICIAN).build());
+
+        mockMvc.perform(put("/users/me")
+                        .with(user("physician@testhosp.org").roles("PHYSICIAN"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isOk());
     }
 }

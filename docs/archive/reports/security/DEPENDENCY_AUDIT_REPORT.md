@@ -2,7 +2,7 @@
 
 **Date:** November 17, 2026
 **Auditor:** Automated DevSecOps Pipeline
-**Repository:** `c:/Developers/Sneha/Projects/MEDMATCH_V2`
+**Repository:** `<repo-root>`
 
 ---
 

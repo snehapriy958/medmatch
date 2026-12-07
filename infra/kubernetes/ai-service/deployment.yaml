@@ -70,7 +70,13 @@ spec:
               import time
               import psycopg2
 
-              TARGET_REVISION = "6f0604b23df6"
+              from alembic.config import Config
+              from alembic.script import ScriptDirectory
+
+              alembic_heads = ScriptDirectory.from_config(Config("/app/alembic.ini")).get_heads()
+              if len(alembic_heads) != 1:
+                  raise RuntimeError(f"Expected 1 Alembic head, found: {alembic_heads}")
+              TARGET_REVISION = alembic_heads[0]
               MAX_ATTEMPTS = 60
               RETRY_INTERVAL_SECONDS = 2
 

@@ -535,8 +535,6 @@ class Phase11ExperimentRunner:
         for patient in patients_data:
             pid = patient["patient_id"]
             note = patient.get("clinical_note", "")
-            patient.get("clinical_facts", [])
-            patient.get("demographics", {})
 
             # Prepare patient inputs based on condition
             if exp_type == ExperimentType.E0_BASELINE:

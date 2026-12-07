@@ -1,0 +1,119 @@
+{
+  "phases": {
+    "Phase3": [
+      {
+        "test": "1. Frontend -> Auth Reverse Proxy",
+        "passed": true,
+        "detail": "Status: 200"
+      },
+      {
+        "test": "2. Frontend -> AI Reverse Proxy",
+        "passed": true,
+        "detail": "Status: 200, Health: UP"
+      },
+      {
+        "test": "3. Spring Boot -> PostgreSQL Auth (Researcher)",
+        "passed": true,
+        "detail": "Received RS256 token for Research Coordinator (Hospital 9cfbdd11-98de-40ce-8463-6abb28696f9f)"
+      },
+      {
+        "test": "4. Spring Boot -> PostgreSQL Auth (Doctor)",
+        "passed": true,
+        "detail": "Received RS256 token for Doctor (Role: PHYSICIAN)"
+      },
+      {
+        "test": "5. Multi-Tenant User 2 Auth (Manipal)",
+        "passed": true,
+        "detail": "Received RS256 token for Tenant 2 a372298a-0c64-4ee0-b7ca-c0851473cead"
+      },
+      {
+        "test": "6. FastAPI -> DB (pgvector) & Redis Health",
+        "passed": true,
+        "detail": "DB: UP, Redis: UP, Vector: UP"
+      },
+      {
+        "test": "7. PDF Upload & Celery Task Enqueue",
+        "passed": true,
+        "detail": "Upload accepted, Celery Task ID: 0166ac45-e615-41de-933f-8d71c9f0f222"
+      },
+      {
+        "test": "8. Celery Worker Execution State",
+        "passed": true,
+        "detail": "Task State: SUCCESS"
+      },
+      {
+        "test": "9. Vector Retrieval & pgvector Search",
+        "passed": true,
+        "detail": "Retrieved 5 candidate trial matches via pgvector"
+      },
+      {
+        "test": "10. Tenant Isolation Enforcement",
+        "passed": true,
+        "detail": "H1 Patients: 6, H2 Patients: 0, Cross-tenant blocked: True"
+      }
+    ],
+    "Phase4": [
+      {
+        "test": "1. Patient Clinical Evaluation (Eligible Case)",
+        "passed": true,
+        "detail": "Evaluated 3 candidate trials. Decision: Not Eligible"
+      },
+      {
+        "test": "2. Patient Clinical Evaluation (Exclusion Case)",
+        "passed": true,
+        "detail": "Evaluated 3 candidate trials. Decision: Not Eligible"
+      },
+      {
+        "test": "3. Open-World Abstention (Pending/Unknown Markers)",
+        "passed": true,
+        "detail": "Evaluated 3 candidate trials safely: 0 false-positive ELIGIBLE outcomes for pending markers"
+      }
+    ],
+    "Phase5": [
+      {
+        "test": "1. Malformed Header PDF Rejection",
+        "passed": true,
+        "detail": "Status: 400"
+      },
+      {
+        "test": "2. Invalid File Extension Rejection",
+        "passed": true,
+        "detail": "Status: 400"
+      },
+      {
+        "test": "3. Oversized PDF Rejection (>50MB)",
+        "passed": true,
+        "detail": "Status: 413"
+      },
+      {
+        "test": "4. Tampered JWT Rejection",
+        "passed": true,
+        "detail": "Status: 401"
+      },
+      {
+        "test": "5. Missing Auth Header Rejection",
+        "passed": true,
+        "detail": "Status: 401"
+      }
+    ]
+  },
+  "metrics": {
+    "health_api": {
+      "requests": 30,
+      "throughput_rps": 64.75,
+      "p50_ms": 12.69,
+      "p95_ms": 24.37,
+      "p99_ms": 31.47,
+      "error_rate_pct": 0.0
+    },
+    "vector_search_api": {
+      "requests": 20,
+      "throughput_rps": 55.87,
+      "p50_ms": 15.83,
+      "p95_ms": 38.33,
+      "p99_ms": 38.33,
+      "error_rate_pct": 0.0
+    }
+  },
+  "failures": []
+}

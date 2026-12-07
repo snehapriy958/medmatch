@@ -1,6 +1,7 @@
 package com.medmatch.auth.service;
 
 
+import com.medmatch.auth.dto.ProfileUpdateRequest;
 import com.medmatch.auth.dto.RegisterRequest;
 import com.medmatch.auth.dto.UserResponse;
 
@@ -9,6 +10,7 @@ import com.medmatch.auth.entity.Role;
 import com.medmatch.auth.entity.User;
 
 import com.medmatch.auth.exception.EmailAlreadyExistsException;
+import com.medmatch.auth.exception.InvalidCredentialsException;
 import com.medmatch.auth.exception.ResourceNotFoundException;
 
 import com.medmatch.auth.repository.HospitalRepository;
@@ -47,6 +49,8 @@ public class UserServiceImpl implements UserService {
     private final RoleRepository roleRepository;
 
     private final PasswordEncoder passwordEncoder;
+
+    private final AuditService auditService;
 
 
 
@@ -148,6 +152,46 @@ public class UserServiceImpl implements UserService {
         return toUserResponse(user);
     }
 
+    @Override
+    @Transactional
+    public UserResponse updateCurrentUserProfile(
+            String email,
+            ProfileUpdateRequest request
+    ) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
+        user.setFirstName(request.getFirstName().trim());
+        user.setLastName(request.getLastName().trim());
+        user.setPhone(request.getPhone() != null ? request.getPhone().trim() : null);
+
+        boolean passwordChanged = false;
+        if (request.getNewPassword() != null && !request.getNewPassword().isBlank()) {
+            String trimmedNew = request.getNewPassword().trim();
+            if (trimmedNew.length() < 8) {
+                throw new IllegalArgumentException("New password must contain at least 8 characters");
+            }
+            if (request.getCurrentPassword() == null
+                    || !passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
+                throw new InvalidCredentialsException("Current password is incorrect");
+            }
+            user.setPassword(passwordEncoder.encode(trimmedNew));
+            passwordChanged = true;
+        }
+
+        User saved = userRepository.save(user);
+        auditService.createAuditLog(
+                saved.getId(),
+                passwordChanged ? "PASSWORD_CHANGED" : "PROFILE_UPDATED",
+                "USER",
+                saved.getId(),
+                passwordChanged
+                        ? "User updated profile and password: " + saved.getEmail()
+                        : "User updated profile: " + saved.getEmail()
+        );
+        return toUserResponse(saved);
+    }
+
 
 
 
@@ -184,7 +228,11 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public UserResponse createUser(RegisterRequest request) {
-
+        UUID actorId = UserCreationPolicy.assertAuthorizedAndResolveActorId(
+                userRepository,
+                request.getHospitalId(),
+                request.getRole()
+        );
 
         if (userRepository.existsByEmail(
                 request.getEmail()
@@ -261,6 +309,14 @@ public class UserServiceImpl implements UserService {
 
 
         User savedUser = userRepository.save(user);
+
+        auditService.createAuditLog(
+                actorId != null ? actorId : savedUser.getId(),
+                "USER_REGISTERED",
+                "USER",
+                savedUser.getId(),
+                "New user registered: " + savedUser.getEmail()
+        );
 
         return toUserResponse(savedUser);
     }

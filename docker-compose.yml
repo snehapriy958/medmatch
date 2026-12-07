@@ -7,7 +7,7 @@ services:
   postgres:
     image: pgvector/pgvector:pg17
 
-    container_name: medmatch-postgres
+    container_name: ${COMPOSE_PROJECT_NAME:-medmatch}-postgres
 
     shm_size: 1gb
 
@@ -17,7 +17,7 @@ services:
       POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-postgres}
 
     ports:
-      - "5434:5432"
+      - "${POSTGRES_PORT:-5434}:5432"
 
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -42,7 +42,7 @@ services:
   redis:
     image: redis:8-alpine
 
-    container_name: medmatch-redis
+    container_name: ${COMPOSE_PROJECT_NAME:-medmatch}-redis
 
     command: >
       sh -c '
@@ -57,7 +57,7 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
 
     ports:
-      - "6380:6379"
+      - "${REDIS_PORT:-6380}:6379"
 
     volumes:
       - redis_data:/data
@@ -96,7 +96,7 @@ services:
   auth-migrate:
     image: flyway/flyway:10-alpine
 
-    container_name: medmatch-auth-migrate
+    container_name: ${COMPOSE_PROJECT_NAME:-medmatch}-auth-migrate
 
     command: >
       -url=jdbc:postgresql://postgres:5432/medmatch
@@ -129,13 +129,13 @@ services:
       context: .
       dockerfile: infra/docker/ai-service.Dockerfile
 
-    container_name: medmatch-ai-migrate
+    container_name: ${COMPOSE_PROJECT_NAME:-medmatch}-ai-migrate
 
     command: ["alembic", "upgrade", "head"]
 
     environment:
       DATABASE_URL: postgresql://postgres:${DATABASE_PASSWORD:-postgres}@postgres:5432/medmatch
-      GOOGLE_API_KEY: ${GOOGLE_API_KEY}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
 
     depends_on:
       postgres:
@@ -159,10 +159,10 @@ services:
       context: .
       dockerfile: infra/docker/auth-service.Dockerfile
 
-    container_name: medmatch-auth
+    container_name: ${COMPOSE_PROJECT_NAME:-medmatch}-auth
 
     ports:
-      - "8081:8081"
+      - "${AUTH_PORT:-8081}:8081"
 
     environment:
       SPRING_PROFILES_ACTIVE: dev
@@ -194,10 +194,10 @@ services:
       context: .
       dockerfile: infra/docker/ai-service.Dockerfile
 
-    container_name: medmatch-ai
+    container_name: ${COMPOSE_PROJECT_NAME:-medmatch}-ai
 
     ports:
-      - "8000:8000"
+      - "${AI_PORT:-8000}:8000"
 
     healthcheck:
       test:
@@ -220,7 +220,7 @@ services:
       DATABASE_USERNAME: postgres
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:-postgres}
 
-      GOOGLE_API_KEY: ${GOOGLE_API_KEY}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
 
       REDIS_HOST: redis
       REDIS_PORT: "6379"
@@ -258,7 +258,7 @@ services:
       context: .
       dockerfile: infra/docker/ai-service.Dockerfile
 
-    container_name: medmatch-worker
+    container_name: ${COMPOSE_PROJECT_NAME:-medmatch}-worker
 
     command:
       - celery
@@ -273,7 +273,7 @@ services:
 
       APPLICATION_PROFILE: dev
 
-      GOOGLE_API_KEY: ${GOOGLE_API_KEY}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
 
       DATABASE_URL: postgresql://postgres:${DATABASE_PASSWORD:-postgres}@postgres:5432/medmatch
       DATABASE_USERNAME: postgres
@@ -321,10 +321,10 @@ services:
         VITE_AUTH_API_URL: /api/auth
         VITE_AI_API_URL: /api/ai
 
-    container_name: medmatch-frontend
+    container_name: ${COMPOSE_PROJECT_NAME:-medmatch}-frontend
 
     ports:
-      - "5173:5173"
+      - "${FRONTEND_PORT:-5173}:5173"
 
     restart: unless-stopped
 
@@ -336,7 +336,7 @@ services:
 volumes:
 
   postgres_data:
-    name: medmatch_postgres_data
+    name: ${POSTGRES_VOLUME_NAME:-medmatch_postgres_data}
 
   redis_data:
 

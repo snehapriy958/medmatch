@@ -24,11 +24,16 @@ def test_path_traversal_filename_neutralized(tmp_path, monkeypatch):
     pdf_service = PDFService()
 
     # Valid PDF bytes
-    import fitz
-    doc = fitz.open()
-    doc.new_page().insert_text((50, 72), "Sample clinical text")
-    valid_pdf_bytes = doc.tobytes()
-    doc.close()
+    from reportlab.lib.pagesizes import letter
+    from reportlab.pdfgen import canvas
+
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=letter)
+    c.setFont("Helvetica", 11)
+    c.drawString(50, 720, "Sample clinical text")
+    c.showPage()
+    c.save()
+    valid_pdf_bytes = buf.getvalue()
 
     traversal_filenames = [
         "../../etc/passwd.pdf",

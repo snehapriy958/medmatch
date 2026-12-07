@@ -350,12 +350,25 @@ class Settings(BaseSettings):
     ] = "INFO"
 
     # ==========================================================
-    # API / Swagger
+    # API / Swagger / Metrics
     # ==========================================================
 
     ENABLE_DOCS: bool = True
 
     ENABLE_OPENAPI: bool = True
+
+    ENABLE_METRICS: bool = True
+
+    @property
+    def is_production(self) -> bool:
+        """Return True when running under the production environment or profile."""
+        return (
+            self.ENVIRONMENT == "production"
+            or (
+                self.APPLICATION_PROFILE is not None
+                and self.APPLICATION_PROFILE.lower() == "production"
+            )
+        )
 
     # ==========================================================
     # Pydantic Settings Configuration
@@ -459,6 +472,26 @@ class Settings(BaseSettings):
 
         return normalized_hosts
 
+    @field_validator(
+        "GOOGLE_API_KEY",
+        mode="before",
+    )
+    @classmethod
+    def normalize_google_api_key(
+        cls,
+        value: str | None,
+    ) -> str | None:
+        """
+        Normalize blank or whitespace-only GOOGLE_API_KEY values to None
+        so non-production startup and non-LLM workflows do not fail.
+        """
+        if value is None:
+            return None
+        if isinstance(value, str):
+            stripped = value.strip()
+            return stripped or None
+        return value
+
     @model_validator(
         mode="after",
     )
@@ -468,16 +501,17 @@ class Settings(BaseSettings):
         """
         Apply additional safety checks when running in production.
         """
-        is_production = (
-            self.ENVIRONMENT == "production"
-            or (self.APPLICATION_PROFILE is not None and self.APPLICATION_PROFILE.lower() == "production")
-        )
-
-        if is_production:
+        if self.is_production:
 
             if "*" in self.TRUSTED_HOSTS:
                 raise ValueError(
                     "TRUSTED_HOSTS must not contain '*' "
+                    "in production."
+                )
+
+            if not self.GOOGLE_API_KEY or not self.GOOGLE_API_KEY.strip():
+                raise ValueError(
+                    "GOOGLE_API_KEY must be configured "
                     "in production."
                 )
 

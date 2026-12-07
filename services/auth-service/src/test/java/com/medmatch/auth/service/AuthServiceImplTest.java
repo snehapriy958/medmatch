@@ -22,8 +22,10 @@ import com.medmatch.auth.repository.HospitalRepository;
 import com.medmatch.auth.repository.RoleRepository;
 import com.medmatch.auth.repository.UserRepository;
 import com.medmatch.auth.security.JwtService;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,6 +33,10 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 @ExtendWith(MockitoExtension.class)
@@ -221,6 +227,57 @@ class AuthServiceImplTest {
         verify(auditService).createAuditLog(
                 existingUser.getId(), "LOGIN_SUCCESS", "USER", existingUser.getId(),
                 "User logged in: " + existingUser.getEmail());
+    }
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void register_asHospitalAdminForOtherHospital_throwsAccessDenied() {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(
+                        existingUser.getEmail(), null,
+                        List.of(new SimpleGrantedAuthority("ROLE_HOSPITAL_ADMIN"))));
+        when(userRepository.findByEmail(existingUser.getEmail())).thenReturn(Optional.of(existingUser));
+
+        RegisterRequest request = RegisterRequest.builder()
+                .firstName("Other")
+                .lastName("Tenant")
+                .email("other@otherhosp.org")
+                .password("StrongPassword123")
+                .hospitalId(UUID.randomUUID())
+                .role(RoleType.PHYSICIAN)
+                .build();
+
+        assertThatThrownBy(() -> authService.register(request))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessageContaining("another hospital");
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void register_asHospitalAdminAssigningSystemAdmin_throwsAccessDenied() {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(
+                        existingUser.getEmail(), null,
+                        List.of(new SimpleGrantedAuthority("ROLE_HOSPITAL_ADMIN"))));
+        when(userRepository.findByEmail(existingUser.getEmail())).thenReturn(Optional.of(existingUser));
+
+        RegisterRequest request = RegisterRequest.builder()
+                .firstName("Root")
+                .lastName("Admin")
+                .email("root@testhosp.org")
+                .password("StrongPassword123")
+                .hospitalId(activeHospital.getId())
+                .role(RoleType.SYSTEM_ADMIN)
+                .build();
+
+        assertThatThrownBy(() -> authService.register(request))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessageContaining("SYSTEM_ADMIN");
+        verify(userRepository, never()).save(any());
     }
 
     private RegisterRequest validRegisterRequest() {

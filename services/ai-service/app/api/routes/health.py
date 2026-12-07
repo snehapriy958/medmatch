@@ -3,6 +3,8 @@ import os
 from pathlib import Path
 from typing import Any
 
+from alembic.config import Config
+from alembic.script import ScriptDirectory
 from fastapi import (
     APIRouter,
     Depends,
@@ -29,6 +31,35 @@ def _timestamp() -> str:
     """
 
     return datetime.now(UTC).isoformat()
+
+
+def _get_expected_alembic_head() -> str:
+    """
+    Derive the expected single Alembic head revision from migration metadata.
+    """
+    ai_service_root = Path(__file__).resolve().parents[3]
+    alembic_ini_path = ai_service_root / "alembic.ini"
+    alembic_dir_path = ai_service_root / "alembic"
+
+    if alembic_ini_path.is_file():
+        alembic_cfg = Config(str(alembic_ini_path))
+    elif alembic_dir_path.is_dir():
+        alembic_cfg = Config()
+    else:
+        raise RuntimeError(
+            f"Alembic migration metadata not found under '{ai_service_root}'."
+        )
+
+    if not alembic_cfg.get_main_option("script_location"):
+        alembic_cfg.set_main_option("script_location", str(alembic_dir_path))
+
+    heads = ScriptDirectory.from_config(alembic_cfg).get_heads()
+    if len(heads) != 1:
+        raise RuntimeError(
+            f"Expected exactly one Alembic head revision, found {len(heads)}: {heads}"
+        )
+
+    return heads[0]
 
 
 def _readiness_response(
@@ -117,14 +148,14 @@ def readiness() -> dict[str, Any]:
             )
 
             # Secondary readiness check: verify database schema is at expected Alembic head
-            version = connection.execute(
-                text("SELECT version_num FROM alembic_version LIMIT 1")
-            ).scalar_one_or_none()
+            expected_head = _get_expected_alembic_head()
+            versions = connection.execute(
+                text("SELECT version_num FROM alembic_version")
+            ).scalars().all()
 
-            expected_head = "0010"
-            if version != expected_head:
+            if len(versions) != 1 or versions[0] != expected_head:
                 raise RuntimeError(
-                    f"Alembic migration version mismatch: expected {expected_head}, found {version}"
+                    f"Alembic migration version mismatch: expected [{expected_head}], found {versions}"
                 )
 
         checks["database"] = "UP"
@@ -246,7 +277,13 @@ def readiness() -> dict[str, Any]:
 def db_check() -> dict[str, str]:
     """
     Simple PostgreSQL connectivity check.
+    Disabled in production where /api/health/ready serves authenticated-free K8s probes.
     """
+    if settings.is_production:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Not found",
+        )
 
     try:
         with engine.connect() as connection:

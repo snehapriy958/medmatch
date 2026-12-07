@@ -10,6 +10,12 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, UUID> {
 
     List<AuditLog> findByPerformedById(UUID performedById);
 
+    List<AuditLog> findByPerformedByIdOrderByCreatedAtDesc(UUID performedById);
+
+    List<AuditLog> findTop100ByOrderByCreatedAtDesc();
+
+    List<AuditLog> findTop100ByPerformedByIdInOrderByCreatedAtDesc(List<UUID> performedByIds);
+
     List<AuditLog> findTop50ByOrderByCreatedAtDesc();
     
     long countByAction(String action);

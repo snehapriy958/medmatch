@@ -179,7 +179,7 @@ NEEDS_REVIEW      |    0     |     0      |      9
 
 1. [reports/FINAL_VERIFICATION_FREEZE.md](FINAL_VERIFICATION_FREEZE.md) — This master freeze report.
 2. [reports/FINAL_PRODUCTION_READINESS_AUDIT.md](FINAL_PRODUCTION_READINESS_AUDIT.md) — Comprehensive multi-dimensional engineering audit report.
-3. [research/MEDMATCH_RESEARCH_EVIDENCE.md](../research/MEDMATCH_RESEARCH_EVIDENCE.md) — Research paper with formal epistemic logic proofs and mathematical formulations.
+3. [research/MEDMATCH_RESEARCH_EVIDENCE.md](../../../research/MEDMATCH_RESEARCH_EVIDENCE.md) — Research paper with formal epistemic logic proofs and mathematical formulations.
 4. [reports/CLINICAL_MATCHING_EVALUATION.md](CLINICAL_MATCHING_EVALUATION.md) — Detailed 30-case clinical evaluation report.
 5. [reports/SECURITY_RISK_REGISTER.md](SECURITY_RISK_REGISTER.md) — Formal DevSecOps risk register (SEC-01 through SEC-06).
 6. [reports/RELIABILITY_TEST_REPORT.md](RELIABILITY_TEST_REPORT.md) — Live staging fault injection and resilience report.

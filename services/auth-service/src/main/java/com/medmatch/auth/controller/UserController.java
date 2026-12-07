@@ -1,6 +1,7 @@
 package com.medmatch.auth.controller;
 
 
+import com.medmatch.auth.dto.ProfileUpdateRequest;
 import com.medmatch.auth.dto.RegisterRequest;
 import com.medmatch.auth.dto.UserResponse;
 import com.medmatch.auth.service.UserService;
@@ -57,6 +58,20 @@ public class UserController {
         return ResponseEntity.ok(
                 userService.getUserByEmail(
                         principal.getName()
+                )
+        );
+    }
+
+    @PutMapping("/me")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<UserResponse> updateCurrentUser(
+            Principal principal,
+            @Valid @RequestBody ProfileUpdateRequest request
+    ) {
+        return ResponseEntity.ok(
+                userService.updateCurrentUserProfile(
+                        principal.getName(),
+                        request
                 )
         );
     }

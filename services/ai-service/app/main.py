@@ -21,10 +21,12 @@ from app.config.settings import settings
 from app.db.init_db import init_db
 
 from app.exceptions.api_exceptions import APIException
+from app.exceptions.llm import LLMConfigurationError
 from app.exceptions.handlers import (
     api_exception_handler,
     database_exception_handler,
     generic_exception_handler,
+    llm_configuration_exception_handler,
     validation_exception_handler,
 )
 
@@ -88,12 +90,17 @@ app = FastAPI(
     version=settings.APP_VERSION,
     docs_url=(
         "/docs"
-        if settings.ENABLE_DOCS
+        if settings.ENABLE_DOCS and not settings.is_production
+        else None
+    ),
+    redoc_url=(
+        "/redoc"
+        if settings.ENABLE_DOCS and not settings.is_production
         else None
     ),
     openapi_url=(
         "/openapi.json"
-        if settings.ENABLE_OPENAPI
+        if settings.ENABLE_OPENAPI and not settings.is_production
         else None
     ),
     lifespan=lifespan,
@@ -149,10 +156,16 @@ app.add_exception_handler(
 )
 
 app.add_exception_handler(
+    LLMConfigurationError,
+    llm_configuration_exception_handler,
+)
+
+app.add_exception_handler(
     Exception,
     generic_exception_handler,
 )
 
 
 app.include_router(api_router)
-Instrumentator().instrument(app).expose(app)
+if settings.ENABLE_METRICS:
+    Instrumentator().instrument(app).expose(app)

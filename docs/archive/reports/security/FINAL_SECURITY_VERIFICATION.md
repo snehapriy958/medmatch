@@ -2,7 +2,7 @@
 
 **Date:** November 18, 2026
 **Auditor:** Automated DevSecOps Pipeline & Antigravity Agent
-**Repository:** `C:/Developers/Sneha/Projects/MEDMATCH_V2`
+**Repository:** `<repo-root>`
 **Working Branch:** `main` (commit `21e46165a35220fec4167f46ac0bd2c3a5ee7542`)
 **Final Status:** **PASS WITH ACCEPTED RISKS**
 

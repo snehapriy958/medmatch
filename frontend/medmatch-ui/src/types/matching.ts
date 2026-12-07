@@ -20,11 +20,14 @@ export interface CriterionVerdict {
   grounded: boolean;
 }
 
-
 export interface EligibilityResponse {
   eligibility: EligibilityStatus;
   confidence: number; // 0.0–1.0
   trial_ids_evaluated: string[]; // max 50
+  trial_title?: string | null;
+  trial_condition?: string | null;
+  trial_phase?: string | null;
+  trial_status?: string | null;
   summary: string; // max 1000
   matched_inclusion: string[]; // max 50
   failed_inclusion: string[]; // max 50
@@ -61,4 +64,12 @@ export interface MatchingResponse {
   returned_matches: number;
   similarity_threshold: number;
   matches: MatchingResult[];
+}
+
+export interface MatchingSummaryResponse {
+  total_evaluations: number;
+  eligible_count: number;
+  possibly_eligible_count: number;
+  not_eligible_count: number;
+  patients_matched_count: number | null;
 }

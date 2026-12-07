@@ -44,6 +44,18 @@ management:
         enabled: true
 
 
+app:
+  security:
+    expose-docs: false
+
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+
 logging:
   level:
     root: INFO

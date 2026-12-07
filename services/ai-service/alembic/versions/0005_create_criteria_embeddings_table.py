@@ -5,8 +5,9 @@ Revises: 0004
 Create Date: 2026-09-13
 
 Owned by: ai-service.
-Depends on: trial_criteria (0004). This migration installs the `vector`
-extension before creating the first vector column.
+Depends on: trial_criteria (0004), and the `vector` Postgres extension
+(enabled separately - see infra/kubernetes/postgres/postgres-init.yaml
+for Kubernetes; Docker Compose must be given an equivalent step).
 """
 from typing import Sequence, Union
 
@@ -23,7 +24,6 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     op.execute("CREATE EXTENSION IF NOT EXISTS vector")
-
     op.create_table(
         "criteria_embeddings",
         sa.Column("id", sa.UUID(), nullable=False),

@@ -1,13 +1,19 @@
 from datetime import datetime
-from uuid import UUID
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
 
 class CriterionCreate(BaseModel):
-    criteria_type: Literal["INCLUSION", "EXCLUSION"]
-    description: str = Field(min_length=1, max_length=2000)
+    criteria_type: Literal["INCLUSION", "EXCLUSION"] = Field(
+        description="Criterion type (INCLUSION or EXCLUSION).",
+    )
+    description: str = Field(
+        min_length=1,
+        max_length=2000,
+        description="Eligibility criterion text.",
+    )
 
 
 class TrialCreate(BaseModel):
@@ -41,8 +47,11 @@ class TrialCreate(BaseModel):
         description="Recruitment status of the trial.",
     )
 
-    criteria: list[CriterionCreate] = Field(default_factory=list, max_length=200)
-
+    criteria: list[CriterionCreate] = Field(
+        default_factory=list,
+        max_length=100,
+        description="Optional eligibility criteria for the trial.",
+    )
 
 class TrialUpdate(BaseModel):
     title: str | None = Field(

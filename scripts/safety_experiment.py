@@ -57,7 +57,6 @@ class SafetyExperimentRunner:
             sid = scen["scenario_id"]
             p_facts = scen.get("patient_facts", [])
             note = scen.get("clinical_note", "")
-            scen.get("trial_criteria", [])
             gold_status = scen.get("expected_criterion_status", "UNKNOWN")
             gold_elig = scen.get("expected_eligibility", "NEEDS_REVIEW")
 

@@ -14,6 +14,7 @@ from app.config.roles import (
     PHYSICIAN,
     RESEARCH_COORDINATOR,
     SYSTEM_ADMIN,
+    TRIAL_SPONSOR,
 )
 from app.config.security import verify_token
 from app.config.types import JWTClaims
@@ -188,6 +189,16 @@ def require_doctor_or_researcher() -> Callable[..., JWTClaims]:
         RESEARCH_COORDINATOR,
     )
 
+
+def require_trial_viewer() -> Callable[..., JWTClaims]:
+    return require_roles(
+        SYSTEM_ADMIN,
+        HOSPITAL_ADMIN,
+        PHYSICIAN,
+        RESEARCH_COORDINATOR,
+        TRIAL_SPONSOR,
+    )
+
 # --------------------------------------------------------------------
 # Repository Dependencies
 # --------------------------------------------------------------------
@@ -329,6 +340,14 @@ def get_matching_service(
         AuditService,
         Depends(get_audit_service),
     ],
+    match_repository: Annotated[
+        MatchRepository,
+        Depends(get_match_repository),
+    ],
+    patient_repository: Annotated[
+        PatientRepository,
+        Depends(get_patient_repository),
+    ],
     patient_note_repository: Annotated[
         PatientNoteRepository,
         Depends(get_patient_note_repository),
@@ -342,6 +361,8 @@ def get_matching_service(
         embedding_service=embedding_service,
         llm_service=llm_service,
         audit_service=audit_service,
+        match_repository=match_repository,
+        patient_repository=patient_repository,
         patient_note_repository=patient_note_repository,
     )
 

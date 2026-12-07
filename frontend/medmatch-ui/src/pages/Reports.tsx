@@ -1,31 +1,26 @@
 import { useEffect, useState } from "react";
-import axios from "axios";
 import {
+  Activity,
   Users,
   FlaskConical,
   ListChecks,
+  CheckCircle2,
+  Clock3,
   AlertCircle,
-  AlertTriangle,
 } from "lucide-react";
 
 import { listPatients } from "../api/patientApi";
 import { listTrials } from "../api/trialApi";
+import { getMatchingSummary } from "../api/matchingApi";
+import { useAuth } from "../context/AuthContext";
 import StatCard from "../components/common/StatCard";
+import type { MatchingSummaryResponse } from "../types/matching";
+import { extractApiErrorMessage } from "../utils/errors";
 
 function extractErrorMessage(err: unknown, fallback: string): string {
-  if (axios.isAxiosError(err)) {
-    const detail = err.response?.data?.detail;
-
-    if (typeof detail === "string") {
-      return detail;
-    }
-
-    if (err.response?.status === 403) {
-      return "You don't have permission to view this data.";
-    }
-  }
-
-  return fallback;
+  return extractApiErrorMessage(err, fallback, {
+    403: "You don't have permission to view this data.",
+  });
 }
 
 function isWithinRange(
@@ -51,6 +46,9 @@ function isWithinRange(
 }
 
 export default function Reports() {
+  const { user } = useAuth();
+  const canViewPatients = user?.role !== "TRIAL_SPONSOR";
+
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -59,7 +57,9 @@ export default function Reports() {
 
   const [trialsWithCriteria, setTrialsWithCriteria] = useState(0);
   const [totalTrials, setTotalTrials] = useState(0);
-  const [totalPatients, setTotalPatients] = useState(0);
+  const [totalPatients, setTotalPatients] = useState<number | null>(null);
+  const [matchSummary, setMatchSummary] =
+    useState<MatchingSummaryResponse | null>(null);
 
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -85,17 +85,25 @@ export default function Reports() {
   useEffect(() => {
     let cancelled = false;
 
-    Promise.all([listPatients(), listTrials()])
-      .then(([patientsRes, trials]) => {
+    const patientsPromise = canViewPatients
+      ? listPatients()
+      : Promise.resolve(null);
+
+    Promise.all([patientsPromise, listTrials(), getMatchingSummary()])
+      .then(([patientsRes, trials, summary]) => {
         if (cancelled) {
           return;
         }
 
-        setPatientDates(
-          patientsRes.patients.map((patient) => patient.created_at)
-        );
-
-        setTotalPatients(patientsRes.patients.length);
+        if (patientsRes) {
+          setPatientDates(
+            patientsRes.patients.map((patient) => patient.created_at)
+          );
+          setTotalPatients(patientsRes.patients.length);
+        } else {
+          setPatientDates([]);
+          setTotalPatients(null);
+        }
 
         setTrialDates(
           trials.map((trial) => trial.created_at)
@@ -107,6 +115,7 @@ export default function Reports() {
           trials.filter((trial) => trial.criteria.length > 0).length
         );
 
+        setMatchSummary(summary);
         setLoadError(null);
         setIsLoading(false);
       })
@@ -128,7 +137,31 @@ export default function Reports() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [canViewPatients]);
+
+  useEffect(() => {
+    if (rangeError) {
+      return;
+    }
+
+    let cancelled = false;
+    getMatchingSummary({
+      start_date: startDate || undefined,
+      end_date: endDate || undefined,
+    })
+      .then((summary) => {
+        if (!cancelled) {
+          setMatchSummary(summary);
+        }
+      })
+      .catch(() => {
+        // Initial load handles fatal report errors; keep prior summary if range refresh fails.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [startDate, endDate, rangeError]);
 
   const hasRange = Boolean(startDate || endDate);
 
@@ -145,21 +178,21 @@ export default function Reports() {
       ).length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Page heading */}
       <div>
         <h1 className="text-xl font-semibold text-text">
           Reports
         </h1>
 
-        <p className="text-sm text-text-muted">
+        <p className="text-xs text-text-muted">
           Activity summary for your hospital, derived from patient
           and trial records.
         </p>
       </div>
 
       {/* Date range */}
-      <div className="flex flex-wrap items-end gap-4 rounded-2xl border border-border bg-surface p-5 shadow-sm">
+      <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-border bg-surface p-3.5 shadow-sm">
         <div>
           <label
             htmlFor="reports-start-date"
@@ -247,15 +280,19 @@ export default function Reports() {
                   : "Total Patients"
               }
               value={
-                hasRange
-                  ? patientsAdded
-                  : totalPatients
+                totalPatients === null
+                  ? "—"
+                  : hasRange
+                    ? patientsAdded
+                    : totalPatients
               }
               icon={<Users size={18} />}
               hint={
-                hasRange
-                  ? undefined
-                  : "No date range selected"
+                totalPatients === null
+                  ? "Restricted for sponsor role"
+                  : hasRange
+                    ? undefined
+                    : "No date range selected"
               }
             />
 
@@ -286,40 +323,114 @@ export default function Reports() {
             />
           </div>
 
-          {/* Honest backend gap notice */}
-          <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-800 shadow-sm">
-            <AlertTriangle
-              size={18}
-              className="mt-0.5 shrink-0"
-            />
+          {/* Live hospital-wide eligibility evaluation metrics */}
+          {matchSummary && (
+            <>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <StatCard
+                  label={
+                    hasRange
+                      ? "Evaluations Run (range)"
+                      : "Evaluations Run"
+                  }
+                  value={matchSummary.total_evaluations}
+                  icon={<Activity size={18} />}
+                  hint={
+                    hasRange
+                      ? "Filtered by selected dates"
+                      : "All persisted trial evaluations"
+                  }
+                />
 
-            <div>
-              <p className="font-medium">
-                Eligibility evaluation metrics aren't available yet
-              </p>
+                <StatCard
+                  label="Eligible Matches"
+                  value={matchSummary.eligible_count}
+                  icon={<CheckCircle2 size={18} />}
+                  hint={
+                    matchSummary.total_evaluations > 0
+                      ? `${Math.round(
+                          (matchSummary.eligible_count /
+                            matchSummary.total_evaluations) *
+                            100
+                        )}% of evaluated trials`
+                      : "No evaluations yet"
+                  }
+                />
 
-              <p className="mt-1 text-amber-700">
-                <code className="rounded bg-amber-100 px-1 py-0.5">
-                  /matching/evaluate
-                </code>{" "}
-                writes an{" "}
-                <code className="rounded bg-amber-100 px-1 py-0.5">
-                  ELIGIBILITY_EVALUATED
-                </code>{" "}
-                audit event, but the only retrieval endpoint currently
-                confirmed is{" "}
-                <code className="rounded bg-amber-100 px-1 py-0.5">
-                  GET /audit-logs/user/&#123;userId&#125;
-                </code>
-                , which is scoped to a single user, not a hospital.
-                A hospital-wide "evaluations run" metric needs either
-                a hospital-scoped audit endpoint or a way to enumerate
-                every user in the hospital — neither is confirmed yet.
-                This card intentionally shows no number rather than
-                guessing one.
-              </p>
-            </div>
-          </div>
+                <StatCard
+                  label="Possibly Eligible"
+                  value={matchSummary.possibly_eligible_count}
+                  icon={<Clock3 size={18} />}
+                  hint="Candidates needing minor lab/clinic check"
+                />
+
+                <StatCard
+                  label="Patients Matched"
+                  value={
+                    matchSummary.patients_matched_count === null
+                      ? "—"
+                      : matchSummary.patients_matched_count
+                  }
+                  icon={<Users size={18} />}
+                  hint={
+                    matchSummary.patients_matched_count === null
+                      ? "Restricted for sponsor role"
+                      : "Distinct patients with Eligible / Possible matches"
+                  }
+                />
+              </div>
+
+              <div className="rounded-2xl border border-border bg-surface p-4 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-text">
+                    Eligibility Outcome Breakdown
+                  </span>
+                  <span className="text-text-muted">
+                    Eligible: {matchSummary.eligible_count} · Possibly Eligible:{" "}
+                    {matchSummary.possibly_eligible_count} · Not Eligible:{" "}
+                    {matchSummary.not_eligible_count}
+                  </span>
+                </div>
+
+                <div className="mt-2.5 flex h-2.5 w-full overflow-hidden rounded-full bg-surface-alt">
+                  {matchSummary.total_evaluations > 0 && (
+                    <>
+                      <div
+                        className="bg-emerald-500 transition-all"
+                        style={{
+                          width: `${
+                            (matchSummary.eligible_count /
+                              matchSummary.total_evaluations) *
+                            100
+                          }%`,
+                        }}
+                      />
+                      <div
+                        className="bg-amber-400 transition-all"
+                        style={{
+                          width: `${
+                            (matchSummary.possibly_eligible_count /
+                              matchSummary.total_evaluations) *
+                            100
+                          }%`,
+                        }}
+                      />
+                      <div
+                        className="bg-slate-300 transition-all"
+                        style={{
+                          width: `${
+                            (matchSummary.not_eligible_count /
+                              matchSummary.total_evaluations) *
+                            100
+                          }%`,
+                        }}
+                      />
+                    </>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
         </>
       )}
     </div>
