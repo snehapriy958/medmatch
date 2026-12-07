@@ -1,0 +1,73 @@
+MedMatch Third-Party Notices and Attribution
+
+The MIT License in LICENSE covers original project-authored source code,
+documentation, infrastructure configurations, evaluation code, tests, and
+synthetic demonstration fixtures authored by Sneha Kumari (GitHub:
+snehapriy958). It does NOT cover third-party software dependencies,
+vendored pretrained model weights, or externally hosted benchmark datasets.
+
+========================================================================
+1. Vendored Pretrained Model Weights (Apache License 2.0)
+========================================================================
+Path: services/ai-service/models/all-MiniLM-L6-v2/
+Upstream: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+Upstream Base Model: nreimers/MiniLM-L6-H384-uncased
+License: Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+
+Included artifacts: config.json, modules.json, model.safetensors,
+tokenizer.json, tokenizer_config.json, special_tokens_map.json, vocab.txt,
+and 1_Pooling/config.json.
+Status of modifications: Unmodified upstream model weights and tokenizer
+configuration files; no retraining or weight alteration was performed.
+
+========================================================================
+2. PDF Extraction & Synthetic PDF Test Dependencies
+========================================================================
+- pdfminer.six (>=20260107, production runtime PDF text extraction)
+  License: MIT License
+  Copyright (c) 2004-2016 Yusuke Shinyama and pdfminer.six contributors
+  Upstream: https://github.com/pdfminer/pdfminer.six
+
+- ReportLab (>=4.0, dev/test synthetic PDF generation only; requirements-dev.txt)
+  License: BSD 3-Clause License
+  Copyright (c) 2000-2025, ReportLab Inc.
+  All rights reserved.
+  Redistribution and use in source and binary forms, with or without
+  modification, are permitted subject to the standard BSD 3-Clause terms.
+  Bundled Bitstream Vera Sans font (reportlab/fonts/Vera.ttf) used by
+  Unicode regression tests is copyright (c) 2003 Bitstream, Inc. under the
+  Bitstream Vera Fonts license.
+
+Historical note: Commits up to 1fcbf19b9468e96c5e8c6b683bdc60407031b542
+historically used PyMuPDF (AGPL-3.0 / Artifex commercial dual license)
+for PDF parsing and test fixture generation. PyMuPDF was removed from
+active runtime, script, and test dependencies prior to this release.
+
+========================================================================
+3. Core Runtime & Build Third-Party Components Summary
+========================================================================
+- Python AI Service (services/ai-service/requirements.txt):
+  - FastAPI, Uvicorn, SQLAlchemy, Pydantic, pydantic-settings, Redis-py,
+    httpx, PyJWT, slowapi, prometheus-client: MIT License
+  - PyTorch, Celery, NumPy, scikit-learn, Cryptography (BSD-3-Clause / Apache-2.0)
+  - Sentence-Transformers, Transformers, HuggingFace Hub, google-genai,
+    Tenacity: Apache License 2.0
+  - pgvector-python: PostgreSQL License
+  - psycopg2-binary: LGPL-3.0-or-later with OpenSSL exception / ZPL-2.1
+- Java Auth Service (services/auth-service/pom.xml):
+  - Spring Boot, Spring Security, Spring Framework, Flyway, Micrometer,
+    Nimbus JOSE+JWT, springdoc-openapi: Apache License 2.0
+  - PostgreSQL JDBC Driver: BSD-2-Clause License
+  - Project Lombok: MIT License
+- Frontend SPA (frontend/medmatch-ui/package.json):
+  - React, React DOM, React Router, Vite, Tailwind CSS, Axios, Zod,
+    Recharts, React Hook Form: MIT License
+  - Lucide React: ISC License
+
+========================================================================
+4. External Benchmark Datasets (Not Redistributed)
+========================================================================
+External IR collections referenced by evaluation/benchmarks/
+(trec_ct_2021, trec_ct_2022, sigir_2016) are omitted from this
+repository and remain governed by NIST TREC / ClinicalTrials.gov and
+CSIRO Data Access Portal / Creative Commons attribution terms.
