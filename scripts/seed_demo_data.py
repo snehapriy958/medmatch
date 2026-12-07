@@ -580,6 +580,12 @@ def req_with_retry(
     return resp
 
 
+class LoginError(RuntimeError):
+    def __init__(self, message: str, status_code: int) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
+
 def login(client: httpx.Client, email: str, password: str = DEFAULT_PASSWORD) -> dict[str, Any]:
     resp = client.post(
         f"{AUTH_BASE}/auth/login",
@@ -588,7 +594,7 @@ def login(client: httpx.Client, email: str, password: str = DEFAULT_PASSWORD) ->
     if resp.status_code != 200:
         message = f"Login failed: HTTP {resp.status_code} for {email}"
         print(message)
-        raise httpx.HTTPStatusError(message, request=resp.request, response=resp)
+        raise LoginError(message, resp.status_code)
     return resp.json()
 
 
@@ -971,8 +977,8 @@ def main() -> None:
     with httpx.Client(timeout=120.0) as client:
         try:
             sys_auth = login(client, SYSTEM_ADMIN_EMAIL, SYSTEM_ADMIN_PASSWORD)
-        except httpx.HTTPStatusError as error:
-            if error.response.status_code != 401:
+        except LoginError as error:
+            if error.status_code != 401:
                 raise
             bootstrap_demo_admin()
             sys_auth = login(client, SYSTEM_ADMIN_EMAIL, SYSTEM_ADMIN_PASSWORD)

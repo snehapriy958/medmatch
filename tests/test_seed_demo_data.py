@@ -4,8 +4,6 @@ import sys
 from pathlib import Path
 from unittest.mock import MagicMock, Mock
 
-import httpx
-
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import seed_demo_data
 
@@ -22,17 +20,9 @@ def test_main_bootstraps_demo_admin_after_first_login_returns_401(
     client.__enter__.return_value = client
     monkeypatch.setattr(seed_demo_data.httpx, "Client", lambda **_: client)
 
-    unauthorized = httpx.Response(
-        401,
-        request=httpx.Request("POST", "http://localhost/auth/login"),
-    )
     login = Mock(
         side_effect=[
-            httpx.HTTPStatusError(
-                "Login failed: HTTP 401",
-                request=unauthorized.request,
-                response=unauthorized,
-            ),
+            seed_demo_data.LoginError("Login failed: HTTP 401", 401),
             *([{"accessToken": "test"}] * 9),
         ]
     )
