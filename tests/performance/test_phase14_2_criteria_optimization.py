@@ -287,9 +287,11 @@ def test_8_existing_matching_response_schema_compatibility(sample_trials_and_cri
 
     complete_criteria = service._get_complete_trial_criteria({str(t) for t in trial_ids})
 
-    # Validate that every criterion dict has exact expected fields
+    # Validate that every criterion dict preserves all required original keys
+    # while permitting additive trial metadata (title, phase, condition, status, brief_summary).
+    required_keys = {"id", "trial_id", "criteria_type", "description"}
     for c in complete_criteria:
-        assert set(c.keys()) == {"id", "trial_id", "criteria_type", "description"}
+        assert required_keys.issubset(c.keys())
         assert isinstance(c["id"], str)
         assert isinstance(c["trial_id"], str)
         assert isinstance(c["criteria_type"], str)

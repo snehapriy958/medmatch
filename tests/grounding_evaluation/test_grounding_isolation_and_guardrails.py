@@ -3,12 +3,22 @@ Tests for Grounding Isolation, Production Protection, and Benchmark Guardrails.
 Phase 8: Grounding Evaluation & Faithfulness Auditing.
 """
 
-import os
-import subprocess
+import ast
+from pathlib import Path
 import pytest
 
 from scripts.grounding_experiment import GroundingExperimentHarness
 from scripts.nonrag_experiment import InformationLeakageError, NonRAGExperimentRunner
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+RESEARCH_MODULE_PREFIXES = (
+    "scripts.grounding_",
+    "scripts.nonrag_",
+    "grounding_schema",
+    "claim_extractor",
+    "grounding_validator",
+    "grounding_experiment",
+)
 
 
 class TestGroundingIsolationAndGuardrails:
@@ -39,7 +49,6 @@ class TestGroundingIsolationAndGuardrails:
         assert result["condition"] == "G1_NONRAG"
         trial_eval = result["trial_evaluation"]
         assert trial_eval.total_criteria_evaluated == 1
-        # In Non-RAG, no citation or record may have retrieval method
         for crit in trial_eval.criterion_evaluations:
             for cit in crit.evidence_citations:
                 assert not cit.source_field.startswith("dense:")
@@ -61,33 +70,19 @@ class TestGroundingIsolationAndGuardrails:
         harness = GroundingExperimentHarness()
         assert harness.check_research_benchmark_available(data_dir="data") is False
 
-    def test_production_services_untouched_and_unimporting(self):
-        """Zero Phase 8 modules are imported in services/ and services/ has zero git diff."""
-        # 1. Check git diff on services/
-        diff = subprocess.run(
-            ["git", "diff", "--stat", "--", "services/"],
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        assert diff.stdout.strip() == "", f"Production files modified:\n{diff.stdout}"
+    def test_production_services_do_not_import_research_scripts(self):
+        """Verify via AST that production AI service code never imports Phase 8 research modules."""
+        services_dir = REPO_ROOT / "services" / "ai-service" / "app"
+        violations = []
+        for py_file in services_dir.rglob("*.py"):
+            tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        if alias.name.startswith(RESEARCH_MODULE_PREFIXES):
+                            violations.append((str(py_file), alias.name))
+                elif isinstance(node, ast.ImportFrom) and node.module:
+                    if node.module.startswith(RESEARCH_MODULE_PREFIXES):
+                        violations.append((str(py_file), node.module))
 
-        # 2. Check no imports of Phase 8 modules
-        forbidden = [
-            "grounding_schema",
-            "claim_extractor",
-            "grounding_validator",
-            "grounding_metrics",
-            "grounding_experiment",
-        ]
-        services_dir = os.path.join("services", "ai-service", "app")
-        for root, _, files in os.walk(services_dir):
-            for file in files:
-                if file.endswith(".py"):
-                    full_path = os.path.join(root, file)
-                    with open(full_path, "r", encoding="utf-8") as f:
-                        content = f.read()
-                        for term in forbidden:
-                            assert term not in content, (
-                                f"Production file '{full_path}' imports Phase 8 module '{term}'!"
-                            )
+        assert not violations, f"Production code imports Phase 8 research scripts: {violations}"

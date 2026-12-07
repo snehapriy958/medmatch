@@ -2,11 +2,10 @@
 Journey E: Monitoring and Reliability Integration Tests
 Tests:
 1. Liveness probe (/health) returns 200 healthy
-2. Readiness probe (/api/health/ready) evaluates DB, Redis, and upload volume
+2. Readiness probe (/api/health/ready) evaluates DB, Redis, and pgvector dynamically
 3. Dependency failure: Database offline marks readiness DOWN (503)
 4. Dependency failure: Redis offline marks readiness DOWN (503)
-5. Prometheus instrumentation: /metrics endpoint accessible and emits counters
-6. Graceful degradation: Service reports accurate readiness component health
+5. Prometheus instrumentation: /metrics endpoint accessible and exports counters
 """
 
 from unittest.mock import MagicMock, patch
@@ -14,7 +13,19 @@ from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 import redis
 
+from app.api.routes.health import _get_expected_alembic_head
 from app.main import app
+
+
+def _mock_ready_db_connection(mock_connect):
+    expected_head = _get_expected_alembic_head()
+    mock_conn = MagicMock()
+    mock_connect.return_value.__enter__.return_value = mock_conn
+    mock_result = MagicMock()
+    mock_result.scalars.return_value.all.return_value = [expected_head]
+    mock_result.scalar_one_or_none.return_value = "0.5.1"
+    mock_conn.execute.return_value = mock_result
+    return expected_head
 
 
 def test_journey_e_liveness_endpoint():
@@ -26,16 +37,11 @@ def test_journey_e_liveness_endpoint():
 
 
 def test_journey_e_readiness_all_dependencies_up():
-    """Readiness probe returns 200 UP when DB and Redis succeed."""
+    """Readiness probe returns 200 UP when DB (at dynamic Alembic head) and Redis succeed."""
     with patch("app.api.routes.health.engine.connect") as mock_connect, \
          patch("app.api.routes.health.RedisClient.ping") as mock_redis_ping:
 
-        mock_conn = MagicMock()
-        mock_connect.return_value.__enter__.return_value = mock_conn
-        mock_result = MagicMock()
-        # Mock alembic version head and pgvector version
-        mock_result.scalar_one_or_none.side_effect = ["6f0604b23df6", "0.5.1"]
-        mock_conn.execute.return_value = mock_result
+        _mock_ready_db_connection(mock_connect)
         mock_redis_ping.return_value = True
 
         with TestClient(app) as client:
@@ -45,6 +51,7 @@ def test_journey_e_readiness_all_dependencies_up():
             assert data["status"] == "UP"
             assert data["checks"]["database"] == "UP"
             assert data["checks"]["redis"] == "UP"
+            assert data["checks"]["vector_search"] == "UP"
 
 
 def test_journey_e_readiness_database_failure_degrades_gracefully():
@@ -66,11 +73,7 @@ def test_journey_e_readiness_redis_failure_degrades_gracefully():
     with patch("app.api.routes.health.engine.connect") as mock_connect, \
          patch("app.api.routes.health.RedisClient.ping", side_effect=redis.ConnectionError("Redis unreachable")):
 
-        mock_conn = MagicMock()
-        mock_connect.return_value.__enter__.return_value = mock_conn
-        mock_result = MagicMock()
-        mock_result.scalar_one_or_none.side_effect = ["6f0604b23df6", "0.5.1"]
-        mock_conn.execute.return_value = mock_result
+        _mock_ready_db_connection(mock_connect)
 
         with TestClient(app) as client:
             res = client.get("/api/health/ready")
