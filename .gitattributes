@@ -1,6 +1,14 @@
 # Auto detect text files and perform LF normalization
 * text=auto
 
+# Enforce LF checkout for canonical dataset splits and manifests hashed in LF
+data/splits/*.jsonl text eol=lf
+data/manifests/*.json text eol=lf
+data/manifests/checksums.sha256 text eol=lf
+
+# Preserve canonical CRLF byte layout for root fixture files hashed in CRLF
+data/fixtures/*.json text eol=crlf
+
 # Declare binary files
 *.pdf binary
 *.png binary
@@ -8,4 +16,3 @@
 *.jpeg binary
 *.ico binary
 *.jar binary
-
