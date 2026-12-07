@@ -12,7 +12,7 @@ Multi-tenant clinical trial decision-support prototype combining Spring Boot RS2
 - **HNSW Vector Scaling & Filtered Multi-Tenant Fix (`pgvector 0.8.5`, `375,580` rows):** Adding HNSW indexing (`ef_search=100`) cut raw vector scan median latency from **`134.04 ms` to `7.69 ms`** (`Recall@10 = 0.9680`); enabling transaction-local `hnsw.iterative_scan=relaxed_order` recovered small-tenant (`2%` selectivity) filtered retrieval from **`0.97` to `100.0` mean returned rows**.
 - **Eligibility Abstention & Ranking (Stored Gemini 2.5 Flash Caches):** Baseline evaluation recorded **`0/125`** false-`Eligible` predictions across balanced `test` slices (`1/170` including `dev`), while ranking via tier + confidence raised `Eligible` vs `Not Eligible` AUROC from **`0.7173` to `0.9031`** (TREC CT 2021) and **`0.7168` to `0.8534`** (SIGIR 2016).
 - **Frontend Bundle Optimization:** Route-level `React.lazy` splitting cut initial entry JavaScript payload by **`67.9%`**, from **`962.59 kB`** (`276.45 kB` gzip) down to **`309.01 kB`** (`101.36 kB` gzip).
-- **Automated Quality Gate:** **`738`** baseline unit/integration tests + **`7`** PDF regression tests (**`745`** active unit/integration tests across Python `630` including `3` Testcontainers Postgres/pgvector/Redis tests, Java `100`, and Vitest/RTL `15`), alongside a 23-step isolated Docker Compose E2E suite (deterministic mocked LLM evaluation + live Celery/Postgres/Redis), 7-view Chromium Playwright smoke verification, Trivy (`0` CRITICAL/HIGH on lockfiles/manifests), and Gitleaks checks. [`.github/workflows/ci.yaml`](.github/workflows/ci.yaml) configures all `745` unit/integration tests (including enforced Testcontainers execution with `MEDMATCH_REQUIRE_CONTAINER_TESTS=1`).
+- **Automated Quality Gate:** **`779`** active distinct unit/integration tests across Python **`659`** (`230` AI service unit tests at `81.39%` coverage, `3` Testcontainers Postgres/pgvector/Redis tests, and `426` root active tests), Java **`101`**, and Vitest/RTL **`19`**, alongside a 23-step isolated Docker Compose E2E suite (deterministic mocked LLM evaluation + live Celery/Postgres/Redis), browser UI verification, Trivy (`0` CRITICAL/HIGH on lockfiles/manifests), and Gitleaks checks. [`.github/workflows/ci.yaml`](.github/workflows/ci.yaml) configures all `779` unit/integration tests (including enforced Testcontainers execution with `MEDMATCH_REQUIRE_CONTAINER_TESTS=1`).
 
 ---
 
@@ -137,22 +137,22 @@ python scripts/bootstrap_dev_admin.py \
   --password "<your-local-test-password>"
 ```
 
-Service URLs: Frontend `http://localhost:5173`, Auth Service `http://localhost:8081`, AI Service `http://localhost:8000`. Full runbook: [`docs/runbooks/local-development.md`](docs/runbooks/local-development.md).
+Service URLs: Frontend `http://localhost:5173` (default supported origin; dev `CorsConfig` allows `localhost:5173/5174/5175` and `127.0.0.1:5173`), Auth Service `http://localhost:8081`, AI Service `http://localhost:8000`. Use the repository root Python `.venv` for local scripts and test suites. Full runbook: [`docs/runbooks/local-development.md`](docs/runbooks/local-development.md).
 
 ---
 
 ## 9. Automated Testing Commands
 
-See [`docs/TESTING_POLICY.md`](docs/TESTING_POLICY.md) for the complete test tier separation (`738` core baseline tests + `7` new `PDFService` regression tests = `745` active unit/integration tests configured in [`.github/workflows/ci.yaml`](.github/workflows/ci.yaml), plus `1` E2E functional pytest locally = `746` total active; `25` historical snapshot tests excluded). Note that unit, root active, Testcontainers, and E2E evaluation tests mock external Gemini calls (`GOOGLE_API_KEY=""` or synthetic test keys); live Gemini verification was limited to single-document Celery PDF extraction during isolated Compose E2E checks and prior stored benchmark caches.
+See [`docs/TESTING_POLICY.md`](docs/TESTING_POLICY.md) for the complete test tier separation (`779` active distinct unit/integration tests configured in [`.github/workflows/ci.yaml`](.github/workflows/ci.yaml), plus `1` E2E functional pytest locally = `780` total active; `25` historical snapshot tests excluded). Note that unit, root active, Testcontainers, and E2E evaluation tests mock external Gemini calls (`GOOGLE_API_KEY=""` or synthetic test keys); live Gemini verification was limited to single-document Celery PDF extraction during isolated Compose E2E checks and prior stored benchmark caches.
 
 ```bash
-# Python AI Service Unit Tests (202 tests: 195 core + 7 PDFService regression tests, blank & synthetic API key modes)
+# Python AI Service Unit Tests (230 tests, 81.39% coverage, blank & synthetic API key modes)
 cd services/ai-service
 pip install -r requirements.txt -r requirements-dev.txt
 GOOGLE_API_KEY="" PYTHONPATH=. pytest tests/ -q --ignore=tests/integration
-GOOGLE_API_KEY="test-synthetic-ci-key-12345" PYTHONPATH=. pytest tests/ -q --ignore=tests/integration
+GOOGLE_API_KEY="test-synthetic-ci-key-12345" PYTHONPATH=. pytest tests/ -q --ignore=tests/integration --cov=app --cov-fail-under=75
 
-# Root Active Suites (425 tests across safety, grounding, evaluation, security, dataset, retrieval, integration)
+# Root Active Suites (426 tests across safety, grounding, evaluation, security, dataset, retrieval, demo seeding, integration)
 cd ../..
 PYTHONPATH=services/ai-service pytest tests \
   --ignore=tests/historical --ignore=tests/reliability \
@@ -161,10 +161,10 @@ PYTHONPATH=services/ai-service pytest tests \
 # Enforced Testcontainers Integration (3 tests, requires Docker + requirements-dev.txt; enabled in CI)
 cd services/ai-service && MEDMATCH_REQUIRE_CONTAINER_TESTS=1 GOOGLE_API_KEY="" PYTHONPATH=. pytest tests/integration/test_container_backed_flows.py -v
 
-# Java Auth Service Suite (100 tests across 14 classes)
+# Java Auth Service Suite (101 tests across 14 classes)
 cd services/auth-service && mvn -B test
 
-# Frontend Lint, Typecheck (Project Mode), Vitest (15 tests), Build
+# Frontend Lint, Typecheck (Project Mode), Vitest (19 tests), Build
 cd frontend/medmatch-ui && npm run lint && npx tsc -b --noEmit && npm test && npm run build
 ```
 
@@ -206,7 +206,7 @@ cd frontend/medmatch-ui && npm run lint && npx tsc -b --noEmit && npm test && np
 - **Clinical & Regulatory Scope:** Uses public IR benchmarks and synthetic vignettes; abstention rate (`72.0%`–`78.7%` on balanced test caches) reflects prompt design on terse vignettes and is not a population estimate. Not HIPAA-certified or clinically validated.
 - **SQL BM25 vs Full Text:** Production `trials.search_vector` omits `trial_criteria` descriptions (`-0.0536` `nDCG@10` vs in-memory hybrid on TREC 2021 test), and MedCPT Cross-Encoder reranking remains harness-only due to CPU latency.
 - **LLM Reliability & Quota:** One cached baseline item triggered a `13,707`-char repetition loop exceeding `EligibilityResponse.reasoning` (`max_length=3000`); Gemini Free-Tier daily quota (`429`) halted remaining prompt calibration dev/test arms.
-- **CORS & Auth Claims:** Dev `CorsConfig` hardcodes localhost origins; JWTs do not currently validate `iss`/`aud`.
+- **CORS & Auth Claims:** Dev `CorsConfig` hardcodes localhost origins (`http://localhost`, `http://localhost:5173`, `5174`, `5175`, and `http://127.0.0.1:5173`, so requests from other ports receive `403 Invalid CORS request`); JWTs do not currently validate `iss`/`aud`.
 
 ---
 
