@@ -48,6 +48,11 @@ management:
         enabled: true
 
 
+app:
+  security:
+    expose-docs: ${AUTH_EXPOSE_DOCS:true}
+
+
 logging:
   level:
     root: INFO

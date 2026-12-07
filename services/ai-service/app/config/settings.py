@@ -350,12 +350,25 @@ class Settings(BaseSettings):
     ] = "INFO"
 
     # ==========================================================
-    # API / Swagger
+    # API / Swagger / Metrics
     # ==========================================================
 
     ENABLE_DOCS: bool = True
 
     ENABLE_OPENAPI: bool = True
+
+    ENABLE_METRICS: bool = True
+
+    @property
+    def is_production(self) -> bool:
+        """Return True when running under the production environment or profile."""
+        return (
+            self.ENVIRONMENT == "production"
+            or (
+                self.APPLICATION_PROFILE is not None
+                and self.APPLICATION_PROFILE.lower() == "production"
+            )
+        )
 
     # ==========================================================
     # Pydantic Settings Configuration
@@ -488,12 +501,7 @@ class Settings(BaseSettings):
         """
         Apply additional safety checks when running in production.
         """
-        is_production = (
-            self.ENVIRONMENT == "production"
-            or (self.APPLICATION_PROFILE is not None and self.APPLICATION_PROFILE.lower() == "production")
-        )
-
-        if is_production:
+        if self.is_production:
 
             if "*" in self.TRUSTED_HOSTS:
                 raise ValueError(

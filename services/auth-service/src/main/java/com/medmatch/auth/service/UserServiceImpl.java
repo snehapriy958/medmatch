@@ -228,7 +228,11 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public UserResponse createUser(RegisterRequest request) {
-
+        UUID actorId = UserCreationPolicy.assertAuthorizedAndResolveActorId(
+                userRepository,
+                request.getHospitalId(),
+                request.getRole()
+        );
 
         if (userRepository.existsByEmail(
                 request.getEmail()
@@ -305,6 +309,14 @@ public class UserServiceImpl implements UserService {
 
 
         User savedUser = userRepository.save(user);
+
+        auditService.createAuditLog(
+                actorId != null ? actorId : savedUser.getId(),
+                "USER_REGISTERED",
+                "USER",
+                savedUser.getId(),
+                "New user registered: " + savedUser.getEmail()
+        );
 
         return toUserResponse(savedUser);
     }

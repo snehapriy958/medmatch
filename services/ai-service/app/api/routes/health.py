@@ -277,7 +277,13 @@ def readiness() -> dict[str, Any]:
 def db_check() -> dict[str, str]:
     """
     Simple PostgreSQL connectivity check.
+    Disabled in production where /api/health/ready serves authenticated-free K8s probes.
     """
+    if settings.is_production:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Not found",
+        )
 
     try:
         with engine.connect() as connection:

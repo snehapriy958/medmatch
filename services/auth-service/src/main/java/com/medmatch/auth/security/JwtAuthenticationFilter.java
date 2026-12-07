@@ -34,10 +34,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         "/auth/login",
         "/api/auth/login",
         "/health",
-        "/actuator",
-        "/swagger-ui",
-        "/swagger-ui.html",
-        "/v3/api-docs"
+        "/actuator/health",
+        "/actuator/prometheus"
         );
 
     private final JwtService jwtService;

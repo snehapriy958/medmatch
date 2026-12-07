@@ -90,12 +90,17 @@ app = FastAPI(
     version=settings.APP_VERSION,
     docs_url=(
         "/docs"
-        if settings.ENABLE_DOCS
+        if settings.ENABLE_DOCS and not settings.is_production
+        else None
+    ),
+    redoc_url=(
+        "/redoc"
+        if settings.ENABLE_DOCS and not settings.is_production
         else None
     ),
     openapi_url=(
         "/openapi.json"
-        if settings.ENABLE_OPENAPI
+        if settings.ENABLE_OPENAPI and not settings.is_production
         else None
     ),
     lifespan=lifespan,
@@ -162,4 +167,5 @@ app.add_exception_handler(
 
 
 app.include_router(api_router)
-Instrumentator().instrument(app).expose(app)
+if settings.ENABLE_METRICS:
+    Instrumentator().instrument(app).expose(app)
