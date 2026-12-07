@@ -3,9 +3,8 @@ Tests for Grounding Validator & Provenance Auditing.
 Phase 8: Grounding Evaluation & Faithfulness Auditing.
 """
 
-import pytest
 
-from scripts.eligibility_schema import CriterionEvaluationRecord, CriterionEvaluationStatus, EvidenceCitation
+from scripts.eligibility_schema import EvidenceCitation
 from scripts.grounding_schema import (
     ClaimType,
     ContradictionStatus,

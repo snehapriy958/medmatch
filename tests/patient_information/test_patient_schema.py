@@ -3,22 +3,16 @@ Tests for Canonical Patient Clinical Profile Schemas.
 Phase 4: Patient Clinical Information Extraction.
 """
 
-import json
-from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
 from scripts.patient_schema import (
     AssertionType,
     ClinicalFact,
-    EvidenceSource,
     FactProvenance,
     PatientClinicalProfile,
     PatientDemographics,
     PatientExtractionContract,
-    TemporalContext,
-    TemporalityType,
-    UncertaintyStatus,
 )
 
 

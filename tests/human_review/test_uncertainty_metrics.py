@@ -18,7 +18,6 @@ from scripts.review_schema import (
 )
 from scripts.uncertainty_metrics import (
     UncertaintyMetricsCalculator,
-    UncertaintyMetricsReport,
 )
 
 

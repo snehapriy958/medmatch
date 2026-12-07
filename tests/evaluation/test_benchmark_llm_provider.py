@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -401,7 +402,7 @@ def test_retry_causes_recorded_in_stats_and_results_json(tmp_path: Path):
     provider = _SequenceRetryProvider(cache=cache)
     out_path = tmp_path / "retry_results.json"
 
-    report = run_evaluation(
+    run_evaluation(
         dataset_name="tiny_fixture",
         configs=["bm25"],
         split_path=tmp_path / "split.json",

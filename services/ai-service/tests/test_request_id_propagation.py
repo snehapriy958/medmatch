@@ -1,7 +1,6 @@
 import asyncio
 import logging
 import unittest
-from uuid import uuid4
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient

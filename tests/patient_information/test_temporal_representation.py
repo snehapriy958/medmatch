@@ -10,11 +10,9 @@ from scripts.patient_schema import (
     AssertionType,
     ClinicalFact,
     FactProvenance,
-    PatientClinicalProfile,
     TemporalContext,
     TemporalityType,
 )
-from scripts.validate_patient_profile import PatientProfileValidator
 
 
 class TestTemporalRepresentation:

@@ -3,7 +3,6 @@ Tests for Deterministic Claim Extractor.
 Phase 8: Grounding Evaluation & Faithfulness Auditing.
 """
 
-import pytest
 
 from scripts.claim_extractor import DeterministicClaimExtractor
 from scripts.grounding_schema import ClaimType

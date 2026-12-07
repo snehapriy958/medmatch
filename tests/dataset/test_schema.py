@@ -20,7 +20,6 @@ from scripts.dataset_schema import (
     LabValue,
     PatientEvidence,
     TrialEligibilityVerdict,
-    TrialGroundTruth,
     compute_trial_eligibility,
     summarize_criterion_verdicts,
 )

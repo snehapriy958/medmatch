@@ -5,7 +5,6 @@ Phase 12: Clinical Safety.
 
 from __future__ import annotations
 
-import pytest
 from scripts.safety_schema import SafetyInvariantID
 from scripts.safety_validator import MachineCheckableSafetyValidator
 

@@ -17,10 +17,9 @@ from __future__ import annotations
 
 import json
 import math
-import os
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Set, Tuple
+from typing import Any, Dict, List, Set
 
 # Add root and services/ai-service to PYTHONPATH
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -56,7 +55,6 @@ class AIPipelineEvaluator:
         reciprocal_ranks = []
         ndcgs = []
 
-        all_trial_ids = sorted(list({sc["trial"]["trial_id"] for sc in self.dataset}))
         # Precompute embeddings for all trials
         trial_embeddings = {}
         for sc in self.dataset:

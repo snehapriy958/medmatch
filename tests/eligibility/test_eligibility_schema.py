@@ -13,8 +13,6 @@ from scripts.eligibility_schema import (
     EvidenceCitation,
     TrialEligibilityEvaluation,
     TrialEligibilityStatus,
-    EligibilityReasoningRequest,
-    EligibilityReasoningResponse,
 )
 
 

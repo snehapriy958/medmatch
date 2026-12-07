@@ -22,14 +22,13 @@ Validates the 15 required integration checkpoints:
 import os
 import subprocess
 import pytest
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 from scripts.eligibility_aggregator import EligibilityAggregator
 from scripts.eligibility_reasoner import RuleBasedEligibilityReasoner
 from scripts.eligibility_schema import (
     CriterionEvaluationStatus,
     TrialEligibilityEvaluation,
-    TrialEligibilityStatus,
 )
 from scripts.nonrag_experiment import InformationLeakageError, NonRAGExperimentRunner
 from scripts.rag_experiment import RAGExperimentRunner

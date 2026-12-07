@@ -8,10 +8,8 @@ and repository structures against production standards. Passing these tests
 verifies baseline specification conformance, NOT live production runtime readiness.
 """
 
-import os
 import re
 from pathlib import Path
-import pytest
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]

@@ -5,7 +5,6 @@ Phase 5: Retrieval Engine.
 
 import pytest
 from scripts.retrieval_engine import (
-    BM25Index,
     ClinicalTokenizer,
     ClinicalOverlapReranker,
     DenseRetriever,

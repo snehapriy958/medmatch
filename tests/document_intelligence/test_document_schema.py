@@ -3,8 +3,6 @@ Tests for Canonical Clinical Trial Document Schemas.
 Phase 3: Clinical Trial Document Intelligence.
 """
 
-import json
-from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
@@ -15,7 +13,6 @@ from scripts.document_schema import (
     CriterionProvenance,
     CriterionType,
     DocumentExtractionContract,
-    LogicalRelation,
     SectionType,
     TrialCriterion,
     TrialDocument,

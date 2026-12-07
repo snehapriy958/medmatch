@@ -364,7 +364,7 @@ def test_trials_upload_and_task_status_are_hospital_scoped(tenant_api, monkeypat
 
 def test_matching_search_evaluate_summary_and_patient_match_reads_are_scoped(tenant_api):
     api, s = tenant_api, tenant_api.store
-    c, a, b = api.client, api.headers["a"], api.headers["b"]
+    c, b = api.client, api.headers["b"]
     payload = {"patient_note": "Patient has NSCLC and a complete relevant clinical history."}
 
     search_b = c.post("/api/matching/search", headers=b, json=payload)

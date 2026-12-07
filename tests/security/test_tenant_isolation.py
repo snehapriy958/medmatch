@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.api.deps import get_current_hospital_id, get_current_user
-from app.services.task_registry import record_task_tenant, get_task_tenant
+from app.services.task_registry import record_task_tenant
 
 
 def test_tenant_id_extracted_strictly_from_jwt():

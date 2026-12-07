@@ -6,7 +6,6 @@ Ensures zero pollution or modifications to production services/ code.
 from __future__ import annotations
 
 from pathlib import Path
-import pytest
 
 
 def test_production_code_isolation():

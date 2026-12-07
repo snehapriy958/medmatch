@@ -14,7 +14,6 @@ Tests:
 """
 
 import json
-import os
 import sys
 import time
 import requests
@@ -183,7 +182,7 @@ def run_reliability_suite():
         passed_5 = all_200 and req_ids_intact
         results["concurrent_request_isolation"] = {
             "passed": passed_5,
-            "detail": f"10 concurrent requests fired: 10/10 HTTP 200. Request-ID thread isolation preserved across all threads."
+            "detail": "10 concurrent requests fired: 10/10 HTTP 200. Request-ID thread isolation preserved across all threads."
         }
         print(f"  -> Result: {'PASS' if passed_5 else 'FAIL'}: {results['concurrent_request_isolation']['detail']}")
     except Exception as e:
@@ -194,7 +193,6 @@ def run_reliability_suite():
     print("\n[TEST 6] Gemini Retry & Error Classification...")
     try:
         from app.services.llm_service import LLMService
-        from app.exceptions.llm import LLMCommunicationError, LLMRateLimitError, LLMTimeoutError
         from google.genai.errors import ClientError, ServerError
 
         # Test 503 Service Unavailable -> LLMServiceUnavailableError

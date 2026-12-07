@@ -7,7 +7,6 @@ import pytest
 from pydantic import ValidationError
 
 from scripts.grounding_schema import (
-    CitationValidationRecord,
     ClaimType,
     ContradictionStatus,
     EvidenceSourceType,
