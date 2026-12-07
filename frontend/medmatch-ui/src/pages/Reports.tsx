@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import axios from "axios";
 import {
   Activity,
   Users,
@@ -16,21 +15,12 @@ import { getMatchingSummary } from "../api/matchingApi";
 import { useAuth } from "../context/AuthContext";
 import StatCard from "../components/common/StatCard";
 import type { MatchingSummaryResponse } from "../types/matching";
+import { extractApiErrorMessage } from "../utils/errors";
 
 function extractErrorMessage(err: unknown, fallback: string): string {
-  if (axios.isAxiosError(err)) {
-    const detail = err.response?.data?.detail;
-
-    if (typeof detail === "string") {
-      return detail;
-    }
-
-    if (err.response?.status === 403) {
-      return "You don't have permission to view this data.";
-    }
-  }
-
-  return fallback;
+  return extractApiErrorMessage(err, fallback, {
+    403: "You don't have permission to view this data.",
+  });
 }
 
 function isWithinRange(

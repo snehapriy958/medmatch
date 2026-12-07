@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import axios from "axios";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -62,31 +61,17 @@ const queryFormSchema = z.object({
 
 type QueryFormValues = z.infer<typeof queryFormSchema>;
 
+import { extractApiErrorMessage } from "../utils/errors";
+
 function toApiLimit(limit?: string): number | undefined {
   return limit ? Number(limit) : undefined;
 }
 
-function extractErrorMessage(
-  err: unknown,
-  fallback: string
-): string {
-  if (axios.isAxiosError(err)) {
-    const detail = err.response?.data?.detail;
-
-    if (typeof detail === "string") {
-      return detail;
-    }
-
-    if (err.response?.status === 403) {
-      return "You don't have permission to perform this action.";
-    }
-
-    if (err.response?.status === 422) {
-      return "The patient note doesn't meet the required format (20–10,000 characters).";
-    }
-  }
-
-  return fallback;
+function extractErrorMessage(err: unknown, fallback: string): string {
+  return extractApiErrorMessage(err, fallback, {
+    403: "You don't have permission to perform this action.",
+    422: "The patient note doesn't meet the required format (20–10,000 characters).",
+  });
 }
 
 const eligibilityStyles: Record<

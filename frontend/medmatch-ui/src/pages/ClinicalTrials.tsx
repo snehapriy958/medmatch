@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import axios from "axios";
 import {
   FlaskConical,
   ListChecks,
@@ -40,41 +39,20 @@ import TrialFormModal, {
 import TrialDetailModal from "../components/common/TrialDetailModal";
 import TrialUploadModal from "../components/common/TrialUploadModal";
 
+import { extractApiErrorMessage } from "../utils/errors";
 import type {
   TrialResponse,
   TrialCreate,
   TrialUpdate,
 } from "../types/trial";
 
-function extractErrorMessage(
-  err: unknown,
-  fallback: string
-): string {
-  if (axios.isAxiosError(err)) {
-    const detail = err.response?.data?.detail;
-
-    if (typeof detail === "string") {
-      return detail;
-    }
-
-    if (err.response?.status === 403) {
-      return "You don't have permission to perform this action.";
-    }
-
-    if (err.response?.status === 404) {
-      return "Trial not found. It may have been removed.";
-    }
-
-    if (err.response?.status === 415) {
-      return "Only PDF files are accepted.";
-    }
-
-    if (err.response?.status === 401) {
-      return "Your session has expired. Please log in again.";
-    }
-  }
-
-  return fallback;
+function extractErrorMessage(err: unknown, fallback: string): string {
+  return extractApiErrorMessage(err, fallback, {
+    401: "Your session has expired. Please log in again.",
+    403: "You don't have permission to perform this action.",
+    404: "Trial not found. It may have been removed.",
+    415: "Only PDF files are accepted.",
+  });
 }
 
 export default function ClinicalTrials() {

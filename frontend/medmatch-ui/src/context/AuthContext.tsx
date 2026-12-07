@@ -45,19 +45,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    let cancelled = false;
+
     async function restoreSession() {
       try {
         const currentUser = await getCurrentUser();
-        setUser(currentUser);
+        if (!cancelled) {
+          setUser(currentUser);
+        }
       } catch {
         clearStoredToken();
-        setUser(null);
+        if (!cancelled) {
+          setUser(null);
+        }
       } finally {
-        setIsLoading(false);
+        if (!cancelled) {
+          setIsLoading(false);
+        }
       }
     }
 
-    restoreSession();
+    void restoreSession();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function login(email: string, password: string) {

@@ -3,7 +3,6 @@ import {
   useEffect,
   useState,
 } from "react";
-import axios from "axios";
 import {
   Users,
   UserCheck,
@@ -47,32 +46,18 @@ import type {
   PatientMatch,
 } from "../types/patient";
 
+import { extractApiErrorMessage } from "../utils/errors";
+
 const ADMIN_ROLES = [
   "SYSTEM_ADMIN",
   "HOSPITAL_ADMIN",
 ];
 
-function extractErrorMessage(
-  err: unknown,
-  fallback: string
-): string {
-  if (axios.isAxiosError(err)) {
-    const detail = err.response?.data?.detail;
-
-    if (typeof detail === "string") {
-      return detail;
-    }
-
-    if (err.response?.status === 403) {
-      return "You don't have permission to perform this action.";
-    }
-
-    if (err.response?.status === 404) {
-      return "Patient not found. It may have been removed.";
-    }
-  }
-
-  return fallback;
+function extractErrorMessage(err: unknown, fallback: string): string {
+  return extractApiErrorMessage(err, fallback, {
+    403: "You don't have permission to perform this action.",
+    404: "Patient not found. It may have been removed.",
+  });
 }
 
 export default function Patients() {

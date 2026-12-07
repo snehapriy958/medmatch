@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import axios from "axios";
 import {
   ShieldAlert,
   AlertCircle,
@@ -12,24 +11,20 @@ import { getRecentAuditLogs, getUserAuditLogs } from "../api/auditLogApi";
 import { useAuth } from "../context/AuthContext";
 import TableCard from "../components/common/TableCard";
 import type { AuditLog } from "../types/auditLog";
+import { extractApiErrorMessage } from "../utils/errors";
 
 const ADMIN_ROLES = ["SYSTEM_ADMIN", "HOSPITAL_ADMIN"];
 
-function extractErrorMessage(
-  err: unknown,
-  fallback: string
-): string {
-  if (axios.isAxiosError(err)) {
-    if (err.response?.status === 403) {
-      return "You don't have permission to view audit logs.";
-    }
-
-    if (err.response?.status === 404) {
-      return "No user found with that ID.";
-    }
-  }
-
-  return fallback;
+function extractErrorMessage(err: unknown, fallback: string): string {
+  return extractApiErrorMessage(
+    err,
+    fallback,
+    {
+      403: "You don't have permission to view audit logs.",
+      404: "No user found with that ID.",
+    },
+    false
+  );
 }
 
 export default function AuditLogs() {
