@@ -2,9 +2,9 @@ name: Security Scan
 
 on:
   push:
-    branches: [main, production-readiness/medmatch-hardening]
+    branches: [main, "production-readiness/**", "release/**"]
   pull_request:
-    branches: [main, production-readiness/medmatch-hardening]
+    branches: [main, "production-readiness/**", "release/**"]
 
 permissions:
   contents: read

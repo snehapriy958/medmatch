@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, phase-0-2-transfer, "production-readiness/**", "release/**"]
   pull_request:
-    branches: [main, phase-0-2-transfer, "production-readiness/**"]
+    branches: [main, phase-0-2-transfer, "production-readiness/**", "release/**"]
 
 jobs:
   frontend:
@@ -30,6 +30,12 @@ jobs:
 
       - name: Lint
         run: npm run lint
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Behavioral tests
+        run: npm test
 
       - name: Build
         run: npm run build
@@ -106,7 +112,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
           cache: pip
           cache-dependency-path: services/ai-service/requirements.txt
 
@@ -114,7 +120,7 @@ jobs:
         working-directory: services/ai-service
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt -r requirements-dev.txt pytest-cov anyio
+          pip install -r requirements.txt -r requirements-dev.txt pytest-cov anyio ruff
 
       - name: Generate Ephemeral RSA Test Keys
         run: |
@@ -138,14 +144,33 @@ jobs:
           cd ../..
 
       - name: Compile Python sources
-        working-directory: services/ai-service
-        run: python -m compileall app
+        run: python -m compileall -q services/ai-service/app evaluation scripts tests
 
-      - name: Run AI Service Unit Tests
+      - name: Lint Python with audited Ruff rules
+        run: ruff check --select F401,F821,F841,E711,E712,E9,F63,F7,F82 services/ai-service/app evaluation scripts tests
+
+      - name: Verify Dataset Integrity & Checksums
+        env:
+          PYTHONPATH: services/ai-service
+        run: pytest tests/dataset/ -v
+
+      - name: Run AI Service Unit Tests (blank API key)
+        env:
+          GOOGLE_API_KEY: ""
+          PYTHONPATH: services/ai-service
+        run: pytest services/ai-service/tests/ -q --ignore=services/ai-service/tests/integration
+
+      - name: Run AI Service Unit Tests & Coverage (synthetic API key)
         env:
           PYTHONPATH: services/ai-service
         run: |
-          pytest services/ai-service/tests/ -v --cov=app --cov-report=term-missing --cov-fail-under=75
+          pytest services/ai-service/tests/ -v --ignore=services/ai-service/tests/integration --cov=app --cov-report=term-missing --cov-fail-under=75
+
+      - name: Run Active Root, Evaluation, Security & Integration Suites
+        env:
+          PYTHONPATH: services/ai-service
+        run: |
+          pytest tests --ignore=tests/historical --ignore=tests/reliability --ignore=tests/live_staging_e2e_runner.py --ignore=tests/e2e -q
 
   repository:
     name: Repository Validation
@@ -154,6 +179,24 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Set up Python for YAML validation
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate workflow YAML & dataset SHA-256 checksums
+        run: |
+          pip install -q pyyaml
+          python -c "import glob, yaml; [yaml.safe_load(open(p, encoding='utf-8')) for p in glob.glob('.github/workflows/*.yaml')]"
+          sha256sum -c data/manifests/checksums.sha256
+
+      - name: Validate Docker Compose & Kustomize manifests
+        run: |
+          docker compose config -q
+          curl -fsSL "https://dl.k8s.io/release/$(curl -fsSL https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl" -o /tmp/kubectl
+          chmod +x /tmp/kubectl
+          /tmp/kubectl kustomize infra/kubernetes > /dev/null
 
       - name: Check repository for accidentally tracked secrets
         shell: bash
