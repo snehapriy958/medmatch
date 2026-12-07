@@ -128,3 +128,17 @@ def test_readiness_table_unavailable_marks_database_down():
         assert "detail" in data
         assert data["detail"]["status"] == "DOWN"
         assert data["detail"]["checks"]["database"] == "DOWN"
+
+
+def test_db_check_hidden_in_production_environment(monkeypatch):
+    """Unauthenticated /api/db-check returns 404 when ENVIRONMENT=production."""
+    from app.config.settings import settings
+
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+
+    with TestClient(app) as client:
+        db_check_resp = client.get("/api/db-check")
+        health_resp = client.get("/health")
+
+    assert db_check_resp.status_code == 404
+    assert health_resp.status_code == 200

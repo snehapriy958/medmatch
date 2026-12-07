@@ -215,4 +215,83 @@ class UserServiceImplTest {
         assertThatThrownBy(() -> userService.updateCurrentUserProfile(callerAtHospitalA.getEmail(), req))
                 .isInstanceOf(com.medmatch.auth.exception.InvalidCredentialsException.class);
     }
+
+    @Test
+    void createUser_asHospitalAdminForOtherHospital_throwsAccessDenied() {
+        authenticateAs(callerAtHospitalA, RoleType.HOSPITAL_ADMIN);
+        when(userRepository.findByEmail(callerAtHospitalA.getEmail()))
+                .thenReturn(Optional.of(callerAtHospitalA));
+
+        com.medmatch.auth.dto.RegisterRequest req = com.medmatch.auth.dto.RegisterRequest.builder()
+                .firstName("Cross")
+                .lastName("Tenant")
+                .email("cross@hospb.org")
+                .password("StrongPassword123")
+                .hospitalId(hospitalB.getId())
+                .role(RoleType.PHYSICIAN)
+                .build();
+
+        assertThatThrownBy(() -> userService.createUser(req))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessageContaining("another hospital");
+        verify(userRepository, never()).save(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void createUser_asHospitalAdminAssigningSystemAdmin_throwsAccessDenied() {
+        authenticateAs(callerAtHospitalA, RoleType.HOSPITAL_ADMIN);
+        when(userRepository.findByEmail(callerAtHospitalA.getEmail()))
+                .thenReturn(Optional.of(callerAtHospitalA));
+
+        com.medmatch.auth.dto.RegisterRequest req = com.medmatch.auth.dto.RegisterRequest.builder()
+                .firstName("Escalated")
+                .lastName("Admin")
+                .email("sysadmin@hospa.org")
+                .password("StrongPassword123")
+                .hospitalId(hospitalA.getId())
+                .role(RoleType.SYSTEM_ADMIN)
+                .build();
+
+        assertThatThrownBy(() -> userService.createUser(req))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessageContaining("SYSTEM_ADMIN");
+        verify(userRepository, never()).save(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void createUser_asHospitalAdminForOwnHospitalPhysician_succeedsAndAuditsActor() {
+        authenticateAs(callerAtHospitalA, RoleType.HOSPITAL_ADMIN);
+        when(userRepository.findByEmail(callerAtHospitalA.getEmail()))
+                .thenReturn(Optional.of(callerAtHospitalA));
+        when(userRepository.existsByEmail("doc@hospa.org")).thenReturn(false);
+        hospitalA.setActive(true);
+        when(hospitalRepository.findById(hospitalA.getId())).thenReturn(Optional.of(hospitalA));
+        when(roleRepository.findByName(RoleType.PHYSICIAN)).thenReturn(Optional.of(callerAtHospitalA.getRole()));
+        when(passwordEncoder.encode("StrongPassword123")).thenReturn("hashed-pw");
+        when(userRepository.save(org.mockito.ArgumentMatchers.any(User.class))).thenAnswer(inv -> {
+            User u = inv.getArgument(0);
+            u.setId(UUID.randomUUID());
+            return u;
+        });
+
+        com.medmatch.auth.dto.RegisterRequest req = com.medmatch.auth.dto.RegisterRequest.builder()
+                .firstName("New")
+                .lastName("Doc")
+                .email("doc@hospa.org")
+                .password("StrongPassword123")
+                .hospitalId(hospitalA.getId())
+                .role(RoleType.PHYSICIAN)
+                .build();
+
+        com.medmatch.auth.dto.UserResponse res = userService.createUser(req);
+
+        assertThat(res.getEmail()).isEqualTo("doc@hospa.org");
+        verify(auditService).createAuditLog(
+                org.mockito.ArgumentMatchers.eq(callerAtHospitalA.getId()),
+                org.mockito.ArgumentMatchers.eq("USER_REGISTERED"),
+                org.mockito.ArgumentMatchers.eq("USER"),
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.contains("doc@hospa.org")
+        );
+    }
 }
