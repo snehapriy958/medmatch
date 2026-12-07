@@ -77,10 +77,14 @@ MedMatch separates automated tests by scope, runtime dependency requirements, an
 ## 6. Live External-Service Tests (Excluded from PR CI)
 
 - Target a running multi-container stack (`http://localhost:8081` & `http://localhost:8000`) and are never executed in offline pull-request CI:
+  - `tests/e2e/test_e2e_functional_smoke.py` (23-step functional API/DB/Redis workflow smoke; requires running Compose stack)
+  - `tests/e2e/browser_smoke_playwright.py` (Playwright Chromium UI smoke against built frontend)
   - `tests/live_staging_e2e_runner.py`
   - `tests/reliability/test_live_reliability.py`
 - **Command (only against an isolated local/staging stack):**
   ```bash
+  PYTHONPATH=services/ai-service pytest tests/e2e/test_e2e_functional_smoke.py -v
+  python tests/e2e/browser_smoke_playwright.py
   python tests/live_staging_e2e_runner.py
   pytest tests/reliability/test_live_reliability.py -v
   ```
