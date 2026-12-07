@@ -298,10 +298,11 @@ Navigate:
 services/ai-service
 ```
 
-Install dependencies:
+Install runtime dependencies (and development/test extras such as `pytest`, `pytest-cov`, `ir-measures`, and `testcontainers` when running the test suites):
 
 ```bash
 pip install -r requirements.txt
+pip install -r requirements-dev.txt
 ```
 
 Run:
