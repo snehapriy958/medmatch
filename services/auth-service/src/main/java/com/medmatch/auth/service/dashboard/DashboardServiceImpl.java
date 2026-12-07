@@ -13,6 +13,7 @@ import com.medmatch.auth.repository.HospitalRepository;
 import com.medmatch.auth.repository.UserRepository;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
@@ -24,10 +25,12 @@ import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.UUID;
 
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class DashboardServiceImpl implements DashboardService {
@@ -202,7 +205,7 @@ public class DashboardServiceImpl implements DashboardService {
                         );
             }
 
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
 
             /*
              * AI service unavailable.
@@ -211,6 +214,7 @@ public class DashboardServiceImpl implements DashboardService {
              * allowing one dependency failure to break
              * the entire dashboard endpoint.
              */
+            log.warn("AI service readiness check failed: {}", ex.getMessage());
             aiStatus = "DOWN";
             redisStatus = "DOWN";
             vectorSearchStatus = "DOWN";
@@ -252,7 +256,8 @@ public class DashboardServiceImpl implements DashboardService {
 
             return "DOWN";
 
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
+            log.warn("Database connectivity health check failed: {}", ex.getMessage());
             return "DOWN";
         }
     }
@@ -352,33 +357,11 @@ public class DashboardServiceImpl implements DashboardService {
     private Long countPatientsByHospital(
             UUID hospitalId
     ) {
-
         String sql =
                 "SELECT COUNT(*) " +
                 "FROM patients " +
                 "WHERE hospital_id = ?";
-
-        try (Connection connection =
-                     dataSource.getConnection();
-             PreparedStatement statement =
-                     connection.prepareStatement(sql)) {
-
-            statement.setObject(
-                    1,
-                    hospitalId
-            );
-
-            try (ResultSet resultSet =
-                         statement.executeQuery()) {
-
-                return resultSet.next()
-                        ? resultSet.getLong(1)
-                        : 0L;
-            }
-
-        } catch (Exception ignored) {
-            return 0L;
-        }
+        return queryHospitalCount(sql, hospitalId, "patient count");
     }
 
 
@@ -391,34 +374,12 @@ public class DashboardServiceImpl implements DashboardService {
     private Long countActiveTrialsByHospital(
             UUID hospitalId
     ) {
-
         String sql =
                 "SELECT COUNT(*) " +
                 "FROM trials " +
                 "WHERE hospital_id = ? " +
                 "AND LOWER(status) IN ('recruiting', 'active')";
-
-        try (Connection connection =
-                     dataSource.getConnection();
-             PreparedStatement statement =
-                     connection.prepareStatement(sql)) {
-
-            statement.setObject(
-                    1,
-                    hospitalId
-            );
-
-            try (ResultSet resultSet =
-                         statement.executeQuery()) {
-
-                return resultSet.next()
-                        ? resultSet.getLong(1)
-                        : 0L;
-            }
-
-        } catch (Exception ignored) {
-            return 0L;
-        }
+        return queryHospitalCount(sql, hospitalId, "active trial count");
     }
 
 
@@ -432,13 +393,24 @@ public class DashboardServiceImpl implements DashboardService {
     private Long countEligibilityEvaluationsByHospital(
             UUID hospitalId
     ) {
-
         String sql =
                 "SELECT COUNT(*) " +
                 "FROM audit_logs " +
                 "WHERE hospital_id = ? " +
                 "AND action = 'ELIGIBILITY_EVALUATED'";
+        return queryHospitalCount(sql, hospitalId, "eligibility evaluation count");
+    }
 
+
+    /**
+     * Execute a per-hospital count query and fail loudly if the database query
+     * cannot complete so callers never display fabricated zero metrics.
+     */
+    private Long queryHospitalCount(
+            String sql,
+            UUID hospitalId,
+            String metricName
+    ) {
         try (Connection connection =
                      dataSource.getConnection();
              PreparedStatement statement =
@@ -457,8 +429,9 @@ public class DashboardServiceImpl implements DashboardService {
                         : 0L;
             }
 
-        } catch (Exception ignored) {
-            return 0L;
+        } catch (SQLException | RuntimeException ex) {
+            log.error("Failed to query hospital {} metric: {}", metricName, ex.getMessage(), ex);
+            throw new IllegalStateException("Failed to query hospital " + metricName, ex);
         }
     }
 }

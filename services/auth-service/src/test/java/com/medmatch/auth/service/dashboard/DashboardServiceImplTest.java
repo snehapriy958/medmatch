@@ -1,6 +1,8 @@
 package com.medmatch.auth.service.dashboard;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
 import com.medmatch.auth.entity.Hospital;
@@ -13,6 +15,8 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.UUID;
@@ -82,18 +86,25 @@ class DashboardServiceImplTest {
         return "http://127.0.0.1:" + aiServiceStub.getAddress().getPort();
     }
 
-    private void mockHealthyDatabase() throws SQLException {
+    private Connection mockHealthyDatabase() throws SQLException {
         Connection connection = org.mockito.Mockito.mock(Connection.class);
         when(dataSource.getConnection()).thenReturn(connection);
         when(connection.isValid(2)).thenReturn(true);
-        // Any prepareStatement()/executeQuery() call on this mock connection
-        // returns Mockito defaults (null / no interactions further stubbed),
-        // which the raw-SQL helper methods' catch blocks turn into 0 counts —
-        // fine here since this test only asserts on databaseStatus/health.
+        return connection;
+    }
+
+    private void mockHospitalCountQueries(long countValue) throws SQLException {
+        Connection connection = mockHealthyDatabase();
+        PreparedStatement statement = org.mockito.Mockito.mock(PreparedStatement.class);
+        ResultSet resultSet = org.mockito.Mockito.mock(ResultSet.class);
+        when(connection.prepareStatement(anyString())).thenReturn(statement);
+        when(statement.executeQuery()).thenReturn(resultSet);
+        when(resultSet.next()).thenReturn(true);
+        when(resultSet.getLong(1)).thenReturn(countValue);
     }
 
     @Test
-    void getSystemDashboard_assemblesMetricsFromRepositories() {
+    void getSystemDashboard_assemblesMetricsFromRepositories() throws SQLException {
         when(userRepository.count()).thenReturn(42L);
         when(userRepository.countByStatus("ACTIVE")).thenReturn(30L);
         Hospital active1 = Hospital.builder().id(UUID.randomUUID()).code("H1").name("H1").active(true).build();
@@ -102,6 +113,7 @@ class DashboardServiceImplTest {
         when(hospitalRepository.findAll()).thenReturn(List.of(active1, active2));
         when(auditLogRepository.count()).thenReturn(500L);
         when(auditLogRepository.countByAction("LOGIN_SUCCESS")).thenReturn(120L);
+        mockHospitalCountQueries(0L);
         pointAiServiceUrlAt("http://127.0.0.1:1"); // refused: keeps AI-related fields deterministic
 
         SystemDashboardResponse response = dashboardService.getSystemDashboard();
@@ -116,7 +128,7 @@ class DashboardServiceImplTest {
     }
 
     @Test
-    void getSystemDashboard_mapsEachHospitalWithUserCount() {
+    void getSystemDashboard_mapsEachHospitalWithUserAndJdbcCounts() throws SQLException {
         Hospital hospital = Hospital.builder().id(UUID.randomUUID()).code("H1").name("Hospital One").active(true).build();
         when(userRepository.count()).thenReturn(0L);
         when(userRepository.countByStatus("ACTIVE")).thenReturn(0L);
@@ -125,6 +137,7 @@ class DashboardServiceImplTest {
         when(hospitalRepository.findAll()).thenReturn(List.of(hospital));
         when(auditLogRepository.count()).thenReturn(0L);
         when(auditLogRepository.countByAction("LOGIN_SUCCESS")).thenReturn(0L);
+        mockHospitalCountQueries(5L);
         pointAiServiceUrlAt("http://127.0.0.1:1");
 
         SystemDashboardResponse response = dashboardService.getSystemDashboard();
@@ -133,11 +146,26 @@ class DashboardServiceImplTest {
         assertThat(response.getTopHospitals().get(0).getHospitalId()).isEqualTo(hospital.getId());
         assertThat(response.getTopHospitals().get(0).getHospitalName()).isEqualTo("Hospital One");
         assertThat(response.getTopHospitals().get(0).getTotalUsers()).isEqualTo(7L);
-        // Patients/trials/matches are read via raw JDBC against the AI
-        // service's tables; with an unstubbed DataSource these fall back
-        // to 0 through the method's own catch block (by design — one
-        // dependency failing shouldn't break the whole dashboard).
-        assertThat(response.getTopHospitals().get(0).getTotalPatients()).isEqualTo(0L);
+        assertThat(response.getTopHospitals().get(0).getTotalPatients()).isEqualTo(5L);
+        assertThat(response.getTopHospitals().get(0).getActiveTrials()).isEqualTo(5L);
+        assertThat(response.getTopHospitals().get(0).getMatchesGenerated()).isEqualTo(5L);
+    }
+
+    @Test
+    void getSystemDashboard_whenHospitalCountQueryFails_propagatesException() throws SQLException {
+        Hospital hospital = Hospital.builder().id(UUID.randomUUID()).code("H1").name("Hospital One").active(true).build();
+        when(userRepository.count()).thenReturn(1L);
+        when(userRepository.countByStatus("ACTIVE")).thenReturn(1L);
+        when(userRepository.countByHospitalId(hospital.getId())).thenReturn(1L);
+        when(hospitalRepository.findByActiveTrue()).thenReturn(List.of(hospital));
+        when(hospitalRepository.findAll()).thenReturn(List.of(hospital));
+        Connection connection = org.mockito.Mockito.mock(Connection.class);
+        when(dataSource.getConnection()).thenReturn(connection);
+        when(connection.prepareStatement(anyString())).thenThrow(new SQLException("relation patients missing"));
+
+        assertThatThrownBy(() -> dashboardService.getSystemDashboard())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Failed to query hospital patient count");
     }
 
     @Test
