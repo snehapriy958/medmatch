@@ -70,7 +70,7 @@ On macOS or Linux:
 .venv/bin/python scripts/seed_demo_data.py
 ```
 
-The seeder creates the `HOSP001` demo hospital and `demo-contact-001@example.com` SYSTEM_ADMIN account with password `password123` when that account is absent. This bootstrap runs only when `ENVIRONMENT` is `development`, `dev`, or `testing`; the copied `.env.example` sets `development`. The seeder creates additional demo accounts with password `password123`. With `GOOGLE_API_KEY` blank, it stops after admin bootstrap and skips Gemini-backed PDF extraction and match evaluation. Set a real key only if you intend to make live Gemini calls. These credentials are for disposable local demos only.
+The seeder creates the `HOSP001` demo hospital and `demo-contact-001@example.com` SYSTEM_ADMIN account with password `password123` when that account is absent. This bootstrap runs only when `ENVIRONMENT` is `development`, `dev`, or `testing`; the copied `.env.example` sets `development`. The seeder creates additional demo accounts across four demo hospitals with password `password123`. With `GOOGLE_API_KEY` blank, it seeds those demo accounts, twenty-seven structured trials, and twenty-six additional fictional patients (plus embeddings) without Gemini, and skips only Gemini-backed PDF extraction and match evaluation. Set a real key only if you intend to make live Gemini calls. Seeding takes a few minutes because of auth and API rate limits. These credentials are for disposable local demos only.
 
 ## Demo data
 
@@ -124,6 +124,14 @@ Reset only this Compose project with `docker compose down -v`. This removes its 
 
 More detail: [retrieval design](docs/RETRIEVAL_DESIGN.md), [evaluation methodology and outputs](evaluation/README.md), and the [demo script](docs/DEMO.md).
 
+## Verification
+
+Latest local verification on clean dependencies (with `GOOGLE_API_KEY` empty):
+
+- AI service (`services/ai-service/tests/` and `tests/test_seed_demo_data.py`): 191 passed, 81.20% coverage (including Docker Testcontainers Postgres and Redis integration tests).
+- Evaluation suite (`tests/evaluation/`): 52 passed.
+- Auth service (`services/auth-service`, `mvn -B test`): 86 passed.
+- Frontend (`frontend/medmatch-ui`, `npm ci && npm run lint && npm run build`): lint and build passed.
 
 ## Demo media
 
