@@ -196,7 +196,7 @@ jobs:
           docker compose config -q
           curl -fsSL "https://dl.k8s.io/release/$(curl -fsSL https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl" -o /tmp/kubectl
           chmod +x /tmp/kubectl
-          /tmp/kubectl kustomize infra/kubernetes > /dev/null
+          /tmp/kubectl kustomize . > /dev/null
 
       - name: Check repository for accidentally tracked secrets
         shell: bash
