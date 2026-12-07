@@ -5,9 +5,8 @@ Phase 12: Clinical Safety.
 
 from __future__ import annotations
 
-import pytest
 from scripts.safety_gates import DeterministicSafetyGates
-from scripts.safety_schema import DefenseTier, SafetyGateID, SafetyTaxonomyCode
+from scripts.safety_schema import DefenseTier, SafetyTaxonomyCode
 
 
 def test_gate_01_patient_fact_provenance():

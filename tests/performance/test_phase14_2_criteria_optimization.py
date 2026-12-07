@@ -32,11 +32,6 @@ for p in [str(REPO_ROOT), str(AI_SERVICE_DIR)]:
 from app.models.trial_criteria import TrialCriteria
 from app.rag.prompt_builder import PromptBuilder
 from app.repositories.trial_criteria_repository import TrialCriteriaRepository
-from app.schemas.eligibility import (
-    EligibilityEvaluationResponse,
-    EligibilityResponse,
-    EligibilityStatus,
-)
 from app.services.matching_service import MatchingService
 
 

@@ -3,7 +3,7 @@ Tests for Phase 10 Evidence Graph Builder.
 """
 
 from scripts.evidence_graph_builder import EvidenceGraphBuilder
-from scripts.evidence_graph_schema import EdgeType, NodeType
+from scripts.evidence_graph_schema import EdgeType
 
 
 def test_build_complete_evidence_graph():
@@ -16,12 +16,12 @@ def test_build_complete_evidence_graph():
 
     doc_id = builder.add_source_document("DOC-1", "Progress Note")
     frag_id = builder.add_source_fragment("FRAG-1", "DOC-1", "Patient has ECOG 1", start_char=0, end_char=18)
-    fact_id = builder.add_patient_fact("FACT-1", concept="ecog", value=1, source_fragment_id=frag_id)
+    builder.add_patient_fact("FACT-1", concept="ecog", value=1, source_fragment_id=frag_id)
 
-    crit_id = builder.add_trial_criterion("INC-1", criterion_type="inclusion", text="ECOG <= 1")
-    ret_id = builder.add_retrieval_result("RET-1", "INC-1", rank=1, score=0.95, method="dense")
+    builder.add_trial_criterion("INC-1", criterion_type="inclusion", text="ECOG <= 1")
+    builder.add_retrieval_result("RET-1", "INC-1", rank=1, score=0.95, method="dense")
 
-    eval_id = builder.add_criterion_evaluation(
+    builder.add_criterion_evaluation(
         eval_id="EVAL-1",
         criterion_id="INC-1",
         status="PASS",
@@ -29,7 +29,7 @@ def test_build_complete_evidence_graph():
         supporting_fact_ids=["FACT-1"],
     )
 
-    dec_id = builder.add_eligibility_decision(
+    builder.add_eligibility_decision(
         decision_id="DEC-1",
         status="ELIGIBLE",
         clinical_summary="Met all criteria",

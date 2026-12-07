@@ -9,8 +9,7 @@ strictly avoids LLM hallucination and external fact fabrication.
 
 from __future__ import annotations
 
-import datetime
-from typing import Any, Dict, List, Optional
+from typing import List, Optional
 
 try:
     from scripts.evidence_graph_schema import (
@@ -74,7 +73,6 @@ class DeterministicExplanationGenerator:
         # Find evidence nodes
         supporting_edges = [e for e in graph.get_incoming_edges(eval_node_id) if e.edge_type == EdgeType.SUPPORTS]
         contradicting_edges = [e for e in graph.get_incoming_edges(eval_node_id) if e.edge_type == EdgeType.CONTRADICTS]
-        context_edges = [e for e in graph.get_incoming_edges(eval_node_id) if e.edge_type == EdgeType.CONTEXTUALIZES]
 
         supporting_nodes = [graph.get_node(e.source_id) for e in supporting_edges if graph.get_node(e.source_id)]
         contradicting_nodes = [graph.get_node(e.source_id) for e in contradicting_edges if graph.get_node(e.source_id)]

@@ -3,8 +3,6 @@ Tests for Provenance Tracking and Evidence Attribution.
 Phase 3: Clinical Trial Document Intelligence.
 """
 
-import pytest
-from pydantic import ValidationError
 
 from scripts.document_schema import (
     CriterionProvenance,

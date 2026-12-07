@@ -11,7 +11,6 @@ from sqlalchemy.orm import Session
 from uuid import UUID
 from app.config.roles import (
     HOSPITAL_ADMIN,
-    PATIENT,
     PHYSICIAN,
     RESEARCH_COORDINATOR,
     SYSTEM_ADMIN,

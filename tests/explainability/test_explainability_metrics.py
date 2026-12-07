@@ -33,7 +33,7 @@ def test_populated_metrics_calculation():
     frag_id = builder.add_source_fragment("FRAG-1", "DOC-1", "Age 30", start_char=0, end_char=6)
     builder.add_patient_fact("FACT-1", concept="age", value=30, source_fragment_id=frag_id)
     eval_id = builder.add_criterion_evaluation("EVAL-1", "INC-1", "PASS", "Valid age", supporting_fact_ids=["FACT-1"])
-    dec_id = builder.add_eligibility_decision("DEC-1", "ELIGIBLE", "All met", contributing_eval_ids=[eval_id])
+    builder.add_eligibility_decision("DEC-1", "ELIGIBLE", "All met", contributing_eval_ids=[eval_id])
     graph = builder.build()
 
     exp = DeterministicExplanationGenerator.explain_criterion_evaluation(graph, eval_id)

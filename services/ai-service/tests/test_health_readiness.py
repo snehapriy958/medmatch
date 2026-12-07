@@ -28,7 +28,7 @@ class TestHealthReadiness(unittest.TestCase):
         mock_conn.execute.return_value.scalar_one_or_none.return_value = "0.8.0"
 
         with patch("app.api.routes.health.engine.connect") as mock_connect, \
-             patch("app.api.routes.health.RedisClient.ping") as mock_ping:
+             patch("app.api.routes.health.RedisClient.ping"):
             mock_connect.return_value.__enter__.return_value = mock_conn
 
             response = readiness()

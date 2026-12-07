@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-import pytest
 from scripts.run_phase12_pipeline import run_phase12_pipeline
 
 

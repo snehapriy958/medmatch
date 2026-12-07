@@ -10,7 +10,6 @@ from scripts.eligibility_schema import (
     CriterionEvaluationRecord,
     CriterionEvaluationStatus,
     CriterionType,
-    EvidenceCitation,
     TrialEligibilityEvaluation,
     TrialEligibilityStatus,
 )

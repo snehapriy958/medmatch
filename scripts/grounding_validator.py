@@ -20,13 +20,12 @@ Performs deterministic verification of:
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Set
 
 try:
     from scripts.claim_extractor import DeterministicClaimExtractor
     from scripts.eligibility_schema import (
         CriterionEvaluationRecord,
-        CriterionEvaluationStatus,
         EvidenceCitation,
     )
     from scripts.grounding_schema import (
@@ -44,7 +43,6 @@ except ImportError:
     from claim_extractor import DeterministicClaimExtractor
     from eligibility_schema import (
         CriterionEvaluationRecord,
-        CriterionEvaluationStatus,
         EvidenceCitation,
     )
     from grounding_schema import (

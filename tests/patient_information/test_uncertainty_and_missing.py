@@ -3,7 +3,6 @@ Tests for Patient Uncertainty and Missing Information Representation.
 Phase 4: Patient Clinical Information Extraction.
 """
 
-import pytest
 from scripts.patient_schema import (
     AssertionType,
     ClinicalFact,

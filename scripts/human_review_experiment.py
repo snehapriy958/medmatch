@@ -24,20 +24,14 @@ try:
     from scripts.uncertainty_schema import (
         UncertaintyProfile,
         UncertaintyRecord,
-        UncertaintySeverity,
-        UncertaintyStatus,
-        UncertaintyType,
     )
     from scripts.review_schema import (
-        HumanReviewRecord,
         ReviewPriority,
         ReviewResolutionRequest,
         ReviewStatus,
         ReviewerDecision,
-        ReviewerIdentity,
     )
     from scripts.review_policy import ReviewRoutingPolicy
-    from scripts.review_priority import ReviewPrioritizer
     from scripts.review_audit import AuditEventType, ReviewAuditTrail, ReviewResolutionManager
     from scripts.uncertainty_metrics import (
         UncertaintyMetricsCalculator,
@@ -47,7 +41,6 @@ try:
         CriterionEvaluationRecord,
         CriterionEvaluationStatus,
         CriterionType,
-        EvidenceCitation,
         TrialEligibilityEvaluation,
         TrialEligibilityStatus,
     )
@@ -63,20 +56,14 @@ except ImportError:
     from uncertainty_schema import (
         UncertaintyProfile,
         UncertaintyRecord,
-        UncertaintySeverity,
-        UncertaintyStatus,
-        UncertaintyType,
     )
     from review_schema import (
-        HumanReviewRecord,
         ReviewPriority,
         ReviewResolutionRequest,
         ReviewStatus,
         ReviewerDecision,
-        ReviewerIdentity,
     )
     from review_policy import ReviewRoutingPolicy
-    from review_priority import ReviewPrioritizer
     from review_audit import AuditEventType, ReviewAuditTrail, ReviewResolutionManager
     from uncertainty_metrics import (
         UncertaintyMetricsCalculator,
@@ -86,7 +73,6 @@ except ImportError:
         CriterionEvaluationRecord,
         CriterionEvaluationStatus,
         CriterionType,
-        EvidenceCitation,
         TrialEligibilityEvaluation,
         TrialEligibilityStatus,
     )
@@ -139,7 +125,6 @@ class HumanReviewExperimentHarness:
         """
         case_id = case["case_id"]
         trial_id = case["trial_id"]
-        patient_id = case["patient_id"]
 
         # 1. Reconstruct TrialEligibilityEvaluation
         criterion_records: List[CriterionEvaluationRecord] = []

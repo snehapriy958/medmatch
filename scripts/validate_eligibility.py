@@ -18,8 +18,7 @@ Validates:
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Set
-from pydantic import ValidationError
+from typing import Any, Dict, List, Set
 
 try:
     from scripts.eligibility_schema import (

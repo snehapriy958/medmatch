@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 from pathlib import Path
 from typing import Dict, List, Set, Tuple
@@ -25,8 +24,6 @@ from dataset_schema import (
     CanonicalPatient,
     CanonicalTrial,
     CriterionGroundTruth,
-    CriterionVerdict,
-    TrialEligibilityVerdict,
     TrialGroundTruth,
     compute_trial_eligibility,
 )
@@ -250,13 +247,11 @@ def main():
     validator = DatasetValidator(args.data_dir)
     fixtures_dir = args.data_dir / "fixtures"
 
-    fixtures_ok = validator.validate_fixtures(fixtures_dir)
-    splits_ok = True
-    manifest_ok = True
+    validator.validate_fixtures(fixtures_dir)
 
     if not args.fixtures_only:
-        splits_ok = validator.validate_splits(args.data_dir / "splits")
-        manifest_ok = validator.validate_manifest(args.data_dir / "manifests" / "dataset_manifest.json")
+        validator.validate_splits(args.data_dir / "splits")
+        validator.validate_manifest(args.data_dir / "manifests" / "dataset_manifest.json")
 
     total_errors = len(validator.errors)
     total_warnings = len(validator.warnings)

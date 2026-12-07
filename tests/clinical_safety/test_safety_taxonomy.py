@@ -5,10 +5,8 @@ Phase 12: Clinical Safety.
 
 from __future__ import annotations
 
-import pytest
 from scripts.safety_schema import (
     DefenseTier,
-    SafetyGateID,
     SafetyInvariantID,
     SafetySeverity,
     SafetyTaxonomyCode,

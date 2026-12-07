@@ -3,7 +3,6 @@ Tests for Grounding & Faithfulness Metrics Engine.
 Phase 8: Grounding Evaluation & Faithfulness Auditing.
 """
 
-import pytest
 
 from scripts.grounding_metrics import GroundingMetricsEngine
 from scripts.grounding_schema import GroundingEvaluation

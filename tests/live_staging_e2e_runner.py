@@ -11,11 +11,8 @@ Executes against live Docker containers:
 
 import io
 import json
-import os
-import sys
 import time
 from pathlib import Path
-from uuid import UUID, uuid4
 
 import requests
 
@@ -107,7 +104,7 @@ def run_phase3_live_integrations():
         if r.status_code == 200:
             token_doctor = r.json()["accessToken"]
             passed = True
-            detail = f"Received RS256 token for Doctor (Role: PHYSICIAN)"
+            detail = "Received RS256 token for Doctor (Role: PHYSICIAN)"
         else:
             passed = False
             detail = f"Status {r.status_code}: {r.text}"

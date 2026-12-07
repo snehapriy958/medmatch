@@ -1437,7 +1437,7 @@ def main(argv: list[str] | None = None) -> int:
         else REPO_ROOT / "evaluation" / "results" / default_name
     )
 
-    report = run_evaluation(
+    run_evaluation(
         dataset_name=args.dataset,
         configs=args.configs,
         data_dir=args.data_dir,

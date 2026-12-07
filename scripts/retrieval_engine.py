@@ -17,7 +17,7 @@ import math
 import re
 import time
 from collections import Counter
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 try:
     from scripts.retrieval_schema import (

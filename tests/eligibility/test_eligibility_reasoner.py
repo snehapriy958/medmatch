@@ -3,12 +3,10 @@ Tests for Evidence-Grounded Eligibility Reasoner.
 Phase 6: Eligibility Reasoning.
 """
 
-import pytest
 
 from scripts.eligibility_reasoner import RuleBasedEligibilityReasoner
 from scripts.eligibility_schema import (
     CriterionEvaluationStatus,
-    CriterionType,
 )
 
 

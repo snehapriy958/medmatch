@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 from pathlib import Path
 from typing import List, Tuple
@@ -41,7 +40,6 @@ from dataset_schema import (
     CriterionVerdict,
     LabValue,
     PatientEvidence,
-    TrialEligibilityVerdict,
     TrialGroundTruth,
     compute_trial_eligibility,
     summarize_criterion_verdicts,

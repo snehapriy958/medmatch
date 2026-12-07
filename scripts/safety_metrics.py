@@ -17,7 +17,7 @@ CRITICAL METHODOLOGICAL GUIDANCE:
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 try:
     from scripts.safety_schema import ErrorInjectionResult, ErrorInjectionSummary, SafetyGateResult, SafetyMetrics
 except ImportError:

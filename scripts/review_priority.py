@@ -13,11 +13,10 @@ Purely rule-based and auditable. Not a clinical urgency score.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Optional, Tuple
 try:
     from scripts.uncertainty_schema import (
         UncertaintyProfile,
-        UncertaintyRecord,
         UncertaintySeverity,
         UncertaintyStatus,
     )
@@ -31,7 +30,6 @@ try:
 except ImportError:
     from uncertainty_schema import (
         UncertaintyProfile,
-        UncertaintyRecord,
         UncertaintySeverity,
         UncertaintyStatus,
     )

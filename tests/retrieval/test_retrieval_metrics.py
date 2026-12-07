@@ -5,7 +5,6 @@ Phase 5: Retrieval Engine.
 
 import pytest
 from scripts.retrieval_evaluation import (
-    dcg_at_k,
     evaluate_retrieval_benchmark,
     ndcg_at_k,
     precision_at_k,

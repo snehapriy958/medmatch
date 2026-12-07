@@ -18,7 +18,6 @@ from app.api.deps import get_current_hospital_id, get_current_user
 from app.main import app
 from app.services.task_registry import (
     clear_in_memory_task_tenants,
-    get_task_tenant,
     record_task_tenant,
 )
 

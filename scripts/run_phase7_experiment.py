@@ -24,22 +24,19 @@ from __future__ import annotations
 
 import argparse
 import copy
-import json
 import os
-import sys
-import time
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, List, Optional
 
 try:
-    from scripts.nonrag_experiment import InformationLeakageError, NonRAGExperimentRunner
+    from scripts.nonrag_experiment import NonRAGExperimentRunner
     from scripts.rag_experiment import RAGExperimentRunner
     from scripts.retrieval_schema import CandidateTrialRecord
-    from scripts.eligibility_schema import CriterionEvaluationStatus, TrialEligibilityStatus
+    from scripts.eligibility_schema import CriterionEvaluationStatus
 except ImportError:
-    from nonrag_experiment import InformationLeakageError, NonRAGExperimentRunner
+    from nonrag_experiment import NonRAGExperimentRunner
     from rag_experiment import RAGExperimentRunner
     from retrieval_schema import CandidateTrialRecord
-    from eligibility_schema import CriterionEvaluationStatus, TrialEligibilityStatus
+    from eligibility_schema import CriterionEvaluationStatus
 
 
 class Phase7ExperimentHarness:

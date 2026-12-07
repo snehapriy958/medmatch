@@ -3,7 +3,6 @@ Tests for Multi-Tenant Isolation during Candidate Retrieval.
 Phase 5: Retrieval Engine.
 """
 
-import pytest
 from scripts.retrieval_engine import DenseRetriever, LexicalBM25Retriever
 from scripts.retrieval_schema import (
     CandidateTrialRecord,

@@ -7,7 +7,6 @@ import pytest
 from pydantic import ValidationError
 
 from scripts.retrieval_schema import (
-    CandidateTrialRecord,
     RetrievalRequest,
     RetrievalResponse,
     RetrievalResult,

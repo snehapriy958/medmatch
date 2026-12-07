@@ -24,27 +24,13 @@ try:
     from scripts.patient_schema import (
         AssertionType,
         ClinicalFact,
-        EvidenceSource,
-        FactProvenance,
         PatientClinicalProfile,
-        PatientDemographics,
-        PatientExtractionContract,
-        TemporalContext,
-        TemporalityType,
-        UncertaintyStatus,
     )
 except ImportError:
     from patient_schema import (
         AssertionType,
         ClinicalFact,
-        EvidenceSource,
-        FactProvenance,
         PatientClinicalProfile,
-        PatientDemographics,
-        PatientExtractionContract,
-        TemporalContext,
-        TemporalityType,
-        UncertaintyStatus,
     )
 
 

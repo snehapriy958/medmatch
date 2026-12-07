@@ -13,11 +13,8 @@ from pathlib import Path
 from uuid import uuid4
 import jwt
 import pytest
-from cryptography.hazmat.primitives.asymmetric import rsa
-from cryptography.hazmat.primitives import serialization
 
-from app.config.security import verify_token, PUBLIC_KEY
-from app.config.settings import settings
+from app.config.security import verify_token
 
 PRIVATE_KEY_PATH = Path(__file__).resolve().parents[2] / "services" / "auth-service" / "src" / "main" / "resources" / "keys" / "private.pem"
 

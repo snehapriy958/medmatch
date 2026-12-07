@@ -9,18 +9,16 @@ Verifies:
 6. UNKNOWN clinical criteria still route to NEEDS_REVIEW.
 """
 
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
-from google.genai.errors import APIError, ClientError, ServerError
-from google.genai.types import HttpOptions
+from google.genai.errors import ServerError
 
 from app.config import llm as llm_config
 from app.config.settings import settings
 from app.exceptions.llm import (
     InvalidLLMResponseError,
     LLMCommunicationError,
-    LLMConfigurationError,
 )
 from app.schemas.eligibility import EligibilityResponse
 from app.services.llm_service import LLMService

@@ -11,7 +11,6 @@ Tests:
 
 import io
 from pathlib import Path
-from uuid import uuid4
 import pytest
 from fastapi import UploadFile
 

@@ -17,29 +17,27 @@ Implements strict zero-denominator safeguards and guardrails.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import List, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 try:
     from scripts.evidence_graph_schema import (
         EdgeType,
         EvidenceGraph,
-        EvidenceGraphNode,
         NodeType,
     )
-    from scripts.evidence_graph_validator import EvidenceGraphValidator, GraphValidationResult
+    from scripts.evidence_graph_validator import EvidenceGraphValidator
     from scripts.explanation_schema import StructuredExplanation
-    from scripts.explanation_validator import ExplanationValidationResult, ExplanationValidator
+    from scripts.explanation_validator import ExplanationValidator
 except ImportError:
     from evidence_graph_schema import (
         EdgeType,
         EvidenceGraph,
-        EvidenceGraphNode,
         NodeType,
     )
-    from evidence_graph_validator import EvidenceGraphValidator, GraphValidationResult
+    from evidence_graph_validator import EvidenceGraphValidator
     from explanation_schema import StructuredExplanation
-    from explanation_validator import ExplanationValidationResult, ExplanationValidator
+    from explanation_validator import ExplanationValidator
 
 
 class ExplainabilityMetricsReport(BaseModel):

@@ -12,7 +12,6 @@ Tests:
 """
 
 import io
-from pathlib import Path
 import pytest
 from fastapi import UploadFile
 

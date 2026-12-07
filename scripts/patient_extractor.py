@@ -14,7 +14,7 @@ from __future__ import annotations
 import abc
 import datetime
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, Optional
 
 try:
     from scripts.patient_schema import (
