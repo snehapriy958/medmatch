@@ -46,8 +46,10 @@ The command uses the services declared in [`docker-compose.yml`](docker-compose.
 - `frontend/medmatch-ui/` contains the React clinician and administrator interface.
 - `evaluation/` contains benchmark loaders, evaluation code, and committed result artifacts.
 - `docs/` contains architecture decisions, retrieval design, deployment guidance, and the demo script.
-- `infra/` and `k8s/` contain local proxy and Kubernetes deployment configuration.
+- `infra/` (`infra/docker/` and `infra/kubernetes/`) contains container build files, nginx proxy config, and authoritative Kubernetes deployment manifests (root `kustomization.yaml` is the entry point).
 - `scripts/` contains repository validation and data-generation utilities.
+
+> Live AI service OpenAPI schema can be exported anytime from `services/ai-service/` via `python -c "import json; from app.main import app; print(json.dumps(app.openapi(), indent=2))"`.
 
 ## Design decisions
 
