@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   Activity,
   BarChart3,
@@ -18,6 +19,8 @@ import {
 import { listPatients } from "../api/patientApi";
 import { listTrials } from "../api/trialApi";
 import { getSystemDashboard } from "../api/dashboardApi";
+import { getUserAuditLogs } from "../api/auditLogApi";
+import { countBy, auditActivityByDay, trialPhaseCounts, trialStatusCounts } from "../utils/chartData";
 import { useAuth } from "../context/AuthContext";
 
 import Card from "../components/ui/Card";
@@ -28,6 +31,11 @@ import type {
 } from "../types/dashboard";
 
 import type { UserRole } from "../types/auth";
+import type { PatientResponse } from "../types/patient";
+import type { TrialResponse } from "../types/trial";
+import type { AuditLog } from "../types/auditLog";
+
+const DistributionChart = lazy(() => import("../components/common/DistributionChart"));
 
 const metricIcons = {
   USERS: Users,
@@ -172,9 +180,18 @@ function QuickAction({
  */
 function SystemAdminDashboard({
   data,
+  patients,
+  trials,
+  activity,
 }: {
   data: SystemDashboardResponse;
+  patients: PatientResponse[];
+  trials: TrialResponse[];
+  activity: AuditLog[];
 }) {
+  const patientsByDiagnosis = countBy(patients, (patient) => patient.diagnosis, 6);
+  const patientsByStage = countBy(patients, (patient) => patient.stage, 6);
+  const activityByDay = auditActivityByDay(activity);
   return (
     <div className="space-y-6">
       {/* KPI cards */}
@@ -187,8 +204,11 @@ function SystemAdminDashboard({
 
           const isPositive = metric.growthPercentage >= 0;
 
+          const target = metric.icon === "HOSPITAL" ? "/trials" : "/audit";
+
           return (
-            <Card key={metric.title}>
+            <Link key={metric.title} to={target} className="block rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+            <Card className="transition hover:-translate-y-0.5 hover:shadow-md">
               <div className="flex items-center justify-between">
                 <p className="text-sm text-text-muted">
                   {metric.title}
@@ -220,9 +240,34 @@ function SystemAdminDashboard({
                 {metric.comparison}
               </div>
             </Card>
+            </Link>
           );
         })}
       </div>
+
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <Suspense fallback={<Card><p className="text-sm text-text-muted">Loading charts…</p></Card>}>
+          <DistributionChart title="Patients by diagnosis" subtitle="Current tenant records returned by the patient API" data={patientsByDiagnosis} />
+          <DistributionChart title="Trials by phase" subtitle="Current tenant trials returned by the trial API" data={trialPhaseCounts(trials)} variant="donut" />
+          <DistributionChart title="Trials by status" data={trialStatusCounts(trials)} />
+          <DistributionChart title="Patient stages" data={patientsByStage} variant="donut" />
+          <DistributionChart title="Recent activity" subtitle="Signed-in administrator audit events over the last seven days" data={activityByDay} emptyMessage="No recent audit events are available for this account." />
+        </Suspense>
+        <Card>
+          <div className="mb-4 flex items-center justify-between">
+            <div><h2 className="text-base font-semibold text-text">Users by role</h2><p className="mt-1 text-xs text-text-muted">Role-level totals are not exposed by the current dashboard API.</p></div>
+          </div>
+          <div className="grid h-52 place-items-center rounded-xl border border-dashed border-border bg-surface-alt px-6 text-center text-sm text-text-muted">Connect a role-count aggregate to display this chart. No values are estimated.</div>
+        </Card>
+      </div>
+
+      <Card>
+        <div className="mb-4 flex items-center justify-between">
+          <div><h2 className="text-base font-semibold text-text">Recent activity</h2><p className="mt-1 text-xs text-text-muted">Events recorded for the signed-in administrator.</p></div>
+          <Link to="/audit" className="text-sm font-medium text-primary hover:underline">Open audit logs</Link>
+        </div>
+        {activity.length ? <ul className="divide-y divide-border">{activity.slice(0, 5).map((event) => <li key={event.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"><span className="font-medium text-text">{event.action.replaceAll("_", " ")}</span><span className="text-text-muted">{new Date(event.createdAt).toLocaleString()}</span></li>)}</ul> : <p className="rounded-xl border border-dashed border-border bg-surface-alt p-6 text-center text-sm text-text-muted">No audit activity is available yet.</p>}
+      </Card>
 
       {/* Top hospitals */}
       <Card className="overflow-x-auto p-0">
@@ -257,17 +302,11 @@ function SystemAdminDashboard({
                   {hospital.totalUsers}
                 </td>
 
-                <td className="px-5 py-3 text-text-muted">
-                  {hospital.totalPatients}
-                </td>
+                <td className="px-5 py-3"><Link className="font-medium text-primary hover:underline" to="/patients">{hospital.totalPatients}</Link></td>
 
-                <td className="px-5 py-3 text-text-muted">
-                  {hospital.activeTrials}
-                </td>
+                <td className="px-5 py-3"><Link className="font-medium text-primary hover:underline" to="/trials">{hospital.activeTrials}</Link></td>
 
-                <td className="px-5 py-3 text-text-muted">
-                  {hospital.matchesGenerated}
-                </td>
+                <td className="px-5 py-3"><Link className="font-medium text-primary hover:underline" to="/matching">{hospital.matchesGenerated}</Link></td>
               </tr>
             ))}
           </tbody>
@@ -877,6 +916,9 @@ export default function Dashboard() {
   );
 
   const [error, setError] = useState<string | null>(null);
+  const [overviewPatients, setOverviewPatients] = useState<PatientResponse[]>([]);
+  const [overviewTrials, setOverviewTrials] = useState<TrialResponse[]>([]);
+  const [overviewActivity, setOverviewActivity] = useState<AuditLog[]>([]);
 
   useEffect(() => {
     if (user?.role !== "SYSTEM_ADMIN") {
@@ -887,13 +929,23 @@ export default function Dashboard() {
 
     async function loadSystemDashboard() {
       try {
-        const dashboard = await getSystemDashboard();
+        const [dashboard, patientsResult, trialsResult, activityResult] = await Promise.allSettled([
+          getSystemDashboard(), listPatients(), listTrials(), getUserAuditLogs(user?.id ?? ""),
+        ]);
+
+        if (dashboard.status === "rejected") throw dashboard.reason;
+        const patients = patientsResult.status === "fulfilled" ? patientsResult.value.patients : [];
+        const trials = trialsResult.status === "fulfilled" ? trialsResult.value : [];
+        const activity = activityResult.status === "fulfilled" ? activityResult.value : [];
 
         if (cancelled) {
           return;
         }
 
-        setSystemData(dashboard);
+        setSystemData(dashboard.value);
+        setOverviewPatients(patients);
+        setOverviewTrials(trials);
+        setOverviewActivity(activity);
         setError(null);
         setIsLoading(false);
       } catch {
@@ -911,7 +963,7 @@ export default function Dashboard() {
     return () => {
       cancelled = true;
     };
-  }, [user?.role]);
+  }, [user?.role, user?.id]);
 
   if (!user) {
     return null;
@@ -950,7 +1002,7 @@ export default function Dashboard() {
           )}
 
           {!isLoading && !error && systemData && (
-            <SystemAdminDashboard data={systemData} />
+            <SystemAdminDashboard data={systemData} patients={overviewPatients} trials={overviewTrials} activity={overviewActivity} />
           )}
         </>
       )}

@@ -35,6 +35,7 @@ export interface SystemHealth {
 }
 
 export interface SystemDashboardResponse {
+  usersByRole: Record<string, number>;
   metrics: DashboardMetric[];
   topHospitals: TopHospital[];
   auditSummary: AuditSummary;

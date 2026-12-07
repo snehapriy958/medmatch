@@ -120,10 +120,36 @@ class TrialService:
             self.repository.create_trial(trial)
             self.repository.flush()
 
-            trial_embedding_text = (
-                self._build_trial_embedding_text(
-                    trial=trial,
+            created_criteria: list[TrialCriteria] = []
+            for criterion_data in trial_data.criteria:
+                criterion = TrialCriteria(
+                    trial_id=trial.id,
+                    criteria_type=criterion_data.criteria_type,
+                    description=criterion_data.description,
                 )
+                self.criteria_repository.create(criterion)
+                created_criteria.append(criterion)
+
+            if created_criteria:
+                self.criteria_repository.flush()
+                for criterion in created_criteria:
+                    self.embedding_service.create_trial_embedding(
+                        criteria_id=criterion.id,
+                        text=criterion.description,
+                    )
+
+            inclusion_criteria = [
+                item.description for item in created_criteria
+                if item.criteria_type == "INCLUSION"
+            ]
+            exclusion_criteria = [
+                item.description for item in created_criteria
+                if item.criteria_type == "EXCLUSION"
+            ]
+            trial_embedding_text = self._build_trial_embedding_text(
+                trial=trial,
+                inclusion_criteria=inclusion_criteria,
+                exclusion_criteria=exclusion_criteria,
             )
 
             self.embedding_service.create_or_update_trial_embedding(

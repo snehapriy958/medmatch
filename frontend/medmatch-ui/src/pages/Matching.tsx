@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import axios from "axios";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -21,6 +22,7 @@ import {
   listPatients,
   listPatientNotes,
 } from "../api/patientApi";
+import { getTrial } from "../api/trialApi";
 
 import StatCard from "../components/common/StatCard";
 import TableCard from "../components/common/TableCard";
@@ -113,6 +115,10 @@ const eligibilityStyles: Record<
 };
 
 export default function Matching() {
+  const [searchParams] = useSearchParams();
+  const linkedPatientId = searchParams.get("patientId");
+  const linkedTrialId = searchParams.get("trialId");
+  const [trialContext, setTrialContext] = useState<{ title: string; condition: string | null } | null>(null);
   const [mode, setMode] = useState<Mode>("search");
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -135,7 +141,7 @@ export default function Matching() {
   const [patients, setPatients] = useState<PatientResponse[]>([]);
 
   const [selectedPatientId, setSelectedPatientId] =
-    useState("");
+    useState(linkedPatientId ?? "");
 
   const [patientNotes, setPatientNotes] =
     useState<PatientNote[]>([]);
@@ -200,6 +206,17 @@ export default function Matching() {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (!linkedTrialId) return;
+    let cancelled = false;
+    getTrial(linkedTrialId).then((trial) => {
+      if (!cancelled) setTrialContext({ title: trial.title, condition: trial.condition });
+    }).catch(() => {
+      if (!cancelled) setTrialContext(null);
+    });
+    return () => { cancelled = true; };
+  }, [linkedTrialId]);
 
   // =========================================================
   // LOAD PATIENT NOTES
@@ -412,6 +429,8 @@ export default function Matching() {
           evaluation.
         </p>
       </div>
+
+      {trialContext && <div className="rounded-xl border border-primary/20 bg-primary-bg p-4"><p className="text-xs font-semibold uppercase tracking-wide text-primary-dark">Trial context</p><p className="mt-1 text-sm font-semibold text-text">{trialContext.title}</p><p className="mt-1 text-sm text-text-muted">{trialContext.condition ?? "Condition not specified"} · choose a patient and evaluate to review their eligibility.</p></div>}
 
       {/* Mode selector */}
       <div className="inline-flex rounded-lg border border-border bg-surface p-1">

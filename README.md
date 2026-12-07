@@ -72,6 +72,16 @@ On macOS or Linux:
 
 The seeder creates the `HOSP001` demo hospital and `demo-contact-001@example.com` SYSTEM_ADMIN account with password `password123` when that account is absent. This bootstrap runs only when `ENVIRONMENT` is `development`, `dev`, or `testing`; the copied `.env.example` sets `development`. The seeder creates additional demo accounts with password `password123`. With `GOOGLE_API_KEY` blank, it stops after admin bootstrap and skips Gemini-backed PDF extraction and match evaluation. Set a real key only if you intend to make live Gemini calls. These credentials are for disposable local demos only.
 
+## Demo data
+
+After the Compose services are healthy, run `.venv\Scripts\python.exe scripts/seed_demo_data.py` on Windows or `.venv/bin/python scripts/seed_demo_data.py` on macOS/Linux. The seeder is idempotent and refuses to run outside `development`, `dev`, or `testing`. It creates a deterministic synthetic catalog of twenty-seven structured trials and twenty-six additional fictional patients alongside the existing demo patients, with example.com addresses and synthetic telephone values. Trial criteria and patient-note embeddings are generated through the normal APIs without Gemini. When `GOOGLE_API_KEY` is set, the existing synthetic PDF fixtures are also uploaded and Gemini-backed eligibility evaluations are run; leave the key blank to avoid live LLM calls.
+
+Reset only this Compose project with `docker compose down -v`. This removes its local database volume and demo data.
+
+<!-- Screenshot placeholder: System Overview -->
+<!-- Screenshot placeholder: Patients -->
+<!-- Screenshot placeholder: Clinical Trials -->
+
 ## Repository map
 
 - `services/ai-service/` contains the FastAPI API, retrieval and matching services, workers, and unit tests.

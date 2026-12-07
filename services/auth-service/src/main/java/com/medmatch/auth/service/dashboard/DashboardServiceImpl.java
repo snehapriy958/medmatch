@@ -8,6 +8,7 @@ import com.medmatch.auth.dto.dashboard.SystemDashboardResponse;
 import com.medmatch.auth.dto.dashboard.SystemHealthResponse;
 import com.medmatch.auth.dto.dashboard.SystemMetricCard;
 import com.medmatch.auth.entity.Hospital;
+import com.medmatch.auth.entity.RoleType;
 import com.medmatch.auth.repository.AuditLogRepository;
 import com.medmatch.auth.repository.HospitalRepository;
 import com.medmatch.auth.repository.UserRepository;
@@ -25,7 +26,9 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 
 @Service
@@ -53,6 +56,14 @@ public class DashboardServiceImpl implements DashboardService {
         /*
          * Metric cards
          */
+        Map<String, Long> usersByRole = java.util.Arrays.stream(RoleType.values())
+                .collect(Collectors.toMap(
+                        Enum::name,
+                        userRepository::countByRoleName,
+                        (left, right) -> left,
+                        java.util.LinkedHashMap::new
+                ));
+
         List<SystemMetricCard> metrics = List.of(
 
                 SystemMetricCard.builder()
@@ -127,6 +138,7 @@ public class DashboardServiceImpl implements DashboardService {
 
         return SystemDashboardResponse.builder()
                 .metrics(metrics)
+                .usersByRole(usersByRole)
                 .topHospitals(hospitals)
                 .auditSummary(auditSummary)
                 .systemHealth(health)
