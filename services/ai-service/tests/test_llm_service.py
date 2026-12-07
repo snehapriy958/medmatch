@@ -1,7 +1,8 @@
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import pytest
 
+from app.config.settings import settings
 from app.exceptions.llm import (
     InvalidLLMResponseError,
 )
@@ -9,7 +10,12 @@ from app.schemas.eligibility import (
     EligibilityResponse,
 )
 from app.schemas.trial_extraction import TrialExtraction
-from app.services.llm_service import LLMService
+from app.services.llm_service import (
+    LLMService,
+    _LLMEligibilityItem,
+    _LLMGroundedEligibilityItem,
+    _sanitize_gemini_schema,
+)
 
 
 def make_service() -> LLMService:
@@ -77,7 +83,10 @@ def test_evaluate_eligibility_returns_valid_result():
         results[0].trial_ids_evaluated
         == [trial_id]
     )
-    service._generate_raw_json.assert_called_once_with(prompt="Test prompt")
+    service._generate_raw_json.assert_called_once_with(
+        prompt="Test prompt",
+        response_schema=list[_LLMEligibilityItem],
+    )
 
 
 def test_evaluate_eligibility_rejects_non_list_response():
@@ -263,3 +272,84 @@ def test_trial_extraction_does_not_pass_optional_response_schema():
 
     assert result.title == "Test trial"
     service._generate_raw_json.assert_called_once_with(prompt="Test prompt")
+
+
+def test_evaluate_eligibility_uses_grounded_schema_when_enabled():
+    service = make_service()
+    trial_id = "11111111-1111-1111-1111-111111111111"
+    service._generate_raw_json = Mock(return_value=[valid_result(trial_id)])
+
+    with patch.object(settings, "EVIDENCE_GROUNDING_PROMPT_ENABLED", True):
+        results = service.evaluate_eligibility(prompt="Grounded prompt")
+
+    assert len(results) == 1
+    service._generate_raw_json.assert_called_once_with(
+        prompt="Grounded prompt",
+        response_schema=list[_LLMGroundedEligibilityItem],
+    )
+    sanitized = _sanitize_gemini_schema(list[_LLMGroundedEligibilityItem])
+    assert sanitized["type"] == "array"
+    assert "criterion_verdicts" in sanitized["items"]["properties"]
+    assert "$defs" not in str(sanitized)
+    assert "additionalProperties" not in str(sanitized)
+
+
+@pytest.mark.parametrize(
+    "scalar_id",
+    [
+        "11111111-1111-1111-1111-111111111111",
+        "  NCT02484404  ",
+        "trial_alpha-01",
+    ],
+)
+def test_evaluate_eligibility_normalizes_valid_singleton_scalar_trial_id(scalar_id):
+    service = make_service()
+    payload = valid_result(scalar_id.strip())
+    payload["trial_ids_evaluated"] = scalar_id
+    service._generate_raw_json = Mock(return_value=[payload])
+
+    results = service.evaluate_eligibility(prompt="Scalar prompt")
+
+    assert len(results) == 1
+    assert results[0].trial_ids_evaluated == [scalar_id.strip()]
+
+
+def test_evaluate_eligibility_preserves_valid_multi_trial_list():
+    service = make_service()
+    tid1 = "11111111-1111-1111-1111-111111111111"
+    tid2 = "22222222-2222-2222-2222-222222222222"
+    service._generate_raw_json = Mock(
+        return_value=[valid_result(tid1), valid_result(tid2)]
+    )
+
+    results = service.evaluate_eligibility(prompt="Multi prompt")
+
+    assert [r.trial_ids_evaluated for r in results] == [[tid1], [tid2]]
+
+
+@pytest.mark.parametrize(
+    "bad_trial_ids",
+    [
+        "",
+        "   ",
+        "11111111-1111-1111-1111-111111111111, 22222222-2222-2222-2222-222222222222",
+        "id1 id2",
+        '["11111111-1111-1111-1111-111111111111"]',
+        "null",
+        "None",
+        "N/A",
+        None,
+        123,
+        1.5,
+        True,
+        {"id": "11111111-1111-1111-1111-111111111111"},
+    ],
+)
+def test_evaluate_eligibility_rejects_invalid_scalar_and_type_trial_ids(bad_trial_ids):
+    service = make_service()
+    payload = valid_result("11111111-1111-1111-1111-111111111111")
+    payload["trial_ids_evaluated"] = bad_trial_ids
+    service._generate_raw_json = Mock(return_value=[payload])
+
+    with pytest.raises(InvalidLLMResponseError, match="invalid eligibility result"):
+        service.evaluate_eligibility(prompt="Bad trial_ids prompt")
