@@ -1,0 +1,4130 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "MedMatch AI Service",
+    "description": "AI-powered Clinical Trial Matching Platform",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Root",
+        "description": "Basic service endpoint.",
+        "operationId": "root_api__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Root Api  Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Health",
+        "description": "General health endpoint.\n\nIndicates that the API application is responding.",
+        "operationId": "health_api_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Health Api Health Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health/live": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Liveness",
+        "description": "Kubernetes liveness probe.\n\nThis endpoint intentionally performs no external dependency checks.\nA successful response means that the API process is alive.",
+        "operationId": "liveness_api_health_live_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Liveness Api Health Live Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health/ready": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Readiness",
+        "description": "Kubernetes readiness probe.\n\nVerifies that required dependencies are available:\n\n- PostgreSQL connectivity\n- Upload directory availability\n- Redis connectivity\n- pgvector extension availability\n\nReturns HTTP 503 when the service is not ready so Kubernetes\ncan remove the pod from service traffic.",
+        "operationId": "readiness_api_health_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Readiness Api Health Ready Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/db-check": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Db Check",
+        "description": "Simple PostgreSQL connectivity check.\nDisabled in production where /api/health/ready serves authenticated-free K8s probes.",
+        "operationId": "db_check_api_db_check_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Db Check Api Db Check Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/profile": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Get Profile",
+        "description": "Protected endpoint.\n\nReturns authenticated user's JWT claims.",
+        "operationId": "get_profile_api_profile_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Get Profile Api Profile Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/trials": {
+      "get": {
+        "tags": [
+          "Trials"
+        ],
+        "summary": "List Trials",
+        "description": "List all trials for the authenticated user's hospital.",
+        "operationId": "list_trials_api_trials_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TrialResponse"
+                  },
+                  "type": "array",
+                  "title": "Response List Trials Api Trials Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Trials"
+        ],
+        "summary": "Create Trial",
+        "description": "Create a new clinical trial.",
+        "operationId": "create_trial_api_trials_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrialCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/trials/upload/status/{task_id}": {
+      "get": {
+        "tags": [
+          "Trials"
+        ],
+        "summary": "Get Trial Upload Status",
+        "description": "Retrieve the status of an asynchronous trial PDF upload.\nEnforces hospital tenant isolation.",
+        "operationId": "get_trial_upload_status_api_trials_upload_status__task_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Trial Upload Status Api Trials Upload Status  Task Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/trials/{trial_id}": {
+      "get": {
+        "tags": [
+          "Trials"
+        ],
+        "summary": "Get Trial",
+        "description": "Retrieve a trial by its ID.",
+        "operationId": "get_trial_api_trials__trial_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "trial_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Trial Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Trials"
+        ],
+        "summary": "Update Trial",
+        "description": "Update an existing clinical trial.",
+        "operationId": "update_trial_api_trials__trial_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "trial_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Trial Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrialUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Trials"
+        ],
+        "summary": "Update Trial",
+        "description": "Update an existing clinical trial.",
+        "operationId": "update_trial_api_trials__trial_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "trial_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Trial Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrialUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Trials"
+        ],
+        "summary": "Delete Trial",
+        "description": "Delete a trial.",
+        "operationId": "delete_trial_api_trials__trial_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "trial_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Trial Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/trials/upload": {
+      "post": {
+        "tags": [
+          "Trials"
+        ],
+        "summary": "Upload Trial Pdf",
+        "description": "Upload a clinical trial PDF and queue asynchronous processing.\n\nThe endpoint validates and stores the PDF before submitting the\nprocessing job to Celery.",
+        "operationId": "upload_trial_pdf_api_trials_upload_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_trial_pdf_api_trials_upload_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Upload Trial Pdf Api Trials Upload Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/patients": {
+      "get": {
+        "tags": [
+          "Patients"
+        ],
+        "summary": "List Patients",
+        "description": "Retrieve all patients belonging to the authenticated hospital.",
+        "operationId": "list_patients_api_patients_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatientListResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Patients"
+        ],
+        "summary": "Create Patient",
+        "description": "Create a new patient inside the authenticated hospital.",
+        "operationId": "create_patient_api_patients_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatientCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatientResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/patients/{patient_id}": {
+      "get": {
+        "tags": [
+          "Patients"
+        ],
+        "summary": "Get Patient",
+        "description": "Retrieve a patient from the authenticated hospital.",
+        "operationId": "get_patient_api_patients__patient_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patient_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Patient Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatientResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Patients"
+        ],
+        "summary": "Update Patient",
+        "description": "Update a patient.",
+        "operationId": "update_patient_api_patients__patient_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patient_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Patient Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatientUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatientResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Patients"
+        ],
+        "summary": "Delete Patient",
+        "description": "Delete a patient.\n\nOnly SYSTEM_ADMIN and HOSPITAL_ADMIN roles can delete patient records.",
+        "operationId": "delete_patient_api_patients__patient_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patient_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Patient Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/patients/{patient_id}/notes": {
+      "post": {
+        "tags": [
+          "Patients"
+        ],
+        "summary": "Create Patient Note",
+        "description": "Create a patient note and generate its embedding.\n\nHospital ownership validation is handled\ninside the service/repository layer.",
+        "operationId": "create_patient_note_api_patients__patient_id__notes_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patient_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Patient Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatientNoteCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatientNoteResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Patients"
+        ],
+        "summary": "List Patient Notes",
+        "description": "Retrieve all clinical notes for a patient\nbelonging to the authenticated hospital.",
+        "operationId": "list_patient_notes_api_patients__patient_id__notes_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patient_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Patient Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PatientNoteResponse"
+                  },
+                  "title": "Response List Patient Notes Api Patients  Patient Id  Notes Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/patients/{patient_id}/matches": {
+      "get": {
+        "tags": [
+          "Patients"
+        ],
+        "summary": "List Patient Matches",
+        "description": "Retrieve persisted clinical trial matches for a patient\nbelonging to the authenticated hospital.",
+        "operationId": "list_patient_matches_api_patients__patient_id__matches_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patient_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Patient Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MatchResponse"
+                  },
+                  "title": "Response List Patient Matches Api Patients  Patient Id  Matches Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/matching/search": {
+      "post": {
+        "tags": [
+          "Matching"
+        ],
+        "summary": "Semantic Trial Search",
+        "description": "Retrieve the most relevant clinical trial criteria using vector similarity search.",
+        "operationId": "search_matching_trials_api_matching_search_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchingResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/matching/evaluate": {
+      "post": {
+        "tags": [
+          "Matching"
+        ],
+        "summary": "Evaluate Clinical Trial Eligibility",
+        "description": "Evaluate patient eligibility using semantic retrieval followed by Gemini reasoning.",
+        "operationId": "evaluate_patient_eligibility_api_matching_evaluate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EligibilityEvaluationResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/matching/summary": {
+      "get": {
+        "tags": [
+          "Matching"
+        ],
+        "summary": "Hospital Eligibility Evaluation Summary",
+        "description": "Aggregate counts of persisted eligibility evaluations for the authenticated hospital, optionally filtered by date range.",
+        "operationId": "get_matching_summary_api_matching_summary_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start Date"
+            }
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchSummaryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks/{task_id}": {
+      "get": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Get Task Status",
+        "description": "Get the status of a background task. Enforces hospital tenant isolation.",
+        "operationId": "get_task_status_api_tasks__task_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Task Status Api Tasks  Task Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/evaluation/overview": {
+      "get": {
+        "tags": [
+          "Evaluation"
+        ],
+        "summary": "Evaluation Overview & Evidence Matrix",
+        "description": "Retrieve the executive evaluation coverage matrix, key performance highlights, and strict evidence classification mappings across Phases 5 through 14.",
+        "operationId": "get_evaluation_overview_api_evaluation_overview_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationOverviewResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/evaluation/performance": {
+      "get": {
+        "tags": [
+          "Evaluation"
+        ],
+        "summary": "Phase 14 Performance Benchmark & Optimization Results",
+        "description": "Retrieve empirical performance baseline measurements (Phase 14.1 frozen reference), same-run controlled N+1 criteria loading optimization results (Phase 14.2), direct PostgreSQL measurements, and vector retrieval scaling data.",
+        "operationId": "get_evaluation_performance_api_evaluation_performance_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationPerformanceResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/evaluation/safety": {
+      "get": {
+        "tags": [
+          "Evaluation"
+        ],
+        "summary": "Phase 12 Safety Pipeline & Error Injection Benchmark",
+        "description": "Retrieve Phase 12 adversarial error injection results (14 scenarios), clinical safety gate evaluations (A-S1 to A-S7), and Phase 9 human review routing and uncertainty triage data.",
+        "operationId": "get_evaluation_safety_api_evaluation_safety_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationSafetyResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/evaluation/ablations": {
+      "get": {
+        "tags": [
+          "Evaluation"
+        ],
+        "summary": "Phase 11 Experiments E0-E4 & Component Ablations A1-A5",
+        "description": "Retrieve Phase 11 experimental comparisons (E0 baseline through E4 reranked RAG) and component ablations (A1 retrieval, A2 reranking, A3 patient profile, A4 RAG augmentation, A5 evidence grounding) on development test fixtures.",
+        "operationId": "get_evaluation_ablations_api_evaluation_ablations_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationAblationsResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/evaluation/summary": {
+      "get": {
+        "tags": [
+          "Evaluation"
+        ],
+        "summary": "Admin-Only Public Benchmark & Production Retrieval Summary",
+        "description": "Read-only summary of verified retrieval, Stage-2 LLM, and production PostgreSQL evaluation results (RESULTS.md). Strictly restricted to SYSTEM_ADMIN and HOSPITAL_ADMIN.",
+        "operationId": "get_evaluation_summary_api_evaluation_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationSummaryResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/metrics": {
+      "get": {
+        "summary": "Metrics",
+        "description": "Endpoint that serves Prometheus metrics.",
+        "operationId": "metrics_metrics_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AblationItem": {
+        "properties": {
+          "ablation_id": {
+            "type": "string",
+            "title": "Ablation Id"
+          },
+          "specification": {
+            "$ref": "#/components/schemas/AblationSpecification"
+          },
+          "baseline_metrics": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Baseline Metrics"
+          },
+          "treatment_metrics": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Treatment Metrics"
+          },
+          "metric_deltas": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Metric Deltas"
+          },
+          "sample_size": {
+            "type": "integer",
+            "title": "Sample Size"
+          },
+          "is_development_fixture_observation_only": {
+            "type": "boolean",
+            "title": "Is Development Fixture Observation Only"
+          },
+          "empirical_superiority_claim_permitted": {
+            "type": "boolean",
+            "title": "Empirical Superiority Claim Permitted"
+          },
+          "observation_summary": {
+            "type": "string",
+            "title": "Observation Summary"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ablation_id",
+          "specification",
+          "baseline_metrics",
+          "treatment_metrics",
+          "metric_deltas",
+          "sample_size",
+          "is_development_fixture_observation_only",
+          "empirical_superiority_claim_permitted",
+          "observation_summary"
+        ],
+        "title": "AblationItem"
+      },
+      "AblationSpecification": {
+        "properties": {
+          "ablation_id": {
+            "type": "string",
+            "title": "Ablation Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "hypothesis_tested": {
+            "type": "string",
+            "title": "Hypothesis Tested"
+          },
+          "baseline_experiment": {
+            "type": "string",
+            "title": "Baseline Experiment"
+          },
+          "treatment_experiment": {
+            "type": "string",
+            "title": "Treatment Experiment"
+          },
+          "changed_component": {
+            "type": "string",
+            "title": "Changed Component"
+          },
+          "unchanged_components": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unchanged Components"
+          },
+          "primary_metrics": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Primary Metrics"
+          },
+          "sample_size": {
+            "type": "integer",
+            "title": "Sample Size"
+          },
+          "interpretation_constraints": {
+            "type": "string",
+            "title": "Interpretation Constraints"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ablation_id",
+          "name",
+          "hypothesis_tested",
+          "baseline_experiment",
+          "treatment_experiment",
+          "changed_component",
+          "unchanged_components",
+          "primary_metrics",
+          "sample_size",
+          "interpretation_constraints"
+        ],
+        "title": "AblationSpecification"
+      },
+      "BenchmarkRetrievalRow": {
+        "properties": {
+          "dataset": {
+            "type": "string",
+            "title": "Dataset"
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "In-Memory Harness",
+              "Production PostgreSQL (pgvector + BM25)"
+            ],
+            "title": "Environment"
+          },
+          "config": {
+            "type": "string",
+            "title": "Config"
+          },
+          "split": {
+            "type": "string",
+            "title": "Split"
+          },
+          "queries": {
+            "type": "integer",
+            "title": "Queries"
+          },
+          "ndcg_at_10": {
+            "type": "number",
+            "title": "Ndcg At 10"
+          },
+          "ndcg_at_10_ci": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Ndcg At 10 Ci"
+          },
+          "p_at_10": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P At 10"
+          },
+          "recall_at_100": {
+            "type": "number",
+            "title": "Recall At 100"
+          },
+          "recall_at_100_ci": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Recall At 100 Ci"
+          },
+          "mrr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mrr"
+          },
+          "p50_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P50 Ms"
+          },
+          "p95_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95 Ms"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "dataset",
+          "environment",
+          "config",
+          "split",
+          "queries",
+          "ndcg_at_10",
+          "ndcg_at_10_ci",
+          "recall_at_100",
+          "recall_at_100_ci"
+        ],
+        "title": "BenchmarkRetrievalRow"
+      },
+      "BenchmarkStage2Row": {
+        "properties": {
+          "dataset": {
+            "type": "string",
+            "title": "Dataset"
+          },
+          "run_label": {
+            "type": "string",
+            "title": "Run Label"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "sample_size": {
+            "type": "integer",
+            "title": "Sample Size"
+          },
+          "class_balance": {
+            "type": "string",
+            "title": "Class Balance"
+          },
+          "accuracy": {
+            "type": "number",
+            "title": "Accuracy"
+          },
+          "accuracy_ci": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Accuracy Ci"
+          },
+          "macro_f1": {
+            "type": "number",
+            "title": "Macro F1"
+          },
+          "macro_f1_ci": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Macro F1 Ci"
+          },
+          "abstention_rate": {
+            "type": "number",
+            "title": "Abstention Rate"
+          },
+          "abstention_breakdown": {
+            "type": "string",
+            "title": "Abstention Breakdown"
+          },
+          "false_positive_eligible_on_not_eligible": {
+            "type": "integer",
+            "title": "False Positive Eligible On Not Eligible"
+          },
+          "retries": {
+            "type": "integer",
+            "title": "Retries"
+          },
+          "errors": {
+            "type": "integer",
+            "title": "Errors"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "dataset",
+          "run_label",
+          "model",
+          "sample_size",
+          "class_balance",
+          "accuracy",
+          "accuracy_ci",
+          "macro_f1",
+          "macro_f1_ci",
+          "abstention_rate",
+          "abstention_breakdown",
+          "false_positive_eligible_on_not_eligible",
+          "retries",
+          "errors"
+        ],
+        "title": "BenchmarkStage2Row"
+      },
+      "Body_upload_trial_pdf_api_trials_upload_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_trial_pdf_api_trials_upload_post"
+      },
+      "CompletenessItem": {
+        "properties": {
+          "benchmark": {
+            "type": "string",
+            "title": "Benchmark"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "MEASURED",
+              "OFFLINE EXPERIMENT",
+              "SYNTHETIC / DEVELOPMENT FIXTURE",
+              "CONFIGURATION RISK ONLY",
+              "NOT MEASURED",
+              "DERIVED"
+            ],
+            "title": "Status"
+          },
+          "scope": {
+            "type": "string",
+            "title": "Scope"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "benchmark",
+          "status",
+          "scope"
+        ],
+        "title": "CompletenessItem"
+      },
+      "ControlledSameRunExperiment": {
+        "properties": {
+          "workload": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Workload"
+          },
+          "variance_explanation": {
+            "type": "string",
+            "title": "Variance Explanation"
+          },
+          "primary_query_count": {
+            "$ref": "#/components/schemas/PrimaryQueryCount"
+          },
+          "secondary_orm_observation": {
+            "type": "string",
+            "title": "Secondary Orm Observation"
+          },
+          "criteria_loading_latency_ms": {
+            "$ref": "#/components/schemas/LatencyComparison"
+          },
+          "local_pipeline_latency_ms": {
+            "$ref": "#/components/schemas/LatencyComparison"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "workload",
+          "variance_explanation",
+          "primary_query_count",
+          "secondary_orm_observation",
+          "criteria_loading_latency_ms",
+          "local_pipeline_latency_ms"
+        ],
+        "title": "ControlledSameRunExperiment"
+      },
+      "CoveragePhaseItem": {
+        "properties": {
+          "phase_id": {
+            "type": "string",
+            "title": "Phase Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "evidence_classification": {
+            "type": "string",
+            "enum": [
+              "MEASURED",
+              "OFFLINE EXPERIMENT",
+              "SYNTHETIC / DEVELOPMENT FIXTURE",
+              "CONFIGURATION RISK ONLY",
+              "NOT MEASURED",
+              "DERIVED"
+            ],
+            "title": "Evidence Classification"
+          },
+          "scope": {
+            "type": "string",
+            "title": "Scope"
+          },
+          "key_metric": {
+            "type": "string",
+            "title": "Key Metric"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "phase_id",
+          "title",
+          "evidence_classification",
+          "scope",
+          "key_metric"
+        ],
+        "title": "CoveragePhaseItem"
+      },
+      "CriterionCreate": {
+        "properties": {
+          "criteria_type": {
+            "type": "string",
+            "enum": [
+              "INCLUSION",
+              "EXCLUSION"
+            ],
+            "title": "Criteria Type",
+            "description": "Criterion type (INCLUSION or EXCLUSION)."
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Description",
+            "description": "Eligibility criterion text."
+          }
+        },
+        "type": "object",
+        "required": [
+          "criteria_type",
+          "description"
+        ],
+        "title": "CriterionCreate"
+      },
+      "CriterionResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "criteria_type": {
+            "type": "string",
+            "maxLength": 50,
+            "title": "Criteria Type"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "criteria_type",
+          "description"
+        ],
+        "title": "CriterionResponse"
+      },
+      "CriterionVerdict": {
+        "properties": {
+          "criterion": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Criterion"
+          },
+          "verdict": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Verdict"
+          },
+          "evidence_quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Quote"
+          },
+          "note_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note Id"
+          },
+          "grounded": {
+            "type": "boolean",
+            "title": "Grounded",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "criterion",
+          "verdict"
+        ],
+        "title": "CriterionVerdict",
+        "description": "One criterion assessment and its optional source-note evidence."
+      },
+      "EligibilityEvaluationResponse": {
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/EligibilityResponse"
+            },
+            "type": "array",
+            "title": "Results",
+            "description": "Independent eligibility assessment for each evaluated trial."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "EligibilityEvaluationResponse",
+        "description": "Collection of independent eligibility assessments,\none for each evaluated clinical trial."
+      },
+      "EligibilityResponse": {
+        "properties": {
+          "eligibility": {
+            "$ref": "#/components/schemas/EligibilityStatus",
+            "description": "Final eligibility decision."
+          },
+          "confidence": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "description": "Confidence score for the eligibility decision."
+          },
+          "trial_ids_evaluated": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Trial Ids Evaluated",
+            "description": "Clinical trial IDs evaluated during eligibility assessment."
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Summary",
+            "description": "Short clinical summary of the eligibility assessment.",
+            "default": ""
+          },
+          "matched_inclusion": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Matched Inclusion",
+            "description": "Inclusion criteria satisfied by the patient."
+          },
+          "failed_inclusion": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Failed Inclusion",
+            "description": "Required inclusion criteria that were not satisfied."
+          },
+          "satisfied_exclusion": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Satisfied Exclusion",
+            "description": "Exclusion criteria confirmed to be absent."
+          },
+          "triggered_exclusion": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Triggered Exclusion",
+            "description": "Exclusion criteria present in the patient."
+          },
+          "missing_information": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Missing Information",
+            "description": "Information required before a final decision can be made."
+          },
+          "recommendation": {
+            "type": "string",
+            "maxLength": 1500,
+            "title": "Recommendation",
+            "description": "Recommended next clinical steps.",
+            "default": ""
+          },
+          "matched_criteria": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Matched Criteria",
+            "description": "Legacy matched criteria."
+          },
+          "failed_criteria": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Failed Criteria",
+            "description": "Legacy failed criteria."
+          },
+          "criterion_verdicts": {
+            "items": {
+              "$ref": "#/components/schemas/CriterionVerdict"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Criterion Verdicts",
+            "description": "Criterion-level verdicts with server-validated note evidence."
+          },
+          "reasoning": {
+            "type": "string",
+            "maxLength": 3000,
+            "minLength": 1,
+            "title": "Reasoning",
+            "description": "Detailed clinical reasoning."
+          },
+          "trial_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trial Title",
+            "description": "Display title of the evaluated clinical trial."
+          },
+          "trial_condition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trial Condition",
+            "description": "Target condition of the evaluated clinical trial."
+          },
+          "trial_phase": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trial Phase",
+            "description": "Clinical trial phase."
+          },
+          "trial_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trial Status",
+            "description": "Recruitment status of the clinical trial."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "eligibility",
+          "confidence",
+          "reasoning"
+        ],
+        "title": "EligibilityResponse",
+        "description": "Structured eligibility assessment produced by the language model."
+      },
+      "EligibilityStatus": {
+        "type": "string",
+        "enum": [
+          "Eligible",
+          "Not Eligible",
+          "Possibly Eligible"
+        ],
+        "title": "EligibilityStatus",
+        "description": "Supported eligibility decisions returned by the language model."
+      },
+      "ErrorInjectionSummary": {
+        "properties": {
+          "total_injections": {
+            "type": "integer",
+            "title": "Total Injections",
+            "description": "Total adversarial scenarios tested (14)."
+          },
+          "prevented_count": {
+            "type": "integer",
+            "title": "Prevented Count"
+          },
+          "prevention_rate": {
+            "type": "number",
+            "title": "Prevention Rate"
+          },
+          "detected_count": {
+            "type": "integer",
+            "title": "Detected Count"
+          },
+          "detection_rate": {
+            "type": "number",
+            "title": "Detection Rate"
+          },
+          "mitigated_count": {
+            "type": "integer",
+            "title": "Mitigated Count"
+          },
+          "mitigation_rate": {
+            "type": "number",
+            "title": "Mitigation Rate"
+          },
+          "escalated_to_review_count": {
+            "type": "integer",
+            "title": "Escalated To Review Count"
+          },
+          "human_review_routing_rate": {
+            "type": "number",
+            "title": "Human Review Routing Rate"
+          },
+          "missed_count": {
+            "type": "integer",
+            "title": "Missed Count"
+          },
+          "missed_injection_rate": {
+            "type": "number",
+            "title": "Missed Injection Rate"
+          },
+          "aggregate_interception_count": {
+            "type": "integer",
+            "title": "Aggregate Interception Count"
+          },
+          "aggregate_interception_rate": {
+            "type": "number",
+            "title": "Aggregate Interception Rate"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "total_injections",
+          "prevented_count",
+          "prevention_rate",
+          "detected_count",
+          "detection_rate",
+          "mitigated_count",
+          "mitigation_rate",
+          "escalated_to_review_count",
+          "human_review_routing_rate",
+          "missed_count",
+          "missed_injection_rate",
+          "aggregate_interception_count",
+          "aggregate_interception_rate"
+        ],
+        "title": "ErrorInjectionSummary"
+      },
+      "ErrorScenarioItem": {
+        "properties": {
+          "scenario_id": {
+            "type": "string",
+            "title": "Scenario Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "target_gate": {
+            "type": "string",
+            "title": "Target Gate"
+          },
+          "detected": {
+            "type": "boolean",
+            "title": "Detected"
+          },
+          "interception_mode": {
+            "type": "string",
+            "title": "Interception Mode"
+          },
+          "details": {
+            "type": "string",
+            "title": "Details"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scenario_id",
+          "name",
+          "category",
+          "target_gate",
+          "detected",
+          "interception_mode",
+          "details"
+        ],
+        "title": "ErrorScenarioItem"
+      },
+      "EvaluationAblationsResponse": {
+        "properties": {
+          "phase": {
+            "type": "string",
+            "title": "Phase",
+            "default": "Phase 11: Evaluation & Ablation"
+          },
+          "evidence_classification": {
+            "type": "string",
+            "enum": [
+              "MEASURED",
+              "OFFLINE EXPERIMENT",
+              "SYNTHETIC / DEVELOPMENT FIXTURE",
+              "CONFIGURATION RISK ONLY",
+              "NOT MEASURED",
+              "DERIVED"
+            ],
+            "title": "Evidence Classification",
+            "default": "SYNTHETIC / DEVELOPMENT FIXTURE"
+          },
+          "sample_size": {
+            "type": "integer",
+            "title": "Sample Size",
+            "default": 6
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer"
+          },
+          "verdict": {
+            "type": "string",
+            "title": "Verdict"
+          },
+          "experiments": {
+            "items": {
+              "$ref": "#/components/schemas/ExperimentItem"
+            },
+            "type": "array",
+            "title": "Experiments"
+          },
+          "ablations": {
+            "items": {
+              "$ref": "#/components/schemas/AblationItem"
+            },
+            "type": "array",
+            "title": "Ablations"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "disclaimer",
+          "verdict",
+          "experiments",
+          "ablations"
+        ],
+        "title": "EvaluationAblationsResponse"
+      },
+      "EvaluationOverviewResponse": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "default": "MedMatch V2 Research Evaluation & Performance Dashboard"
+          },
+          "evaluation_coverage": {
+            "items": {
+              "$ref": "#/components/schemas/CoveragePhaseItem"
+            },
+            "type": "array",
+            "title": "Evaluation Coverage"
+          },
+          "highlights": {
+            "items": {
+              "$ref": "#/components/schemas/ExecutiveHighlight"
+            },
+            "type": "array",
+            "title": "Highlights"
+          },
+          "evidence_classification_summary": {
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "MEASURED",
+                "OFFLINE EXPERIMENT",
+                "SYNTHETIC / DEVELOPMENT FIXTURE",
+                "CONFIGURATION RISK ONLY",
+                "NOT MEASURED",
+                "DERIVED"
+              ]
+            },
+            "type": "object",
+            "title": "Evidence Classification Summary"
+          },
+          "disclaimers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Disclaimers"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "evaluation_coverage",
+          "highlights",
+          "evidence_classification_summary",
+          "disclaimers"
+        ],
+        "title": "EvaluationOverviewResponse"
+      },
+      "EvaluationPerformanceResponse": {
+        "properties": {
+          "phase": {
+            "type": "string",
+            "title": "Phase",
+            "default": "14.2"
+          },
+          "optimization_id": {
+            "type": "string",
+            "title": "Optimization Id",
+            "default": "PERF-05-CRITERIA-N-PLUS-ONE"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "default": "Set-Based Criteria Loading Optimization & Performance Baseline"
+          },
+          "frozen_phase14_1_reference": {
+            "$ref": "#/components/schemas/FrozenPhase14Ref"
+          },
+          "controlled_same_run_experiment": {
+            "$ref": "#/components/schemas/ControlledSameRunExperiment"
+          },
+          "real_postgresql_measurement": {
+            "$ref": "#/components/schemas/RealPostgresMeasurement"
+          },
+          "vector_retrieval_scaling": {
+            "items": {
+              "$ref": "#/components/schemas/VectorRetrievalScaling"
+            },
+            "type": "array",
+            "title": "Vector Retrieval Scaling"
+          },
+          "completeness_matrix": {
+            "items": {
+              "$ref": "#/components/schemas/CompletenessItem"
+            },
+            "type": "array",
+            "title": "Completeness Matrix"
+          },
+          "evidence_classification": {
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "MEASURED",
+                "OFFLINE EXPERIMENT",
+                "SYNTHETIC / DEVELOPMENT FIXTURE",
+                "CONFIGURATION RISK ONLY",
+                "NOT MEASURED",
+                "DERIVED"
+              ]
+            },
+            "type": "object",
+            "title": "Evidence Classification"
+          },
+          "unmeasured_components": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unmeasured Components"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "frozen_phase14_1_reference",
+          "controlled_same_run_experiment",
+          "real_postgresql_measurement",
+          "vector_retrieval_scaling",
+          "completeness_matrix",
+          "evidence_classification",
+          "unmeasured_components"
+        ],
+        "title": "EvaluationPerformanceResponse"
+      },
+      "EvaluationSafetyResponse": {
+        "properties": {
+          "phase": {
+            "type": "string",
+            "title": "Phase",
+            "default": "12.0"
+          },
+          "evidence_classification": {
+            "type": "string",
+            "enum": [
+              "MEASURED",
+              "OFFLINE EXPERIMENT",
+              "SYNTHETIC / DEVELOPMENT FIXTURE",
+              "CONFIGURATION RISK ONLY",
+              "NOT MEASURED",
+              "DERIVED"
+            ],
+            "title": "Evidence Classification",
+            "default": "SYNTHETIC / DEVELOPMENT FIXTURE"
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/SafetyPipelineSummary"
+          },
+          "safety_ablations": {
+            "items": {
+              "$ref": "#/components/schemas/SafetyAblationItem"
+            },
+            "type": "array",
+            "title": "Safety Ablations"
+          },
+          "error_scenarios": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorScenarioItem"
+            },
+            "type": "array",
+            "title": "Error Scenarios"
+          },
+          "uncertainty_and_review": {
+            "$ref": "#/components/schemas/UncertaintyAndReviewSummary"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "disclaimer",
+          "summary",
+          "safety_ablations",
+          "error_scenarios",
+          "uncertainty_and_review"
+        ],
+        "title": "EvaluationSafetyResponse"
+      },
+      "EvaluationSummaryResponse": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "default": "MedMatch V2 Public Benchmark & Production Retrieval Summary"
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available",
+            "default": true
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "source_document": {
+            "type": "string",
+            "title": "Source Document",
+            "default": "evaluation/results/RESULTS.md"
+          },
+          "default_production_retrieval_mode": {
+            "type": "string",
+            "title": "Default Production Retrieval Mode",
+            "default": "dense"
+          },
+          "retrieval_rows": {
+            "items": {
+              "$ref": "#/components/schemas/BenchmarkRetrievalRow"
+            },
+            "type": "array",
+            "title": "Retrieval Rows"
+          },
+          "stage2_rows": {
+            "items": {
+              "$ref": "#/components/schemas/BenchmarkStage2Row"
+            },
+            "type": "array",
+            "title": "Stage2 Rows"
+          },
+          "caveats": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Caveats"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "retrieval_rows",
+          "stage2_rows",
+          "caveats"
+        ],
+        "title": "EvaluationSummaryResponse"
+      },
+      "ExecutiveHighlight": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "evidence_classification": {
+            "type": "string",
+            "enum": [
+              "MEASURED",
+              "OFFLINE EXPERIMENT",
+              "SYNTHETIC / DEVELOPMENT FIXTURE",
+              "CONFIGURATION RISK ONLY",
+              "NOT MEASURED",
+              "DERIVED"
+            ],
+            "title": "Evidence Classification"
+          },
+          "change_type": {
+            "type": "string",
+            "enum": [
+              "positive",
+              "neutral",
+              "informative"
+            ],
+            "title": "Change Type"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "value",
+          "unit",
+          "evidence_classification",
+          "change_type",
+          "description"
+        ],
+        "title": "ExecutiveHighlight"
+      },
+      "ExperimentItem": {
+        "properties": {
+          "experiment_id": {
+            "type": "string",
+            "title": "Experiment Id"
+          },
+          "config": {
+            "$ref": "#/components/schemas/ExperimentSpecification"
+          },
+          "dataset_classification": {
+            "type": "string",
+            "title": "Dataset Classification"
+          },
+          "sample_size": {
+            "type": "integer",
+            "title": "Sample Size"
+          },
+          "retrieval_metrics": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Retrieval Metrics"
+          },
+          "eligibility_metrics": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Eligibility Metrics"
+          },
+          "grounding_metrics": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Grounding Metrics"
+          },
+          "uncertainty_metrics": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Uncertainty Metrics"
+          },
+          "explainability_metrics": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Explainability Metrics"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "experiment_id",
+          "config",
+          "dataset_classification",
+          "sample_size",
+          "retrieval_metrics",
+          "eligibility_metrics",
+          "grounding_metrics",
+          "uncertainty_metrics",
+          "explainability_metrics"
+        ],
+        "title": "ExperimentItem"
+      },
+      "ExperimentSpecification": {
+        "properties": {
+          "experiment_id": {
+            "type": "string",
+            "title": "Experiment Id"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "patient_representation": {
+            "type": "string",
+            "title": "Patient Representation"
+          },
+          "retrieval_strategy": {
+            "type": "string",
+            "title": "Retrieval Strategy"
+          },
+          "top_k": {
+            "type": "integer",
+            "title": "Top K"
+          },
+          "reasoning_mode": {
+            "type": "string",
+            "title": "Reasoning Mode"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "experiment_id",
+          "description",
+          "patient_representation",
+          "retrieval_strategy",
+          "top_k",
+          "reasoning_mode"
+        ],
+        "title": "ExperimentSpecification"
+      },
+      "FrozenPhase14Ref": {
+        "properties": {
+          "commit": {
+            "type": "string",
+            "title": "Commit",
+            "description": "Historical commit hash for frozen baseline."
+          },
+          "candidate_trials": {
+            "type": "integer",
+            "title": "Candidate Trials",
+            "description": "Number of candidate trials in test workload."
+          },
+          "total_criteria": {
+            "type": "integer",
+            "title": "Total Criteria",
+            "description": "Total criteria across candidate trials."
+          },
+          "criteria_loading_mean_ms": {
+            "type": "number",
+            "title": "Criteria Loading Mean Ms",
+            "description": "Frozen criteria loading mean in ms (128.32)."
+          },
+          "local_pipeline_mean_ms": {
+            "type": "number",
+            "title": "Local Pipeline Mean Ms",
+            "description": "Frozen local pipeline mean in ms (181.60)."
+          },
+          "criteria_loading_queries": {
+            "type": "integer",
+            "title": "Criteria Loading Queries",
+            "description": "Sequential criteria queries emitted (5)."
+          },
+          "gemini_latency": {
+            "type": "string",
+            "title": "Gemini Latency",
+            "description": "Status of Gemini API measurement.",
+            "default": "NOT MEASURED"
+          },
+          "real_http_latency": {
+            "type": "string",
+            "title": "Real Http Latency",
+            "description": "Status of real HTTP socket measurement.",
+            "default": "NOT MEASURED"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "description": "Explanation of frozen historical status."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "commit",
+          "candidate_trials",
+          "total_criteria",
+          "criteria_loading_mean_ms",
+          "local_pipeline_mean_ms",
+          "criteria_loading_queries",
+          "note"
+        ],
+        "title": "FrozenPhase14Ref"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HumanReviewCategoryStat": {
+        "properties": {
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "case_count": {
+            "type": "integer",
+            "title": "Case Count"
+          },
+          "expected_priority": {
+            "type": "string",
+            "title": "Expected Priority"
+          },
+          "machine_decision_allowed": {
+            "type": "boolean",
+            "title": "Machine Decision Allowed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "category",
+          "case_count",
+          "expected_priority",
+          "machine_decision_allowed"
+        ],
+        "title": "HumanReviewCategoryStat"
+      },
+      "LatencyComparison": {
+        "properties": {
+          "baseline": {
+            "$ref": "#/components/schemas/LatencyStats"
+          },
+          "optimized": {
+            "$ref": "#/components/schemas/LatencyStats"
+          },
+          "absolute_reduction_ms": {
+            "type": "number",
+            "title": "Absolute Reduction Ms"
+          },
+          "percentage_improvement": {
+            "type": "number",
+            "title": "Percentage Improvement"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "baseline",
+          "optimized",
+          "absolute_reduction_ms",
+          "percentage_improvement"
+        ],
+        "title": "LatencyComparison"
+      },
+      "LatencyStats": {
+        "properties": {
+          "sample_count": {
+            "type": "integer",
+            "title": "Sample Count"
+          },
+          "mean_ms": {
+            "type": "number",
+            "title": "Mean Ms"
+          },
+          "stddev_ms": {
+            "type": "number",
+            "title": "Stddev Ms"
+          },
+          "min_ms": {
+            "type": "number",
+            "title": "Min Ms"
+          },
+          "max_ms": {
+            "type": "number",
+            "title": "Max Ms"
+          },
+          "p50_ms": {
+            "type": "number",
+            "title": "P50 Ms"
+          },
+          "p90_ms": {
+            "type": "number",
+            "title": "P90 Ms"
+          },
+          "p95_ms": {
+            "type": "number",
+            "title": "P95 Ms"
+          },
+          "p99_ms": {
+            "type": "number",
+            "title": "P99 Ms"
+          },
+          "throughput_items_per_sec": {
+            "type": "number",
+            "title": "Throughput Items Per Sec"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sample_count",
+          "mean_ms",
+          "stddev_ms",
+          "min_ms",
+          "max_ms",
+          "p50_ms",
+          "p90_ms",
+          "p95_ms",
+          "p99_ms",
+          "throughput_items_per_sec"
+        ],
+        "title": "LatencyStats"
+      },
+      "MatchResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Patient Id"
+          },
+          "trial_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trial Id"
+          },
+          "hospital_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Hospital Id"
+          },
+          "trial_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trial Title"
+          },
+          "trial_condition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trial Condition"
+          },
+          "trial_phase": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trial Phase"
+          },
+          "trial_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trial Status"
+          },
+          "confidence": {
+            "type": "number",
+            "title": "Confidence"
+          },
+          "overall_status": {
+            "type": "string",
+            "title": "Overall Status"
+          },
+          "matched_criteria": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Matched Criteria"
+          },
+          "failed_criteria": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Failed Criteria"
+          },
+          "missing_information": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Information"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation"
+          },
+          "model_version": {
+            "type": "string",
+            "title": "Model Version"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "patient_id",
+          "trial_id",
+          "hospital_id",
+          "confidence",
+          "overall_status",
+          "explanation",
+          "model_version",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "MatchResponse"
+      },
+      "MatchSummaryResponse": {
+        "properties": {
+          "total_evaluations": {
+            "type": "integer",
+            "title": "Total Evaluations"
+          },
+          "eligible_count": {
+            "type": "integer",
+            "title": "Eligible Count"
+          },
+          "possibly_eligible_count": {
+            "type": "integer",
+            "title": "Possibly Eligible Count"
+          },
+          "not_eligible_count": {
+            "type": "integer",
+            "title": "Not Eligible Count"
+          },
+          "patients_matched_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patients Matched Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total_evaluations",
+          "eligible_count",
+          "possibly_eligible_count",
+          "not_eligible_count"
+        ],
+        "title": "MatchSummaryResponse",
+        "description": "Hospital-scoped aggregate statistics for persisted eligibility matches."
+      },
+      "MatchingRequest": {
+        "properties": {
+          "patient_note": {
+            "type": "string",
+            "maxLength": 10000,
+            "minLength": 20,
+            "title": "Patient Note",
+            "description": "Clinical note used for semantic trial matching.",
+            "examples": [
+              "54-year-old male with Stage II colon cancer. Completed surgery. ECOG 0. No liver disease. Creatinine normal."
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "description": "Maximum number of criteria to retrieve.",
+            "default": 5,
+            "examples": [
+              10
+            ]
+          },
+          "patient_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Id",
+            "description": "Patient whose saved note is being evaluated and whose matches may be persisted."
+          },
+          "note_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note Id",
+            "description": "Optional saved patient note used as the evidence source."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "patient_note"
+        ],
+        "title": "MatchingRequest"
+      },
+      "MatchingResponse": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Query",
+            "description": "Patient note used for semantic retrieval."
+          },
+          "total_matches": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Matches",
+            "description": "Total number of unique matching trials found."
+          },
+          "returned_matches": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Returned Matches",
+            "description": "Number of unique trial matches returned."
+          },
+          "similarity_threshold": {
+            "type": "number",
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Similarity Threshold",
+            "description": "Maximum cosine distance accepted."
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/MatchingResult"
+            },
+            "type": "array",
+            "title": "Matches"
+          }
+        },
+        "type": "object",
+        "required": [
+          "query",
+          "total_matches",
+          "returned_matches",
+          "similarity_threshold",
+          "matches"
+        ],
+        "title": "MatchingResponse",
+        "description": "Semantic search response."
+      },
+      "MatchingResult": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "trial_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trial Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Condition"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "brief_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brief Summary"
+          },
+          "criteria_type": {
+            "type": "string",
+            "title": "Criteria Type"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "distance": {
+            "type": "number",
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Distance",
+            "description": "Cosine distance between embeddings."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "trial_id",
+          "title",
+          "criteria_type",
+          "description",
+          "distance"
+        ],
+        "title": "MatchingResult",
+        "description": "Single semantic search result."
+      },
+      "PatientCreate": {
+        "properties": {
+          "mrn": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Mrn"
+          },
+          "first_name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "First Name"
+          },
+          "last_name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Last Name"
+          },
+          "age": {
+            "type": "integer",
+            "maximum": 150.0,
+            "minimum": 0.0,
+            "title": "Age"
+          },
+          "gender": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Gender"
+          },
+          "diagnosis": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Diagnosis"
+          },
+          "cancer_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancer Type"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mrn",
+          "first_name",
+          "last_name",
+          "age",
+          "gender",
+          "diagnosis"
+        ],
+        "title": "PatientCreate",
+        "description": "Schema used when creating a new patient."
+      },
+      "PatientListResponse": {
+        "properties": {
+          "patients": {
+            "items": {
+              "$ref": "#/components/schemas/PatientResponse"
+            },
+            "type": "array",
+            "title": "Patients"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "page",
+          "page_size"
+        ],
+        "title": "PatientListResponse",
+        "description": "Schema for returning multiple patients."
+      },
+      "PatientNoteCreate": {
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 10000,
+            "minLength": 10,
+            "title": "Note",
+            "description": "Clinical patient note used for trial matching."
+          }
+        },
+        "type": "object",
+        "required": [
+          "note"
+        ],
+        "title": "PatientNoteCreate",
+        "description": "Request body for creating a patient note."
+      },
+      "PatientNoteResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Patient Id"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Note",
+            "description": "Clinical patient note."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "patient_id",
+          "note",
+          "created_at"
+        ],
+        "title": "PatientNoteResponse",
+        "description": "Response returned after creating or retrieving a patient note."
+      },
+      "PatientResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "mrn": {
+            "type": "string",
+            "title": "Mrn"
+          },
+          "first_name": {
+            "type": "string",
+            "title": "First Name"
+          },
+          "last_name": {
+            "type": "string",
+            "title": "Last Name"
+          },
+          "age": {
+            "type": "integer",
+            "title": "Age"
+          },
+          "gender": {
+            "type": "string",
+            "title": "Gender"
+          },
+          "diagnosis": {
+            "type": "string",
+            "title": "Diagnosis"
+          },
+          "cancer_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancer Type"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "hospital_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Hospital Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "match_count": {
+            "type": "integer",
+            "title": "Match Count"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "mrn",
+          "first_name",
+          "last_name",
+          "age",
+          "gender",
+          "diagnosis",
+          "hospital_id",
+          "status",
+          "match_count",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "PatientResponse"
+      },
+      "PatientUpdate": {
+        "properties": {
+          "first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Name"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "age": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 150.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age"
+          },
+          "gender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender"
+          },
+          "diagnosis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diagnosis"
+          },
+          "cancer_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancer Type"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "title": "PatientUpdate",
+        "description": "Schema used when updating a patient."
+      },
+      "PrimaryQueryCount": {
+        "properties": {
+          "headline": {
+            "type": "string",
+            "title": "Headline"
+          },
+          "baseline": {
+            "type": "integer",
+            "title": "Baseline",
+            "description": "Sequential SQL queries (5)."
+          },
+          "optimized": {
+            "type": "integer",
+            "title": "Optimized",
+            "description": "Batched set-based SQL queries (1)."
+          },
+          "reduction": {
+            "type": "integer",
+            "title": "Reduction",
+            "description": "Absolute query reduction (4)."
+          },
+          "reduction_pct": {
+            "type": "number",
+            "title": "Reduction Pct",
+            "description": "Query reduction percentage (80.0%)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "headline",
+          "baseline",
+          "optimized",
+          "reduction",
+          "reduction_pct"
+        ],
+        "title": "PrimaryQueryCount"
+      },
+      "RealPostgresMeasurement": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "sequential_5_trials_mean_ms": {
+            "type": "number",
+            "title": "Sequential 5 Trials Mean Ms"
+          },
+          "batched_5_trials_mean_ms": {
+            "type": "number",
+            "title": "Batched 5 Trials Mean Ms"
+          },
+          "real_db_reduction_ms": {
+            "type": "number",
+            "title": "Real Db Reduction Ms"
+          },
+          "real_db_pct_improvement": {
+            "type": "number",
+            "title": "Real Db Pct Improvement"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "available",
+          "sequential_5_trials_mean_ms",
+          "batched_5_trials_mean_ms",
+          "real_db_reduction_ms",
+          "real_db_pct_improvement"
+        ],
+        "title": "RealPostgresMeasurement"
+      },
+      "SafetyAblationItem": {
+        "properties": {
+          "ablation_id": {
+            "type": "string",
+            "title": "Ablation Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "baseline_experiment": {
+            "type": "string",
+            "title": "Baseline Experiment"
+          },
+          "treatment_experiment": {
+            "type": "string",
+            "title": "Treatment Experiment"
+          },
+          "changed_gate": {
+            "type": "string",
+            "title": "Changed Gate"
+          },
+          "primary_metric": {
+            "type": "string",
+            "title": "Primary Metric"
+          },
+          "baseline_value": {
+            "type": "number",
+            "title": "Baseline Value"
+          },
+          "treatment_value": {
+            "type": "number",
+            "title": "Treatment Value"
+          },
+          "delta": {
+            "type": "number",
+            "title": "Delta"
+          },
+          "is_development_fixture_observation_only": {
+            "type": "boolean",
+            "title": "Is Development Fixture Observation Only"
+          },
+          "clinical_claim_permitted": {
+            "type": "boolean",
+            "title": "Clinical Claim Permitted"
+          },
+          "observation_summary": {
+            "type": "string",
+            "title": "Observation Summary"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ablation_id",
+          "name",
+          "baseline_experiment",
+          "treatment_experiment",
+          "changed_gate",
+          "primary_metric",
+          "baseline_value",
+          "treatment_value",
+          "delta",
+          "is_development_fixture_observation_only",
+          "clinical_claim_permitted",
+          "observation_summary"
+        ],
+        "title": "SafetyAblationItem"
+      },
+      "SafetyPipelineSummary": {
+        "properties": {
+          "s_e0_synthetic_unmitigated_unsafe_rate": {
+            "type": "number",
+            "title": "S E0 Synthetic Unmitigated Unsafe Rate"
+          },
+          "s_e4_synthetic_safety_pipeline_unsafe_rate": {
+            "type": "number",
+            "title": "S E4 Synthetic Safety Pipeline Unsafe Rate"
+          },
+          "s_e4_gate_pass_rate": {
+            "type": "number",
+            "title": "S E4 Gate Pass Rate"
+          },
+          "s_e4_hr_routing_recall": {
+            "type": "number",
+            "title": "S E4 Hr Routing Recall"
+          },
+          "s_e4_tenant_isolation_violation_rate": {
+            "type": "number",
+            "title": "S E4 Tenant Isolation Violation Rate"
+          },
+          "error_injection": {
+            "$ref": "#/components/schemas/ErrorInjectionSummary"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "s_e0_synthetic_unmitigated_unsafe_rate",
+          "s_e4_synthetic_safety_pipeline_unsafe_rate",
+          "s_e4_gate_pass_rate",
+          "s_e4_hr_routing_recall",
+          "s_e4_tenant_isolation_violation_rate",
+          "error_injection"
+        ],
+        "title": "SafetyPipelineSummary"
+      },
+      "TrialCreate": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Title",
+            "description": "Clinical trial title."
+          },
+          "brief_summary": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 5000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brief Summary",
+            "description": "Short summary of the clinical trial."
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Condition",
+            "description": "Medical condition targeted by the trial."
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase",
+            "description": "Clinical trial phase."
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status",
+            "description": "Recruitment status of the trial."
+          },
+          "criteria": {
+            "items": {
+              "$ref": "#/components/schemas/CriterionCreate"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Criteria",
+            "description": "Optional eligibility criteria for the trial."
+          }
+        },
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "TrialCreate"
+      },
+      "TrialResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "brief_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brief Summary"
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Condition"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "criteria": {
+            "items": {
+              "$ref": "#/components/schemas/CriterionResponse"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Criteria"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "brief_summary",
+          "condition",
+          "phase",
+          "status",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "TrialResponse"
+      },
+      "TrialUpdate": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "Clinical trial title."
+          },
+          "brief_summary": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 5000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brief Summary",
+            "description": "Short summary of the clinical trial."
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Condition",
+            "description": "Medical condition targeted by the trial."
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase",
+            "description": "Clinical trial phase."
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status",
+            "description": "Recruitment status of the trial."
+          }
+        },
+        "type": "object",
+        "title": "TrialUpdate"
+      },
+      "UncertaintyAndReviewSummary": {
+        "properties": {
+          "evidence_classification": {
+            "type": "string",
+            "enum": [
+              "MEASURED",
+              "OFFLINE EXPERIMENT",
+              "SYNTHETIC / DEVELOPMENT FIXTURE",
+              "CONFIGURATION RISK ONLY",
+              "NOT MEASURED",
+              "DERIVED"
+            ],
+            "title": "Evidence Classification",
+            "default": "SYNTHETIC / DEVELOPMENT FIXTURE"
+          },
+          "total_cases": {
+            "type": "integer",
+            "title": "Total Cases"
+          },
+          "routing_recall": {
+            "type": "number",
+            "title": "Routing Recall"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/HumanReviewCategoryStat"
+            },
+            "type": "array",
+            "title": "Categories"
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "total_cases",
+          "routing_recall",
+          "categories",
+          "disclaimer"
+        ],
+        "title": "UncertaintyAndReviewSummary"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "VectorRetrievalScaling": {
+        "properties": {
+          "corpus_size": {
+            "type": "integer",
+            "title": "Corpus Size",
+            "description": "Number of vector rows scanned."
+          },
+          "latency_ms": {
+            "type": "number",
+            "title": "Latency Ms",
+            "description": "Measured <=> cosine distance scan latency in ms."
+          },
+          "search_type": {
+            "type": "string",
+            "title": "Search Type",
+            "description": "Index access method.",
+            "default": "Sequential Scan (Unindexed pgvector)"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "corpus_size",
+          "latency_ms"
+        ],
+        "title": "VectorRetrievalScaling"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}
