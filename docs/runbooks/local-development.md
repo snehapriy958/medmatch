@@ -77,14 +77,24 @@ cd MedMatch
 
 ---
 
-# 6. Environment Configuration
+# 6. Environment Configuration & Local RSA Keys
 
-MedMatch uses environment variables for configuration.
+MedMatch uses environment variables for configuration and RS256 asymmetric RSA keys for service-to-service JWT verification.
 
-Create environment files:
+1. Copy the environment template (customize values locally; never commit `.env`):
 
+```bash
+cp .env.example .env
 ```
-.env
+
+2. Generate an ephemeral local RSA-2048 keypair in the gitignored `services/auth-service/src/main/resources/keys/` directory (mounted read-only into Compose containers at `/app/keys`):
+
+```bash
+mkdir -p services/auth-service/src/main/resources/keys services/ai-service/keys
+openssl genrsa -out services/auth-service/src/main/resources/keys/private.pem 2048
+openssl rsa -in services/auth-service/src/main/resources/keys/private.pem -pubout -out services/auth-service/src/main/resources/keys/public.pem
+cp services/auth-service/src/main/resources/keys/public.pem services/ai-service/keys/public.pem
+chmod 600 services/auth-service/src/main/resources/keys/private.pem
 ```
 
 Required configurations:
@@ -145,6 +155,17 @@ Start all services:
 
 ```bash
 docker compose up --build
+```
+
+### First-Run Synthetic Admin Bootstrap
+
+Fresh Flyway migrations (`V1`–`V16`) seed role definitions (`roles`) with zero default hospitals or user accounts. On a clean database, create an initial local synthetic hospital and `SYSTEM_ADMIN` account (substitute your own local test password; never commit real credentials):
+
+```bash
+python scripts/bootstrap_dev_admin.py \
+  --database-url postgresql://postgres:postgres@127.0.0.1:5434/medmatch \
+  --email sysadmin@medmatch-local.example \
+  --password "<local-test-password>"
 ```
 
 ---

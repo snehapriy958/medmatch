@@ -1,4 +1,4 @@
-okok# MedMatch Production Deployment Runbook
+# MedMatch Production Deployment Runbook
 
 ---
 
