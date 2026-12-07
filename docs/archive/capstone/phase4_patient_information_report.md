@@ -19,7 +19,7 @@ Phase 4 establishes the core patient clinical information intelligence architect
 1. **Patient Data Pipeline Audit:**
    - [`docs/capstone/phase4_patient_pipeline_audit.md`](phase4_patient_pipeline_audit.md): In-depth audit tracing patient data from frontend ingestion to database models, vector embedding, and Gemini prompt formatting, identifying key gaps in temporal reasoning, uncertainty, and provenance.
 2. **Canonical Patient Clinical Profile Schemas:**
-   - [`scripts/patient_schema.py`](../../scripts/patient_schema.py): Pydantic v2 schemas defining `PatientClinicalProfile`, `ClinicalFact`, `FactProvenance`, `TemporalContext`, `PatientDemographics`, `PatientExtractionContract`, `AssertionType`, `TemporalityType`, `UncertaintyStatus`, and `EvidenceSource`.
+   - [`scripts/patient_schema.py`](../../../scripts/patient_schema.py): Pydantic v2 schemas defining `PatientClinicalProfile`, `ClinicalFact`, `FactProvenance`, `TemporalContext`, `PatientDemographics`, `PatientExtractionContract`, `AssertionType`, `TemporalityType`, `UncertaintyStatus`, and `EvidenceSource`.
 3. **Temporal Representation Specification:**
    - [`docs/capstone/patient_temporal_representation.md`](patient_temporal_representation.md): Formal temporal model establishing explicit current vs. historical classification, relative intervals (e.g., "27 days ago"), event anchors, and prohibition against false absolute date conversion.
 4. **Uncertainty & Negation Specification:**
@@ -27,21 +27,21 @@ Phase 4 establishes the core patient clinical information intelligence architect
 5. **Patient Information Provenance Specification:**
    - [`docs/capstone/patient_information_provenance.md`](patient_information_provenance.md): Traceability specification answering "Where did this patient fact come from?", handling character offsets without fabrication.
 6. **Modular Extraction Interface:**
-   - [`scripts/patient_extractor.py`](../../scripts/patient_extractor.py): Pluggable `BasePatientExtractor` and `RuleBasedResearchExtractor` defining an independent research extraction boundary without altering production matching.
+   - [`scripts/patient_extractor.py`](../../../scripts/patient_extractor.py): Pluggable `BasePatientExtractor` and `RuleBasedResearchExtractor` defining an independent research extraction boundary without altering production matching.
 7. **Deterministic Profile Validator:**
-   - [`scripts/validate_patient_profile.py`](../../scripts/validate_patient_profile.py): Programmatic and CLI validator enforcing referential integrity, unique fact IDs, character offset alignment, negation/value consistency, unit syntax, and demographic bounds.
+   - [`scripts/validate_patient_profile.py`](../../../scripts/validate_patient_profile.py): Programmatic and CLI validator enforcing referential integrity, unique fact IDs, character offset alignment, negation/value consistency, unit syntax, and demographic bounds.
 8. **Phase 4 Controlled Development Fixture:**
-   - [`data/fixtures/phase4/README.md`](../../data/fixtures/phase4/README.md)
-   - [`data/fixtures/phase4/patient_clinical_profile_fixture.json`](../../data/fixtures/phase4/patient_clinical_profile_fixture.json)
-   - [`data/fixtures/phase4/patient_extraction_contract.json`](../../data/fixtures/phase4/patient_extraction_contract.json)
-   - [`data/fixtures/phase4/build_fixture.py`](../../data/fixtures/phase4/build_fixture.py)
+   - [`data/fixtures/phase4/README.md`](../../../data/fixtures/phase4/README.md)
+   - [`data/fixtures/phase4/patient_clinical_profile_fixture.json`](../../../data/fixtures/phase4/patient_clinical_profile_fixture.json)
+   - [`data/fixtures/phase4/patient_extraction_contract.json`](../../../data/fixtures/phase4/patient_extraction_contract.json)
+   - [`data/fixtures/phase4/build_fixture.py`](../../../data/fixtures/phase4/build_fixture.py)
 9. **Automated Test Suite (31 New Tests):**
-   - [`tests/patient_information/test_patient_schema.py`](../../tests/patient_information/test_patient_schema.py) (6 tests)
-   - [`tests/patient_information/test_clinical_fact.py`](../../tests/patient_information/test_clinical_fact.py) (6 tests)
-   - [`tests/patient_information/test_temporal_representation.py`](../../tests/patient_information/test_temporal_representation.py) (5 tests)
-   - [`tests/patient_information/test_uncertainty_and_missing.py`](../../tests/patient_information/test_uncertainty_and_missing.py) (4 tests)
-   - [`tests/patient_information/test_patient_provenance.py`](../../tests/patient_information/test_patient_provenance.py) (4 tests)
-   - [`tests/patient_information/test_profile_validator.py`](../../tests/patient_information/test_profile_validator.py) (6 tests)
+   - [`tests/patient_information/test_patient_schema.py`](../../../tests/patient_information/test_patient_schema.py) (6 tests)
+   - [`tests/patient_information/test_clinical_fact.py`](../../../tests/patient_information/test_clinical_fact.py) (6 tests)
+   - [`tests/patient_information/test_temporal_representation.py`](../../../tests/patient_information/test_temporal_representation.py) (5 tests)
+   - [`tests/patient_information/test_uncertainty_and_missing.py`](../../../tests/patient_information/test_uncertainty_and_missing.py) (4 tests)
+   - [`tests/patient_information/test_patient_provenance.py`](../../../tests/patient_information/test_patient_provenance.py) (4 tests)
+   - [`tests/patient_information/test_profile_validator.py`](../../../tests/patient_information/test_profile_validator.py) (6 tests)
 10. **Evaluation Design & Metrics Specification:**
     - [`docs/capstone/patient_extraction_evaluation.md`](patient_extraction_evaluation.md): Formal design distinguishing structural validation from empirical evaluation (specifying fact F1, assertion F1, negation inversion error rate, temporality MAE, and uncertainty classification F1).
 11. **Error Taxonomy:**
@@ -122,7 +122,7 @@ classDiagram
 
 ## 3. Controlled Development Fixture Scenarios
 
-The Phase 4 development fixture ([`data/fixtures/phase4/patient_clinical_profile_fixture.json`](../../data/fixtures/phase4/patient_clinical_profile_fixture.json)) covers all 16 required clinical scenarios:
+The Phase 4 development fixture ([`data/fixtures/phase4/patient_clinical_profile_fixture.json`](../../../data/fixtures/phase4/patient_clinical_profile_fixture.json)) covers all 16 required clinical scenarios:
 
 1. **Positive Diagnosis:** Histologically confirmed non-small cell lung cancer adenocarcinoma (`FACT_001`).
 2. **Negated Diagnosis:** Active brain or leptomeningeal metastases explicitly ruled out on MRI (`FACT_002`).

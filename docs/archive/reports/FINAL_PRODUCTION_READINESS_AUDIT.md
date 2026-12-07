@@ -105,7 +105,7 @@ To eliminate ambiguity and prevent double-counting across nested test runners:
 
 ## 3. PHASE 2 — CLINICAL MATCHING EVALUATION
 
-Detailed findings are documented in [reports/CLINICAL_MATCHING_EVALUATION.md](CLINICAL_MATCHING_EVALUATION.md) and [research/MEDMATCH_RESEARCH_EVIDENCE.md](../research/MEDMATCH_RESEARCH_EVIDENCE.md).
+Detailed findings are documented in [reports/CLINICAL_MATCHING_EVALUATION.md](CLINICAL_MATCHING_EVALUATION.md) and [research/MEDMATCH_RESEARCH_EVIDENCE.md](../../../research/MEDMATCH_RESEARCH_EVIDENCE.md).
 
 ### 3.1 Expanded Oncology Benchmark (N = 30)
 Evaluated against 6 concurrent cancer trials across 3 distinct classes:
@@ -168,7 +168,7 @@ Detailed findings are documented in [reports/SECURITY_RISK_REGISTER.md](SECURITY
 
 ## 6. PHASE 5 — RESEARCH EVIDENCE SYNTHESIS
 
-Detailed research paper and mathematical formulations are documented in [research/MEDMATCH_RESEARCH_EVIDENCE.md](../research/MEDMATCH_RESEARCH_EVIDENCE.md).
+Detailed research paper and mathematical formulations are documented in [research/MEDMATCH_RESEARCH_EVIDENCE.md](../../../research/MEDMATCH_RESEARCH_EVIDENCE.md).
 
 The research document provides:
 1. Mathematical formulation of dense embedding vector search and cosine distance ranking over $d=384$ dimensional manifolds.
@@ -231,7 +231,7 @@ Inspected existing Kubernetes manifests:
 
 ## 9. DELIVERABLES INDEX
 1. [FINAL_PRODUCTION_READINESS_AUDIT.md](FINAL_PRODUCTION_READINESS_AUDIT.md) — This master audit report.
-2. [MEDMATCH_RESEARCH_EVIDENCE.md](../research/MEDMATCH_RESEARCH_EVIDENCE.md) — Comprehensive research paper and mathematical formulation.
+2. [MEDMATCH_RESEARCH_EVIDENCE.md](../../../research/MEDMATCH_RESEARCH_EVIDENCE.md) — Comprehensive research paper and mathematical formulation.
 3. [CLINICAL_MATCHING_EVALUATION.md](CLINICAL_MATCHING_EVALUATION.md) — Expanded 30-case clinical benchmark and confusion matrices.
 4. [SECURITY_RISK_REGISTER.md](SECURITY_RISK_REGISTER.md) — Security audit matrix and SEC-01 to SEC-06 risk register.
 5. [RELIABILITY_TEST_REPORT.md](RELIABILITY_TEST_REPORT.md) — Live staging fault injection and resilience report.

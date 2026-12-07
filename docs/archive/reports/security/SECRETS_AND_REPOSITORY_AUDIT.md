@@ -2,7 +2,7 @@
 
 **Date:** November 17, 2026
 **Auditor:** Automated DevSecOps Pipeline
-**Repository:** `c:/Developers/Sneha/Projects/MEDMATCH_V2`
+**Repository:** `<repo-root>`
 
 ---
 
@@ -18,7 +18,7 @@
 The complete Git commit history of the repository was audited using **Gitleaks v8.24.0** running against all 80 commits from the root commit to the latest HEAD (`21e46165a35220fec4167f46ac0bd2c3a5ee7542`):
 
 ```bash
-docker run --rm -v "C:\Developers\Sneha\Projects\MEDMATCH_V2:/repo" \
+docker run --rm -v "<repo-root>:/repo" \
   zricethezav/gitleaks:latest detect --source=/repo --config=/repo/.gitleaks.toml -v
 ```
 
@@ -42,7 +42,7 @@ The scan identified 5 historical matches, which were subjected to rigorous manua
    - *Verification:* String replacement method call used to strip standard PEM footer tags from key files. Not an actual key.
 
 ### 1.3 Gitleaks Allowlist & Result
-All 5 items are legitimate false positives. They were codified into [.gitleaks.toml](../../.gitleaks.toml).
+All 5 items are legitimate false positives. They were codified into [.gitleaks.toml](../../../../.gitleaks.toml).
 - **Commits Scanned:** 80 commits (~8.77 MB).
 - **Actual Leaks Detected:** **0**.
 - **Exit Code:** `0`.

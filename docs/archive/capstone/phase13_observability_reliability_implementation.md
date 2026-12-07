@@ -18,26 +18,26 @@ All database migrations, clinical matching rules, eligibility reasoning, retriev
 ## 2. Files Modified and Created
 
 ### Source & Configuration Files Modified
-- [`services/ai-service/app/config/llm.py`](../../services/ai-service/app/config/llm.py): Configures client-level `HttpOptions(timeout=settings.LLM_TIMEOUT_SECONDS * 1000)` on the Google GenAI client.
-- [`services/ai-service/app/services/llm_service.py`](../../services/ai-service/app/services/llm_service.py): Applies request-level `HttpOptions(timeout=settings.LLM_TIMEOUT_SECONDS * 1000)` to `GenerateContentConfig` in `_generate_raw_json`.
-- [`services/ai-service/app/api/routes/health.py`](../../services/ai-service/app/api/routes/health.py): Replaces `.readiness_check.tmp` file write/unlink with `os.access(upload_dir, os.W_OK)`.
-- [`services/ai-service/app/middleware/request_id.py`](../../services/ai-service/app/middleware/request_id.py): Implements `contextvars`-backed request ID storage, preservation of valid incoming `X-Request-ID` headers, automatic reset in `finally:`, and `RequestIDLogFilter`.
-- [`services/ai-service/app/middleware/request_logging.py`](../../services/ai-service/app/middleware/request_logging.py): References `get_current_request_id()`.
-- [`services/ai-service/app/main.py`](../../services/ai-service/app/main.py): Configures root logging handler with `RequestIDLogFilter` and `[%(request_id)s]` log format.
-- [`services/auth-service/pom.xml`](../../services/auth-service/pom.xml): Adds `io.micrometer:micrometer-registry-prometheus` dependency.
-- [`services/auth-service/src/main/resources/application.yml`](../../services/auth-service/src/main/resources/application.yml): Enables Spring Boot Actuator probe endpoints (`management.endpoint.health.probes.enabled: true`).
-- [`services/auth-service/src/main/resources/application-production.yml`](../../services/auth-service/src/main/resources/application-production.yml): Enables Spring Boot Actuator probe endpoints in production profile.
-- [`infra/kubernetes/auth-service/deployment.yaml`](../../infra/kubernetes/auth-service/deployment.yaml): Configures `livenessProbe` to `/actuator/health/liveness` and `readinessProbe` to `/actuator/health/readiness`.
-- [`infra/kubernetes/worker/deployment.yaml`](../../infra/kubernetes/worker/deployment.yaml): Replaces `celery inspect ping` with `/bin/sh -c "kill -0 1"` liveness probe and removes redundant readiness probe.
-- [`infra/monitoring/prometheus/prometheus.yaml`](../../infra/monitoring/prometheus/prometheus.yaml): Configures scraping for `ai-service` (`/metrics`) and `auth-service` (`/actuator/prometheus`).
-- [`infra/monitoring/prometheus/alerts.yaml`](../../infra/monitoring/prometheus/alerts.yaml): Defines alert rules for `ServiceDown`, `HighHttp5xxRate`, and `HighMatchFailureRate`.
-- [`infra/monitoring/alertmanager/alertmanager.yaml`](../../infra/monitoring/alertmanager/alertmanager.yaml): Defines routing and default notification receiver configuration.
+- [`services/ai-service/app/config/llm.py`](../../../services/ai-service/app/config/llm.py): Configures client-level `HttpOptions(timeout=settings.LLM_TIMEOUT_SECONDS * 1000)` on the Google GenAI client.
+- [`services/ai-service/app/services/llm_service.py`](../../../services/ai-service/app/services/llm_service.py): Applies request-level `HttpOptions(timeout=settings.LLM_TIMEOUT_SECONDS * 1000)` to `GenerateContentConfig` in `_generate_raw_json`.
+- [`services/ai-service/app/api/routes/health.py`](../../../services/ai-service/app/api/routes/health.py): Replaces `.readiness_check.tmp` file write/unlink with `os.access(upload_dir, os.W_OK)`.
+- [`services/ai-service/app/middleware/request_id.py`](../../../services/ai-service/app/middleware/request_id.py): Implements `contextvars`-backed request ID storage, preservation of valid incoming `X-Request-ID` headers, automatic reset in `finally:`, and `RequestIDLogFilter`.
+- [`services/ai-service/app/middleware/request_logging.py`](../../../services/ai-service/app/middleware/request_logging.py): References `get_current_request_id()`.
+- [`services/ai-service/app/main.py`](../../../services/ai-service/app/main.py): Configures root logging handler with `RequestIDLogFilter` and `[%(request_id)s]` log format.
+- [`services/auth-service/pom.xml`](../../../services/auth-service/pom.xml): Adds `io.micrometer:micrometer-registry-prometheus` dependency.
+- [`services/auth-service/src/main/resources/application.yml`](../../../services/auth-service/src/main/resources/application.yml): Enables Spring Boot Actuator probe endpoints (`management.endpoint.health.probes.enabled: true`).
+- [`services/auth-service/src/main/resources/application-production.yml`](../../../services/auth-service/src/main/resources/application-production.yml): Enables Spring Boot Actuator probe endpoints in production profile.
+- [`infra/kubernetes/auth-service/deployment.yaml`](../../../infra/kubernetes/auth-service/deployment.yaml): Configures `livenessProbe` to `/actuator/health/liveness` and `readinessProbe` to `/actuator/health/readiness`.
+- [`infra/kubernetes/worker/deployment.yaml`](../../../infra/kubernetes/worker/deployment.yaml): Replaces `celery inspect ping` with `/bin/sh -c "kill -0 1"` liveness probe and removes redundant readiness probe.
+- [`infra/monitoring/prometheus/prometheus.yaml`](../../../infra/monitoring/prometheus/prometheus.yaml): Configures scraping for `ai-service` (`/metrics`) and `auth-service` (`/actuator/prometheus`).
+- [`infra/monitoring/prometheus/alerts.yaml`](../../../infra/monitoring/prometheus/alerts.yaml): Defines alert rules for `ServiceDown`, `HighHttp5xxRate`, and `HighMatchFailureRate`.
+- [`infra/monitoring/alertmanager/alertmanager.yaml`](../../../infra/monitoring/alertmanager/alertmanager.yaml): Defines routing and default notification receiver configuration.
 
 ### Tests Created
-- [`services/ai-service/tests/test_llm_timeout.py`](../../services/ai-service/tests/test_llm_timeout.py): 3 unit tests verifying timeout propagation to client and request config, configuration respect, and retry integration.
-- [`services/ai-service/tests/test_health_readiness.py`](../../services/ai-service/tests/test_health_readiness.py): 2 unit tests verifying that readiness succeeds without creating temporary files on the upload filesystem.
-- [`services/ai-service/tests/test_request_id_propagation.py`](../../services/ai-service/tests/test_request_id_propagation.py): 7 unit tests verifying incoming ID preservation, UUID generation, context cleanup, unhandled exception reset, log enrichment, and concurrent isolation.
-- [`services/auth-service/src/test/java/com/medmatch/auth/controller/ActuatorEndpointsTest.java`](../../services/auth-service/src/test/java/com/medmatch/auth/controller/ActuatorEndpointsTest.java): 4 unit tests verifying `/actuator/prometheus`, `/actuator/health/liveness`, `/actuator/health/readiness`, and protection of sensitive actuator endpoints.
+- [`services/ai-service/tests/test_llm_timeout.py`](../../../services/ai-service/tests/test_llm_timeout.py): 3 unit tests verifying timeout propagation to client and request config, configuration respect, and retry integration.
+- [`services/ai-service/tests/test_health_readiness.py`](../../../services/ai-service/tests/test_health_readiness.py): 2 unit tests verifying that readiness succeeds without creating temporary files on the upload filesystem.
+- [`services/ai-service/tests/test_request_id_propagation.py`](../../../services/ai-service/tests/test_request_id_propagation.py): 7 unit tests verifying incoming ID preservation, UUID generation, context cleanup, unhandled exception reset, log enrichment, and concurrent isolation.
+- [`services/auth-service/src/test/java/com/medmatch/auth/controller/ActuatorEndpointsTest.java`](../../../services/auth-service/src/test/java/com/medmatch/auth/controller/ActuatorEndpointsTest.java): 4 unit tests verifying `/actuator/prometheus`, `/actuator/health/liveness`, `/actuator/health/readiness`, and protection of sensitive actuator endpoints.
 
 ---
 

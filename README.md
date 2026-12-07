@@ -81,4 +81,4 @@ The command uses the services declared in [`docker-compose.yml`](docker-compose.
 - Evaluation dashboard for retrieval and eligibility artifacts.
 - Docker Compose development stack.
 
-More detail: [retrieval design](docs/RETRIEVAL_DESIGN.md), [evaluation methodology and outputs](evaluation/README.md), and the [demo script](docs/DEMO.md).
+More detail: [retrieval design](docs/RETRIEVAL_DESIGN.md), [evaluation methodology and outputs](evaluation/README.md), [testing policy](docs/TESTING_POLICY.md), [security policy](SECURITY.md), [licensing and third-party notices](docs/LICENSING_AND_NOTICES.md), [demo script](docs/DEMO.md), and [historical documentation archive](docs/archive/README.md).

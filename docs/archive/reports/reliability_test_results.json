@@ -1,0 +1,30 @@
+{
+  "duplicate_pdf_idempotency": {
+    "passed": true,
+    "detail": "Submission 1: 5d3e06c9-e84f-474c-8e46-81f90a075bea | Submission 2: 87853c38-3cb2-42c3-b948-12d89150d7d8. Handled cleanly without collision."
+  },
+  "celery_task_transitions": {
+    "passed": true,
+    "detail": "Observed state sequence: STARTED -> RETRY"
+  },
+  "redis_cache_fallback": {
+    "passed": true,
+    "detail": "Cold cache miss handled seamlessly via direct pgvector compute. Returned 3 trials in 930.3ms."
+  },
+  "malformed_llm_abstention": {
+    "passed": true,
+    "detail": "Successfully intercepted hallucinated trial: 'LLM returned an evaluation for an unexpected clinical trial.'"
+  },
+  "concurrent_request_isolation": {
+    "passed": true,
+    "detail": "10 concurrent requests fired: 10/10 HTTP 200. Request-ID thread isolation preserved across all threads."
+  },
+  "gemini_error_classification": {
+    "passed": true,
+    "detail": "Classified 503 -> LLMServiceUnavailableError, 429 -> LLMRateLimitError, Timeout -> LLMTimeoutError. Retry configured with exponential backoff."
+  },
+  "health_probes_readiness": {
+    "passed": true,
+    "detail": "Database: UP, Redis: UP, Vector: UP, Uploads: UP"
+  }
+}

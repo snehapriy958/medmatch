@@ -41,7 +41,7 @@ In the current production platform (`services/ai-service/app/services/matching_s
 
 ## 3. Canonical Research Model & Schemas
 
-Defined in [`scripts/eligibility_schema.py`](../../scripts/eligibility_schema.py):
+Defined in [`scripts/eligibility_schema.py`](../../../scripts/eligibility_schema.py):
 
 ### 3.1 3-Valued Truth States (`CriterionEvaluationStatus`)
 - **`PASS`**: Clinical evidence definitively satisfies the criterion.
@@ -66,7 +66,7 @@ Enforced by [`docs/capstone/eligibility_evidence_policy.md`](eligibility_evidenc
 
 ## 5. Negation, Assertion & Uncertainty Semantics
 
-Implemented in [`scripts/eligibility_reasoner.py`](../../scripts/eligibility_reasoner.py):
+Implemented in [`scripts/eligibility_reasoner.py`](../../../scripts/eligibility_reasoner.py):
 - Evaluates clinical assertion states from Phase 4 facts (`PRESENT`, `ABSENT`, `POSSIBLE`).
 - **Inclusion Criteria:**
   - `PRESENT` $\to$ `PASS` (Supported requirement)
@@ -109,7 +109,7 @@ Implemented in [`scripts/eligibility_reasoner.py`](../../scripts/eligibility_rea
 
 ## 8. Deterministic Trial-Level Aggregation
 
-Implemented in [`scripts/eligibility_aggregator.py`](../../scripts/eligibility_aggregator.py):
+Implemented in [`scripts/eligibility_aggregator.py`](../../../scripts/eligibility_aggregator.py):
 The LLM is completely excluded from determining final trial-level eligibility. Aggregation is executed via pure, side-effect-free code:
 
 $$\text{TrialStatus} = \begin{cases} 

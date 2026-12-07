@@ -2,7 +2,7 @@
 
 **Date:** November 18, 2026
 **Auditor:** Automated DevSecOps Pipeline & Antigravity Agent
-**Repository:** `C:/Developers/Sneha/Projects/MEDMATCH_V2`
+**Repository:** `<repo-root>`
 **Working Branch:** `main` (commit `21e46165a35220fec4167f46ac0bd2c3a5ee7542`)
 **Final Status:** **PASS WITH ACCEPTED RISKS**
 
@@ -140,7 +140,7 @@ TRIVY CONTAINER IMAGE VULNERABILITY AUDIT REPORT
 ## 5. Live System Health & End-to-End Functional Verification (Gates 7 & 8)
 
 ### 5.1 Docker Compose Services
-All six containers within [docker-compose.yaml](../../docker-compose.yml) are running and healthy:
+All six containers within [docker-compose.yaml](../../../../docker-compose.yml) are running and healthy:
 - `medmatch-postgres`: PostgreSQL 17 + pgvector (Up, healthy)
 - `medmatch-redis`: Redis 8-alpine (Up, healthy)
 - `medmatch-auth`: Spring Boot 4.1.0 + Eclipse Temurin 21 (Up, healthy)

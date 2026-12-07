@@ -11,8 +11,8 @@
 
 This report establishes the engineering design and pre-implementation verification for Phase 13.4 Storage & Volume Permissions remediation. It isolates two distinct issues discovered during the Phase 13.4 Storage Audit:
 
-1. **CONT-08 (Security Vulnerability):** In [infra/kubernetes/worker/deployment.yaml](../../infra/kubernetes/worker/deployment.yaml), the `init-uploads` initContainer runs as root (`runAsUser: 0`) using unpinned `busybox` and executes `chmod 777 /app/uploads`. Furthermore, `init-uploads` is omitted from `ai-service/deployment.yaml`, leaving `ai-service`'s readiness probe vulnerable to permission failures on fresh volumes.
-2. **ARCH-08 (Architectural Limitation):** [infra/kubernetes/storage/uploads-pvc.yaml](../../infra/kubernetes/storage/uploads-pvc.yaml) configures `medmatch-uploads-pvc` with `accessModes: [ReadWriteOnce]` (RWO). Both `ai-service` and `worker` Deployments mount `/app/uploads` with read/write requirements, and [infra/kubernetes/hpa.yaml](../../infra/kubernetes/hpa.yaml) autoscales `worker` up to 3 replicas. On multi-node cloud clusters using block storage, scheduling pods across different nodes causes `Multi-Attach error`.
+1. **CONT-08 (Security Vulnerability):** In [infra/kubernetes/worker/deployment.yaml](../../../infra/kubernetes/worker/deployment.yaml), the `init-uploads` initContainer runs as root (`runAsUser: 0`) using unpinned `busybox` and executes `chmod 777 /app/uploads`. Furthermore, `init-uploads` is omitted from `ai-service/deployment.yaml`, leaving `ai-service`'s readiness probe vulnerable to permission failures on fresh volumes.
+2. **ARCH-08 (Architectural Limitation):** [infra/kubernetes/storage/uploads-pvc.yaml](../../../infra/kubernetes/storage/uploads-pvc.yaml) configures `medmatch-uploads-pvc` with `accessModes: [ReadWriteOnce]` (RWO). Both `ai-service` and `worker` Deployments mount `/app/uploads` with read/write requirements, and [infra/kubernetes/hpa.yaml](../../../infra/kubernetes/hpa.yaml) autoscales `worker` up to 3 replicas. On multi-node cloud clusters using block storage, scheduling pods across different nodes causes `Multi-Attach error`.
 
 This document evaluates the current Kubernetes target, verifies StorageClass capabilities, audits the HPA/scheduler interaction, rigorously compares three concrete storage architectures, verifies `fsGroup` behavior, and establishes the safe remediation scope for Phase 13.4.
 
@@ -24,9 +24,9 @@ Based strictly on repository evidence, the current Kubernetes target was determi
 
 | Evidence Source | Exact Repository Finding | Deployment Target Implication |
 |:---|:---|:---|
-| [infra/kubernetes/storage/storage-class.yaml](../../infra/kubernetes/storage/storage-class.yaml#L12-L36) | `provisioner: rancher.io/local-path # LOCAL/DEV ONLY`<br>Header comment: *"`provisioner: rancher.io/local-path` is the provisioner bundled with Rancher Desktop, k3s, and (as an addon) kind - it works out of the box ONLY on those local/dev cluster types. It does NOT exist on a real cloud cluster (EKS, GKE, AKS)..."* | Local/dev Kubernetes clusters (Rancher Desktop, k3s, kind). |
-| [docs/runbooks/production-deployment.md](../runbooks/production-deployment.md#L281-L290) | Section 8: *"`infra/kubernetes/storage/storage-class.yaml` currently uses `provisioner: rancher.io/local-path` - this only works on local/dev clusters (Rancher Desktop, k3s, kind). It is **not** cloud-ready as committed. Before deploying to a real cloud cluster, edit that file's `provisioner:` to match your actual cluster..."* | Manifests are intentionally configured for local development; cloud storage provisioners are documented as external requirements. |
-| [infra/scripts/deploy.sh](../../infra/scripts/deploy.sh) | Enforces procedural ordering for Flyway/Alembic Jobs and applies rendered Kustomize manifests via `kubectl`. Contains no cloud-provider specific CLI commands. | Generic `kubectl` environment. |
+| [infra/kubernetes/storage/storage-class.yaml](../../../infra/kubernetes/storage/storage-class.yaml#L12-L36) | `provisioner: rancher.io/local-path # LOCAL/DEV ONLY`<br>Header comment: *"`provisioner: rancher.io/local-path` is the provisioner bundled with Rancher Desktop, k3s, and (as an addon) kind - it works out of the box ONLY on those local/dev cluster types. It does NOT exist on a real cloud cluster (EKS, GKE, AKS)..."* | Local/dev Kubernetes clusters (Rancher Desktop, k3s, kind). |
+| [docs/runbooks/production-deployment.md](../../runbooks/production-deployment.md#L281-L290) | Section 8: *"`infra/kubernetes/storage/storage-class.yaml` currently uses `provisioner: rancher.io/local-path` - this only works on local/dev clusters (Rancher Desktop, k3s, kind). It is **not** cloud-ready as committed. Before deploying to a real cloud cluster, edit that file's `provisioner:` to match your actual cluster..."* | Manifests are intentionally configured for local development; cloud storage provisioners are documented as external requirements. |
+| [infra/scripts/deploy.sh](../../../infra/scripts/deploy.sh) | Enforces procedural ordering for Flyway/Alembic Jobs and applies rendered Kustomize manifests via `kubectl`. Contains no cloud-provider specific CLI commands. | Generic `kubectl` environment. |
 
 **Conclusion:** The repository's committed Kubernetes storage configuration explicitly targets **local development clusters** (Rancher Desktop, k3s, kind). Cloud Kubernetes deployment targets (AWS EKS, GCP GKE, Azure AKS) are acknowledged as future deployment environments requiring manual or pipeline-driven provisioner substitution.
 
@@ -34,7 +34,7 @@ Based strictly on repository evidence, the current Kubernetes target was determi
 
 ## 3. StorageClass & RWX Capability Verification
 
-Inspection of [infra/kubernetes/storage/storage-class.yaml](../../infra/kubernetes/storage/storage-class.yaml) and [infra/kubernetes/storage/uploads-pvc.yaml](../../infra/kubernetes/storage/uploads-pvc.yaml):
+Inspection of [infra/kubernetes/storage/storage-class.yaml](../../../infra/kubernetes/storage/storage-class.yaml) and [infra/kubernetes/storage/uploads-pvc.yaml](../../../infra/kubernetes/storage/uploads-pvc.yaml):
 
 1. **Intended Environment:** `medmatch-storage` is explicitly intended only for local development.
 2. **RWX Support in `rancher.io/local-path`:** Local Path Provisioner provisions hostPath directories on a single node. It lacks distributed network filesystem synchronization across multiple physical/virtual nodes.
@@ -47,7 +47,7 @@ Inspection of [infra/kubernetes/storage/storage-class.yaml](../../infra/kubernet
 
 ## 4. Worker HPA & Shared PVC Scheduler Interaction
 
-Inspection of [infra/kubernetes/hpa.yaml](../../infra/kubernetes/hpa.yaml), [infra/kubernetes/worker/deployment.yaml](../../infra/kubernetes/worker/deployment.yaml), and [infra/kubernetes/ai-service/deployment.yaml](../../infra/kubernetes/ai-service/deployment.yaml):
+Inspection of [infra/kubernetes/hpa.yaml](../../../infra/kubernetes/hpa.yaml), [infra/kubernetes/worker/deployment.yaml](../../../infra/kubernetes/worker/deployment.yaml), and [infra/kubernetes/ai-service/deployment.yaml](../../../infra/kubernetes/ai-service/deployment.yaml):
 
 - **Worker Replicas:** `minReplicas: 1`, `maxReplicas: 3` (triggered by CPU > 80% or Memory > 150%).
 - **AI Service Replicas:** `replicas: 1`.
@@ -197,4 +197,4 @@ Based on repository evidence, the two options were evaluated:
 
 The design findings and machine-readable summaries are recorded in:
 - [docs/capstone/phase13_storage_remediation_design.md](phase13_storage_remediation_design.md)
-- [results/phase13/storage_remediation_design_summary.json](../../results/phase13/storage_remediation_design_summary.json)
+- [results/phase13/storage_remediation_design_summary.json](../../../results/phase13/storage_remediation_design_summary.json)

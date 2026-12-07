@@ -19,26 +19,26 @@ Phase 3 established the core clinical trial document intelligence architecture r
 1. **Pipeline Audit Documentation:**
    - [`docs/capstone/phase3_document_pipeline_audit.md`](phase3_document_pipeline_audit.md): Complete audit of existing PDF ingestion, Gemini extraction, Celery tasks, text cleaner, database persistence, and gap analysis.
 2. **Canonical Document Intelligence Schemas:**
-   - [`scripts/document_schema.py`](../../scripts/document_schema.py): Pydantic v2 schemas defining `TrialDocument`, `TrialSection`, `TrialCriterion`, `CriterionProvenance`, `AtomicConstraint`, `SectionType`, `CriterionDomain`, `CriterionOperator`, `LogicalRelation`, and `DocumentExtractionContract`.
+   - [`scripts/document_schema.py`](../../../scripts/document_schema.py): Pydantic v2 schemas defining `TrialDocument`, `TrialSection`, `TrialCriterion`, `CriterionProvenance`, `AtomicConstraint`, `SectionType`, `CriterionDomain`, `CriterionOperator`, `LogicalRelation`, and `DocumentExtractionContract`.
 3. **Atomic Criterion Representation Specification:**
    - [`docs/capstone/criterion_representation_specification.md`](criterion_representation_specification.md): Formal definition of clinical atomicity, multi-intent decomposition rules, compound relations, and strict safety criteria where automatic decomposition is blocked.
 4. **Deterministic Section Normalizer & Classifier:**
-   - [`scripts/section_normalizer.py`](../../scripts/section_normalizer.py): Regex-driven taxonomic section classifier and raw eligibility narrative segmenter with offset preservation.
+   - [`scripts/section_normalizer.py`](../../../scripts/section_normalizer.py): Regex-driven taxonomic section classifier and raw eligibility narrative segmenter with offset preservation.
 5. **Document Provenance Specification:**
    - [`docs/capstone/document_provenance_specification.md`](document_provenance_specification.md): Traceability specification establishing how MedMatch answers "Where exactly did this criterion come from?", handling multi-page protocols and unlocatable OCR offsets without fabrication.
 6. **Deterministic Extraction Validator:**
-   - [`scripts/validate_document_extraction.py`](../../scripts/validate_document_extraction.py): Programmatic and CLI validator checking for duplicate IDs, missing IDs, orphan sections, invalid character offsets, polarity mismatches, unsupported operators, and invalid ranges.
+   - [`scripts/validate_document_extraction.py`](../../../scripts/validate_document_extraction.py): Programmatic and CLI validator checking for duplicate IDs, missing IDs, orphan sections, invalid character offsets, polarity mismatches, unsupported operators, and invalid ranges.
 7. **Phase 3 Controlled Development Fixture:**
-   - [`data/fixtures/phase3/README.md`](../../data/fixtures/phase3/README.md)
-   - [`data/fixtures/phase3/trial_document_fixture.json`](../../data/fixtures/phase3/trial_document_fixture.json)
-   - [`data/fixtures/phase3/document_extraction_contract.json`](../../data/fixtures/phase3/document_extraction_contract.json)
-   - [`data/fixtures/phase3/build_fixture.py`](../../data/fixtures/phase3/build_fixture.py)
+   - [`data/fixtures/phase3/README.md`](../../../data/fixtures/phase3/README.md)
+   - [`data/fixtures/phase3/trial_document_fixture.json`](../../../data/fixtures/phase3/trial_document_fixture.json)
+   - [`data/fixtures/phase3/document_extraction_contract.json`](../../../data/fixtures/phase3/document_extraction_contract.json)
+   - [`data/fixtures/phase3/build_fixture.py`](../../../data/fixtures/phase3/build_fixture.py)
 8. **Automated Test Suite (45 New Tests):**
-   - [`tests/document_intelligence/test_document_schema.py`](../../tests/document_intelligence/test_document_schema.py)
-   - [`tests/document_intelligence/test_section_normalization.py`](../../tests/document_intelligence/test_section_normalization.py)
-   - [`tests/document_intelligence/test_atomic_criterion.py`](../../tests/document_intelligence/test_atomic_criterion.py)
-   - [`tests/document_intelligence/test_provenance.py`](../../tests/document_intelligence/test_provenance.py)
-   - [`tests/document_intelligence/test_extraction_validator.py`](../../tests/document_intelligence/test_extraction_validator.py)
+   - [`tests/document_intelligence/test_document_schema.py`](../../../tests/document_intelligence/test_document_schema.py)
+   - [`tests/document_intelligence/test_section_normalization.py`](../../../tests/document_intelligence/test_section_normalization.py)
+   - [`tests/document_intelligence/test_atomic_criterion.py`](../../../tests/document_intelligence/test_atomic_criterion.py)
+   - [`tests/document_intelligence/test_provenance.py`](../../../tests/document_intelligence/test_provenance.py)
+   - [`tests/document_intelligence/test_extraction_validator.py`](../../../tests/document_intelligence/test_extraction_validator.py)
 9. **Evaluation Design & Metrics Specification:**
    - [`docs/capstone/document_extraction_evaluation.md`](document_extraction_evaluation.md): Formal design distinguishing implemented validation from future empirical evaluation, specifying section F1, criterion F1, atomicity accuracy, and span overlap metrics.
 10. **Error Taxonomy:**
@@ -129,7 +129,7 @@ classDiagram
 
 ## 4. Controlled Development Fixture Scenarios
 
-The Phase 3 development fixture ([`data/fixtures/phase3/trial_document_fixture.json`](../../data/fixtures/phase3/trial_document_fixture.json)) covers 10 canonical document extraction patterns:
+The Phase 3 development fixture ([`data/fixtures/phase3/trial_document_fixture.json`](../../../data/fixtures/phase3/trial_document_fixture.json)) covers 10 canonical document extraction patterns:
 
 1. **Normal Inclusion Criterion:** Histologically confirmed Stage IV non-small cell lung cancer (`NCT02484404_INC_001`).
 2. **Normal Exclusion Criterion:** Untreated or symptomatic central nervous system metastases (`NCT02484404_EXC_001`).

@@ -51,14 +51,14 @@ An audit of the repository filesystem confirms the following status across all c
 
 ### Why the Development Fixture Cannot Support Research Claims:
 1. **Sample Size ($n=6$):** Six synthetic patient encounters across one protocol provide no statistical power.
-2. **Rule-Based Synthesis:** Records were generated deterministically by [`scripts/data_generation/generate_synthetic_patients.py`](../../scripts/data_generation/generate_synthetic_patients.py) to exercise automated test suites and validators.
+2. **Rule-Based Synthesis:** Records were generated deterministically by [`scripts/data_generation/generate_synthetic_patients.py`](../../../scripts/data_generation/generate_synthetic_patients.py) to exercise automated test suites and validators.
 3. **No Generalizability:** The labels test pipeline invariants, not real-world clinical heterogeneity.
 
 ---
 
 ## 3. Dataset Validation Results
 
-The extended dataset validator ([`scripts/dataset_validator_extended.py`](../../scripts/dataset_validator_extended.py)) verified the complete local dataset and exported [`results/phase11/dataset_validation.json`](../../results/phase11/dataset_validation.json):
+The extended dataset validator ([`scripts/dataset_validator_extended.py`](../../../scripts/dataset_validator_extended.py)) verified the complete local dataset and exported [`results/phase11/dataset_validation.json`](../../../results/phase11/dataset_validation.json):
 
 - **Total Patients:** $6$ (`SYN_P001` through `SYN_P006`)
 - **Total Trials:** $1$ (`NCT02484404`, NSCLC Phase 3 protocol)
@@ -77,15 +77,15 @@ The extended dataset validator ([`scripts/dataset_validator_extended.py`](../../
 
 ## 4. Controlled Experiments Executed (E0–E4)
 
-All five canonical experimental configurations were executed by [`scripts/experiment_runner.py`](../../scripts/experiment_runner.py):
+All five canonical experimental configurations were executed by [`scripts/experiment_runner.py`](../../../scripts/experiment_runner.py):
 
 | Experiment ID | Architecture / Pipeline | Patient Representation | Retrieval Strategy | Reasoning Engine | Output Artifact |
 |:---|:---|:---|:---|:---|:---|
-| **E0_BASELINE** | Raw note $\rightarrow$ Dense retrieval $\rightarrow$ Monolithic prompt reasoning | Raw clinical note | Dense bi-encoder | PromptBuilder + Baseline Prompt Reasoner | [`results/phase11/e0_baseline.json`](../../results/phase11/e0_baseline.json) |
-| **E1_STRUCTURED** | Structured profile $\rightarrow$ Dense retrieval $\rightarrow$ Non-RAG reasoning | `PatientClinicalProfile` | Dense bi-encoder | Non-RAG structured reasoner | [`results/phase11/e1_structured_profile.json`](../../results/phase11/e1_structured_profile.json) |
-| **E2_DENSE_RAG** | Structured profile $\rightarrow$ DenseRetriever $\rightarrow$ Grounded reasoning | `PatientClinicalProfile` | Phase 5 Dense | RAG-grounded reasoner | [`results/phase11/e2_dense_rag.json`](../../results/phase11/e2_dense_rag.json) |
-| **E3_HYBRID_RAG** | Structured profile $\rightarrow$ HybridRRFRetriever $\rightarrow$ Grounded reasoning | `PatientClinicalProfile` | Phase 5 Hybrid RRF | RAG-grounded reasoner | [`results/phase11/e3_hybrid_rag.json`](../../results/phase11/e3_hybrid_rag.json) |
-| **E4_RERANKED** | Structured profile $\rightarrow$ RerankingRetriever $\rightarrow$ Grounded reasoning | `PatientClinicalProfile` | Phase 5 Reranking | RAG-grounded reasoner | [`results/phase11/e4_reranked_rag.json`](../../results/phase11/e4_reranked_rag.json) |
+| **E0_BASELINE** | Raw note $\rightarrow$ Dense retrieval $\rightarrow$ Monolithic prompt reasoning | Raw clinical note | Dense bi-encoder | PromptBuilder + Baseline Prompt Reasoner | [`results/phase11/e0_baseline.json`](../../../results/phase11/e0_baseline.json) |
+| **E1_STRUCTURED** | Structured profile $\rightarrow$ Dense retrieval $\rightarrow$ Non-RAG reasoning | `PatientClinicalProfile` | Dense bi-encoder | Non-RAG structured reasoner | [`results/phase11/e1_structured_profile.json`](../../../results/phase11/e1_structured_profile.json) |
+| **E2_DENSE_RAG** | Structured profile $\rightarrow$ DenseRetriever $\rightarrow$ Grounded reasoning | `PatientClinicalProfile` | Phase 5 Dense | RAG-grounded reasoner | [`results/phase11/e2_dense_rag.json`](../../../results/phase11/e2_dense_rag.json) |
+| **E3_HYBRID_RAG** | Structured profile $\rightarrow$ HybridRRFRetriever $\rightarrow$ Grounded reasoning | `PatientClinicalProfile` | Phase 5 Hybrid RRF | RAG-grounded reasoner | [`results/phase11/e3_hybrid_rag.json`](../../../results/phase11/e3_hybrid_rag.json) |
+| **E4_RERANKED** | Structured profile $\rightarrow$ RerankingRetriever $\rightarrow$ Grounded reasoning | `PatientClinicalProfile` | Phase 5 Reranking | RAG-grounded reasoner | [`results/phase11/e4_reranked_rag.json`](../../../results/phase11/e4_reranked_rag.json) |
 
 ### Baseline Reproduction & Scope Specification (E0):
 E0 faithfully reproduces the production baseline's input representation, dense retrieval architecture, prompt structure, and reasoning boundary, using a deterministic offline research surrogate rather than invoking Gemini 2.5 Flash.
@@ -96,7 +96,7 @@ E0 faithfully reproduces the production baseline's input representation, dense r
 - **Therefore E0 results must not be interpreted as measurements of Gemini model behavior itself:** Rather, they measure the mathematical and architectural properties of unstructured raw-note prompt matching under identical test inputs.
 
 ### Anti-Leakage & Controlled Variable Compliance:
-- Non-RAG pipelines (E0, E1) actively enforced [`assert_no_retrieval_leakage()`](../../scripts/nonrag_experiment.py#L52), confirming zero retrieval scores, ranks, or passages leaked into non-augmented conditions.
+- Non-RAG pipelines (E0, E1) actively enforced [`assert_no_retrieval_leakage()`](../../../scripts/nonrag_experiment.py#L52), confirming zero retrieval scores, ranks, or passages leaked into non-augmented conditions.
 - Ground-truth trial decisions and criterion labels were strictly isolated from all reasoners.
 - Random seed was locked at $42$.
 
@@ -104,7 +104,7 @@ E0 faithfully reproduces the production baseline's input representation, dense r
 
 ## 5. Controlled Ablation Results (A1–A5)
 
-The five ablations were evaluated by [`scripts/ablation_runner.py`](../../scripts/ablation_runner.py) and serialized to [`results/phase11/ablation_results.json`](../../results/phase11/ablation_results.json):
+The five ablations were evaluated by [`scripts/ablation_runner.py`](../../../scripts/ablation_runner.py) and serialized to [`results/phase11/ablation_results.json`](../../../results/phase11/ablation_results.json):
 
 ```text
 +-------------------------------------------------------------------------------------------------------------------------+
@@ -125,7 +125,7 @@ The five ablations were evaluated by [`scripts/ablation_runner.py`](../../script
 
 ## 6. Deterministic Error Analysis
 
-Detailed in [`docs/capstone/phase11_error_analysis.md`](phase11_error_analysis.md) and serialized to [`results/phase11/error_analysis.json`](../../results/phase11/error_analysis.json):
+Detailed in [`docs/capstone/phase11_error_analysis.md`](phase11_error_analysis.md) and serialized to [`results/phase11/error_analysis.json`](../../../results/phase11/error_analysis.json):
 
 Across all experiments on the 6-patient fixture:
 1. **Uncertainty Routing Omissions ($n=2$):** Patient `SYN_P003` (missing EGFR assay) and `SYN_P004` (conflicting biopsy results) were categorized as `E-U1: UNCERTAINTY_ROUTING_ERROR` because missing clinical information was not escalated to `NEEDS_REVIEW`.
@@ -137,7 +137,7 @@ Across all experiments on the 6-patient fixture:
 
 ## 7. Statistical Analysis & Sample Size Safeguards
 
-Evaluated by [`scripts/statistical_analyzer.py`](../../scripts/statistical_analyzer.py) and serialized to [`results/phase11/statistical_analysis.json`](../../results/phase11/statistical_analysis.json):
+Evaluated by [`scripts/statistical_analyzer.py`](../../../scripts/statistical_analyzer.py) and serialized to [`results/phase11/statistical_analysis.json`](../../../results/phase11/statistical_analysis.json):
 
 > [!WARNING]
 > **STATISTICAL INFERENCE WITHHELD:**  
@@ -156,7 +156,7 @@ Consequently:
 
 All test suites were executed deterministically:
 
-1. **Phase 11 Evaluation Suite ([`tests/evaluation/`](../../tests/evaluation)):**
+1. **Phase 11 Evaluation Suite ([`tests/evaluation/`](../../../tests/evaluation)):**
    - Total Tests: **24 passed in 1.60s** (100% passing)
    - `test_dataset_validation.py`: 4 passed
    - `test_experiment_runner.py`: 5 passed
@@ -170,7 +170,7 @@ All test suites were executed deterministically:
    - Command: `python -m pytest -q tests/dataset tests/document_intelligence tests/patient_information tests/retrieval tests/eligibility tests/rag_evaluation tests/grounding_evaluation tests/human_review tests/explainability tests/evaluation`
    - Total Tests: **286 passed** (Zero failures across all 10 research test suites).
 
-3. **Production AI-Service Suite ([`services/ai-service/tests/`](../../services/ai-service/tests)):**
+3. **Production AI-Service Suite ([`services/ai-service/tests/`](../../../services/ai-service/tests)):**
    - Command: `python -m pytest -q services/ai-service/tests -o pythonpath=services/ai-service`
    - Total Tests: **45 passed, 1 warning** (Zero failures).
 
@@ -201,17 +201,17 @@ Strict production isolation was verified:
 |:---|:---|:---|:---|
 | **A** | Benchmark Availability Audit | **PASS** | Completed; external benchmarks explicitly classified as "IDENTIFIED — NOT YET INGESTED". |
 | **B** | Dataset Counts | **PASS** | 6 patients, 1 trial, 8 criteria, 48 criterion labels, 6 trial labels. |
-| **C** | Experiments Executed | **PASS** | E0, E1, E2, E3, E4 executed via [`scripts/experiment_runner.py`](../../scripts/experiment_runner.py). |
+| **C** | Experiments Executed | **PASS** | E0, E1, E2, E3, E4 executed via [`scripts/experiment_runner.py`](../../../scripts/experiment_runner.py). |
 | **D** | Un-run Experiments | **PASS** | None; all 5 planned experiments executed cleanly. |
 | **E** | E0–E4 Configurations | **PASS** | Fully documented in [`docs/capstone/phase11_experiment_specification.md`](phase11_experiment_specification.md). |
 | **F** | Metrics Specification | **PASS** | Mathematical definitions with zero-denominator safeguards in [`docs/capstone/phase11_metrics_report.md`](phase11_metrics_report.md). |
-| **G** | Ablation Results | **PASS** | A1–A5 executed; serialized to [`results/phase11/ablation_results.json`](../../results/phase11/ablation_results.json). |
-| **H** | Error Analysis | **PASS** | Taxonomies applied; serialized to [`results/phase11/error_analysis.json`](../../results/phase11/error_analysis.json). |
-| **I** | Statistical Analysis | **PASS** | Guardrail enforced; p-values withheld on $n=6$; serialized to [`results/phase11/statistical_analysis.json`](../../results/phase11/statistical_analysis.json). |
-| **J** | Reproducibility Status | **PASS** | Fully documented in [`docs/capstone/phase11_reproducibility.md`](phase11_reproducibility.md) and [`results/phase11/experiment_manifest.json`](../../results/phase11/experiment_manifest.json). |
-| **K** | Phase 11 Test Count | **PASS** | **24 passed** in [`tests/evaluation/`](../../tests/evaluation). |
+| **G** | Ablation Results | **PASS** | A1–A5 executed; serialized to [`results/phase11/ablation_results.json`](../../../results/phase11/ablation_results.json). |
+| **H** | Error Analysis | **PASS** | Taxonomies applied; serialized to [`results/phase11/error_analysis.json`](../../../results/phase11/error_analysis.json). |
+| **I** | Statistical Analysis | **PASS** | Guardrail enforced; p-values withheld on $n=6$; serialized to [`results/phase11/statistical_analysis.json`](../../../results/phase11/statistical_analysis.json). |
+| **J** | Reproducibility Status | **PASS** | Fully documented in [`docs/capstone/phase11_reproducibility.md`](phase11_reproducibility.md) and [`results/phase11/experiment_manifest.json`](../../../results/phase11/experiment_manifest.json). |
+| **K** | Phase 11 Test Count | **PASS** | **24 passed** in [`tests/evaluation/`](../../../tests/evaluation). |
 | **L** | Full Regression Count | **PASS** | **286 passed** across all 10 research test suites (Phases 2–11). |
-| **M** | Production Test Count | **PASS** | **45 passed, 1 warning** in [`services/ai-service/tests/`](../../services/ai-service/tests). |
+| **M** | Production Test Count | **PASS** | **45 passed, 1 warning** in [`services/ai-service/tests/`](../../../services/ai-service/tests). |
 | **N** | Production Isolation | **PASS** | `git diff --stat services/` is clean; zero production imports. |
 | **O** | Files Changed | **PASS** | Research-only files under `scripts/`, `tests/evaluation/`, `results/phase11/`, and `docs/capstone/`. |
 | **P** | Empirical Claims Justified? | **NO** | Explicitly stated that empirical claims are **NOT justified** due to lack of ingested external benchmarks. |

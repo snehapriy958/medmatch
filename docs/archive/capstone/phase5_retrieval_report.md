@@ -23,9 +23,9 @@ Phase 5 establishes a rigorous, decoupled, research-grade candidate retrieval ar
    - [`docs/capstone/phase5_retrieval_audit.md`](phase5_retrieval_audit.md): Systematic audit of the current production retrieval flow, embedding model, 384-d vector space, pgvector schema, distance metric, top-K selection, and indexing bottleneck.
 2. **Canonical Retrieval Contract:**
    - [`docs/capstone/retrieval_contract.md`](retrieval_contract.md): Stable request, result, and response contract definitions enforcing tenant isolation and deterministic ordering.
-   - [`scripts/retrieval_schema.py`](../../scripts/retrieval_schema.py): Pydantic v2 schemas for `RetrievalRequest`, `RetrievalResult`, `RetrievalResponse`, `CandidateTrialRecord`, and `RetrievalStrategy`.
+   - [`scripts/retrieval_schema.py`](../../../scripts/retrieval_schema.py): Pydantic v2 schemas for `RetrievalRequest`, `RetrievalResult`, `RetrievalResponse`, `CandidateTrialRecord`, and `RetrievalStrategy`.
 3. **Modular Retrieval Implementations:**
-   - [`scripts/retrieval_engine.py`](../../scripts/retrieval_engine.py):
+   - [`scripts/retrieval_engine.py`](../../../scripts/retrieval_engine.py):
      - `BaseRetriever`: Abstract interface for all candidate retrievers.
      - `DenseRetriever` (E0/E1): Cosine similarity search over dense embeddings with deterministic tie-breaking.
      - `ClinicalTokenizer`: Medical term tokenizer preserving gene variants (`EGFR`, `T790M`), Roman numerals (`Stage IV`), and numeric measurements.
@@ -33,16 +33,16 @@ Phase 5 establishes a rigorous, decoupled, research-grade candidate retrieval ar
      - `HybridRRFRetriever` (E3): Reciprocal Rank Fusion ($k_{rrf}=60$) combining dense semantic rankings and lexical BM25 rankings.
      - `ClinicalOverlapReranker` & `RerankingRetriever` (E4): Second-stage reranker operating strictly on pre-retrieved candidate pools.
 4. **Deterministic Retrieval Metrics Suite:**
-   - [`scripts/retrieval_evaluation.py`](../../scripts/retrieval_evaluation.py): Evaluation utilities computing `Precision@K`, `Recall@K`, `MRR`, `DCG@K`, and `nDCG@K` with multi-query benchmark runner.
+   - [`scripts/retrieval_evaluation.py`](../../../scripts/retrieval_evaluation.py): Evaluation utilities computing `Precision@K`, `Recall@K`, `MRR`, `DCG@K`, and `nDCG@K` with multi-query benchmark runner.
 5. **Retrieval Error Taxonomy:**
    - [`docs/capstone/retrieval_error_taxonomy.md`](retrieval_error_taxonomy.md): 15-category taxonomy distinguishing evidence discovery failures from downstream reasoning errors.
 6. **Retrieval Experiment Matrix:**
    - [`docs/capstone/phase5_retrieval_experiment_matrix.md`](phase5_retrieval_experiment_matrix.md): Standardized matrix specifying independent variables, candidate pools, and metrics for E0 through E4.
 7. **Automated Test Suite (21 New Tests):**
-   - [`tests/retrieval/test_retrieval_contracts.py`](../../tests/retrieval/test_retrieval_contracts.py) (5 tests)
-   - [`tests/retrieval/test_retrieval_algorithms.py`](../../tests/retrieval/test_retrieval_algorithms.py) (7 tests)
-   - [`tests/retrieval/test_tenant_isolation.py`](../../tests/retrieval/test_tenant_isolation.py) (2 tests)
-   - [`tests/retrieval/test_retrieval_metrics.py`](../../tests/retrieval/test_retrieval_metrics.py) (7 tests)
+   - [`tests/retrieval/test_retrieval_contracts.py`](../../../tests/retrieval/test_retrieval_contracts.py) (5 tests)
+   - [`tests/retrieval/test_retrieval_algorithms.py`](../../../tests/retrieval/test_retrieval_algorithms.py) (7 tests)
+   - [`tests/retrieval/test_tenant_isolation.py`](../../../tests/retrieval/test_tenant_isolation.py) (2 tests)
+   - [`tests/retrieval/test_retrieval_metrics.py`](../../../tests/retrieval/test_retrieval_metrics.py) (7 tests)
 
 ---
 
@@ -104,7 +104,7 @@ flowchart TD
 
 ## 4. Evaluation Methodology & Metrics Suite
 
-Implemented in [`scripts/retrieval_evaluation.py`](../../scripts/retrieval_evaluation.py):
+Implemented in [`scripts/retrieval_evaluation.py`](../../../scripts/retrieval_evaluation.py):
 
 | Metric | Formulation | Clinical Relevance |
 | :--- | :--- | :--- |

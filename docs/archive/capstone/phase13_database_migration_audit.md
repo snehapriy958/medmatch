@@ -153,7 +153,7 @@ A precise audit of Git tracking at checkpoint `0d64976` reveals:
 
 ### 4.1 Packaging Mechanism & Alignment with Git State
 
-In [kustomization.yaml](../../kustomization.yaml) (lines 102–109):
+In [kustomization.yaml](../../../kustomization.yaml) (lines 102–109):
 ```yaml
 configMapGenerator:
   - name: auth-migration-sql
@@ -164,7 +164,7 @@ configMapGenerator:
       - services/auth-service/src/main/resources/db/migration/V4__create_audit_logs_table.sql
 ```
 
-The `auth-migrate` Job ([infra/kubernetes/auth-service/migrate-job.yaml](../../infra/kubernetes/auth-service/migrate-job.yaml)) mounts this ConfigMap:
+The `auth-migrate` Job ([infra/kubernetes/auth-service/migrate-job.yaml](../../../infra/kubernetes/auth-service/migrate-job.yaml)) mounts this ConfigMap:
 ```yaml
 volumeMounts:
   - name: flyway-sql
