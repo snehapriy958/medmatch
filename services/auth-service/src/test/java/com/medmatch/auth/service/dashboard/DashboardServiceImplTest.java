@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
 import com.medmatch.auth.entity.Hospital;
+import com.medmatch.auth.entity.RoleType;
 import com.medmatch.auth.repository.AuditLogRepository;
 import com.medmatch.auth.repository.HospitalRepository;
 import com.medmatch.auth.repository.UserRepository;
@@ -101,6 +102,18 @@ class DashboardServiceImplTest {
         when(statement.executeQuery()).thenReturn(resultSet);
         when(resultSet.next()).thenReturn(true);
         when(resultSet.getLong(1)).thenReturn(countValue);
+    }
+
+    @Test
+    void getSystemDashboard_includesActualUsersByRoleCounts() {
+        stubEmptyRepositoriesForHealthCheck();
+        when(userRepository.countByRoleName(RoleType.SYSTEM_ADMIN)).thenReturn(3L);
+        pointAiServiceUrlAt("http://127.0.0.1:1");
+
+        SystemDashboardResponse response = dashboardService.getSystemDashboard();
+
+        assertThat(response.getUsersByRole()).containsEntry("SYSTEM_ADMIN", 3L);
+        assertThat(response.getUsersByRole()).containsEntry("PHYSICIAN", 0L);
     }
 
     @Test

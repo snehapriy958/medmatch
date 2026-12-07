@@ -9,6 +9,7 @@ import lombok.Setter;
 
 
 import java.util.List;
+import java.util.Map;
 
 
 
@@ -30,6 +31,8 @@ public class SystemDashboardResponse {
      * Matches Generated
      */
     private List<SystemMetricCard> metrics;
+
+    private Map<String, Long> usersByRole;
 
 
 

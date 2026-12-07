@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   FlaskConical,
   ListChecks,
@@ -9,6 +10,10 @@ import {
   Pencil,
   Trash2,
   AlertCircle,
+  Search,
+  LayoutGrid,
+  List,
+  ArrowUpRight,
 } from "lucide-react";
 
 import {
@@ -40,6 +45,9 @@ import TrialDetailModal from "../components/common/TrialDetailModal";
 import TrialUploadModal from "../components/common/TrialUploadModal";
 
 import { extractApiErrorMessage } from "../utils/errors";
+import { countBy, trialPhaseCounts, trialStatusCounts } from "../utils/chartData";
+
+const DistributionChart = lazy(() => import("../components/common/DistributionChart"));
 import type {
   TrialResponse,
   TrialCreate,
@@ -92,6 +100,9 @@ export default function ClinicalTrials() {
 
   const [searchTerm, setSearchTerm] =
     useState("");
+  const [phaseFilter, setPhaseFilter] = useState("ALL");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [viewMode, setViewMode] = useState<"table" | "cards">("table");
 
   // ---------------------------------------------------------------------------
   // Permissions
@@ -412,15 +423,35 @@ export default function ClinicalTrials() {
       0
     );
 
-  const filteredTrials = trials.filter((trial) => {
+  const filteredTrials = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      trial.title.toLowerCase().includes(q) ||
-      (trial.condition ?? "").toLowerCase().includes(q) ||
-      (trial.phase ?? "").toLowerCase().includes(q)
-    );
-  });
+    return trials
+      .filter((trial) => {
+        const matchesQuery =
+          !q ||
+          [
+            trial.title,
+            trial.condition ?? "",
+            trial.phase ?? "",
+            trial.brief_summary ?? "",
+          ].some((value) => value.toLowerCase().includes(q));
+        return (
+          matchesQuery &&
+          (phaseFilter === "ALL" ||
+            (trial.phase ?? "Not specified") === phaseFilter) &&
+          (statusFilter === "ALL" ||
+            (trial.status ?? "Not specified") === statusFilter)
+        );
+      })
+      .sort((a, b) => a.title.localeCompare(b.title));
+  }, [trials, searchTerm, phaseFilter, statusFilter]);
+
+  const phases = [
+    ...new Set(trials.map((trial) => trial.phase ?? "Not specified")),
+  ].sort();
+  const statuses = [
+    ...new Set(trials.map((trial) => trial.status ?? "Not specified")),
+  ].sort();
 
   // ---------------------------------------------------------------------------
   // Render
@@ -503,6 +534,34 @@ export default function ClinicalTrials() {
 
       </div>
 
+      {!isLoading && !loadError && trials.length > 0 && (
+        <Suspense
+          fallback={
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+              <div className="h-72 animate-pulse rounded-2xl bg-slate-100" />
+              <div className="h-72 animate-pulse rounded-2xl bg-slate-100" />
+              <div className="h-72 animate-pulse rounded-2xl bg-slate-100" />
+            </div>
+          }
+        >
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <DistributionChart
+              title="Trials by phase"
+              data={trialPhaseCounts(trials)}
+              variant="donut"
+            />
+            <DistributionChart
+              title="Recruitment status"
+              data={trialStatusCounts(trials)}
+            />
+            <DistributionChart
+              title="Top conditions"
+              data={countBy(trials, (trial) => trial.condition, 6)}
+            />
+          </div>
+        </Suspense>
+      )}
+
       {/* Loading */}
 
       {isLoading && (
@@ -577,17 +636,116 @@ export default function ClinicalTrials() {
         !loadError &&
         trials.length > 0 && (
           <TableCard
-            title={`All Trials (${filteredTrials.length}${searchTerm ? ` of ${totalTrials}` : ""})`}
+            title={`Trials (${filteredTrials.length} of ${totalTrials})`}
             action={
-              <input
-                type="search"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Filter by title, condition, phase..."
-                className="w-64 rounded-lg border border-border px-3 py-1 text-xs focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-              />
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="relative">
+                  <Search
+                    size={15}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted"
+                  />
+                  <input
+                    type="search"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    placeholder="Filter by title, condition, phase..."
+                    className="w-56 rounded-lg border border-border bg-surface py-1.5 pl-9 pr-3 text-xs focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                  />
+                </label>
+                <select
+                  aria-label="Filter by phase"
+                  value={phaseFilter}
+                  onChange={(e) => setPhaseFilter(e.target.value)}
+                  className="rounded-lg border border-border bg-surface px-2 py-1.5 text-xs"
+                >
+                  <option value="ALL">All phases</option>
+                  {phases.map((phase) => (
+                    <option key={phase}>{phase}</option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Filter by status"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="rounded-lg border border-border bg-surface px-2 py-1.5 text-xs"
+                >
+                  <option value="ALL">All statuses</option>
+                  {statuses.map((status) => (
+                    <option key={status}>{status}</option>
+                  ))}
+                </select>
+                <div
+                  className="inline-flex rounded-lg border border-border p-0.5"
+                  aria-label="Trial layout"
+                >
+                  <button
+                    type="button"
+                    aria-label="Table view"
+                    aria-pressed={viewMode === "table"}
+                    onClick={() => setViewMode("table")}
+                    className={`rounded p-1.5 ${
+                      viewMode === "table"
+                        ? "bg-primary-bg text-primary"
+                        : "text-text-muted"
+                    }`}
+                  >
+                    <List size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Card view"
+                    aria-pressed={viewMode === "cards"}
+                    onClick={() => setViewMode("cards")}
+                    className={`rounded p-1.5 ${
+                      viewMode === "cards"
+                        ? "bg-primary-bg text-primary"
+                        : "text-text-muted"
+                    }`}
+                  >
+                    <LayoutGrid size={15} />
+                  </button>
+                </div>
+              </div>
             }
           >
+            {viewMode === "cards" ? (
+              <div className="grid gap-4 p-4 sm:grid-cols-2 xl:grid-cols-3">
+                {filteredTrials.map((trial) => (
+                  <article
+                    key={trial.id}
+                    className="rounded-xl border border-border p-4 transition hover:-translate-y-0.5 hover:shadow-md"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => void openDetail(trial)}
+                      className="text-left text-sm font-semibold text-text hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                    >
+                      {trial.title}
+                    </button>
+                    <p className="mt-2 text-xs text-text-muted">
+                      {trial.condition ?? "Condition not specified"}
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <span className="rounded-full bg-primary-bg px-2.5 py-0.5 text-xs font-medium text-primary-dark">
+                        {trial.phase ?? "Phase not specified"}
+                      </span>
+                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                        {trial.status ?? "Status not specified"}
+                      </span>
+                    </div>
+                    <p className="mt-3 text-xs text-text-muted">
+                      {trial.criteria.length} eligibility criteria
+                    </p>
+                    <Link
+                      to={`/matching?trialId=${encodeURIComponent(trial.id)}`}
+                      className="mt-4 inline-flex items-center gap-1 rounded-lg border border-primary/20 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary-bg"
+                    >
+                      Find eligible patients <ArrowUpRight size={14} />
+                    </Link>
+                  </article>
+                ))}
+              </div>
+            ) : (
             <table className="w-full min-w-[820px] text-left text-xs sm:text-sm">
 
               <thead className="sticky top-0 z-10 bg-surface">
@@ -630,7 +788,13 @@ export default function ClinicalTrials() {
                     >
 
                       <td className="max-w-md px-4 py-2 font-medium text-text">
-                        <span className="line-clamp-2">{trial.title}</span>
+                        <button
+                          type="button"
+                          onClick={() => void openDetail(trial)}
+                          className="text-left hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                        >
+                          <span className="line-clamp-2">{trial.title}</span>
+                        </button>
                       </td>
 
                       <td className="px-4 py-2 text-text-muted">
@@ -664,6 +828,14 @@ export default function ClinicalTrials() {
                       <td className="px-4 py-2">
 
                         <div className="flex justify-end gap-2">
+                          <Link
+                            to={`/matching?trialId=${encodeURIComponent(trial.id)}`}
+                            title="Find eligible patients"
+                            aria-label={`Find eligible patients for ${trial.title}`}
+                            className="rounded-lg p-1.5 text-primary hover:bg-primary-bg"
+                          >
+                            <ArrowUpRight size={16} />
+                          </Link>
 
                           <button
                             type="button"
@@ -726,7 +898,18 @@ export default function ClinicalTrials() {
               </tbody>
 
             </table>
+            )}
           </TableCard>
+        )}
+
+      {!isLoading &&
+        !loadError &&
+        trials.length > 0 &&
+        filteredTrials.length === 0 && (
+          <p className="rounded-xl border border-dashed border-border bg-surface p-8 text-center text-sm text-text-muted">
+            No trials match these filters. Clear a filter or search a different
+            term.
+          </p>
         )}
 
       {/* Modals */}
