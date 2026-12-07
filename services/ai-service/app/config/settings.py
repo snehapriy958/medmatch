@@ -160,7 +160,6 @@ class Settings(BaseSettings):
 
     GOOGLE_API_KEY: str | None = Field(
         default=None,
-        min_length=1,
     )
 
     LLM_MODEL: str = Field(
@@ -460,6 +459,26 @@ class Settings(BaseSettings):
 
         return normalized_hosts
 
+    @field_validator(
+        "GOOGLE_API_KEY",
+        mode="before",
+    )
+    @classmethod
+    def normalize_google_api_key(
+        cls,
+        value: str | None,
+    ) -> str | None:
+        """
+        Normalize blank or whitespace-only GOOGLE_API_KEY values to None
+        so non-production startup and non-LLM workflows do not fail.
+        """
+        if value is None:
+            return None
+        if isinstance(value, str):
+            stripped = value.strip()
+            return stripped or None
+        return value
+
     @model_validator(
         mode="after",
     )
@@ -482,7 +501,7 @@ class Settings(BaseSettings):
                     "in production."
                 )
 
-            if not self.GOOGLE_API_KEY:
+            if not self.GOOGLE_API_KEY or not self.GOOGLE_API_KEY.strip():
                 raise ValueError(
                     "GOOGLE_API_KEY must be configured "
                     "in production."

@@ -14,7 +14,7 @@ services:
     environment:
       POSTGRES_DB: medmatch
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-postgres}
 
     ports:
       - "5434:5432"
@@ -135,7 +135,7 @@ services:
 
     environment:
       DATABASE_URL: postgresql://postgres:${DATABASE_PASSWORD:-postgres}@postgres:5432/medmatch
-      GOOGLE_API_KEY: ${GOOGLE_API_KEY}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
 
     depends_on:
       postgres:
@@ -169,7 +169,7 @@ services:
 
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/medmatch
       SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_DATASOURCE_PASSWORD: ${DATABASE_PASSWORD:-postgres}
       JWT_PRIVATE_KEY_PATH: file:/app/keys/private.pem
       JWT_PUBLIC_KEY_PATH: file:/app/keys/public.pem
 
@@ -220,7 +220,7 @@ services:
       DATABASE_USERNAME: postgres
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:-postgres}
 
-      GOOGLE_API_KEY: ${GOOGLE_API_KEY}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
 
       REDIS_HOST: redis
       REDIS_PORT: "6379"
@@ -273,7 +273,7 @@ services:
 
       APPLICATION_PROFILE: dev
 
-      GOOGLE_API_KEY: ${GOOGLE_API_KEY}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
 
       DATABASE_URL: postgresql://postgres:${DATABASE_PASSWORD:-postgres}@postgres:5432/medmatch
       DATABASE_USERNAME: postgres

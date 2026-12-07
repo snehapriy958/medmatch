@@ -15,7 +15,7 @@ import json
 import os
 import sys
 from pathlib import Path
-from typing import Dict, List, Set
+from typing import Dict, List, Set, Tuple
 
 # Ensure scripts directory is in python path
 sys.path.insert(0, str(Path(__file__).resolve().parent))

@@ -21,10 +21,12 @@ from app.config.settings import settings
 from app.db.init_db import init_db
 
 from app.exceptions.api_exceptions import APIException
+from app.exceptions.llm import LLMConfigurationError
 from app.exceptions.handlers import (
     api_exception_handler,
     database_exception_handler,
     generic_exception_handler,
+    llm_configuration_exception_handler,
     validation_exception_handler,
 )
 
@@ -146,6 +148,11 @@ app.add_exception_handler(
 app.add_exception_handler(
     RateLimitExceeded,
     _rate_limit_exceeded_handler,
+)
+
+app.add_exception_handler(
+    LLMConfigurationError,
+    llm_configuration_exception_handler,
 )
 
 app.add_exception_handler(

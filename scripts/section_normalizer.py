@@ -9,7 +9,7 @@ clinical trial protocol sections, headings, and eligibility blocks.
 from __future__ import annotations
 
 import re
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 try:
     from scripts.document_schema import SectionType

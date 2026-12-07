@@ -2,6 +2,7 @@ from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
 
+from app.api.routes.health import _get_expected_alembic_head
 from app.main import app
 
 
@@ -37,9 +38,11 @@ def test_health_endpoint_returns_json():
 
 def test_readiness_matching_migration_head_marks_database_up():
     """
-    1. Migration head matches expected (6f0604b23df6):
+    1. Migration head matches expected dynamic Alembic head:
        Readiness reports database check as UP.
     """
+    expected_head = _get_expected_alembic_head()
+
     with patch("app.api.routes.health.engine.connect") as mock_connect, \
          patch("app.api.routes.health.RedisClient.ping") as mock_redis_ping:
 
@@ -47,7 +50,8 @@ def test_readiness_matching_migration_head_marks_database_up():
         mock_connect.return_value.__enter__.return_value = mock_conn
 
         mock_result = MagicMock()
-        mock_result.scalar_one_or_none.side_effect = ["6f0604b23df6", "0.5.1"]
+        mock_result.scalars.return_value.all.return_value = [expected_head]
+        mock_result.scalar_one_or_none.return_value = "0.5.1"
         mock_conn.execute.return_value = mock_result
         mock_redis_ping.return_value = True
 
@@ -70,7 +74,7 @@ def test_readiness_mismatched_migration_head_marks_database_down():
         mock_connect.return_value.__enter__.return_value = mock_conn
 
         mock_result = MagicMock()
-        mock_result.scalar_one_or_none.return_value = "0008"
+        mock_result.scalars.return_value.all.return_value = ["0008"]
         mock_conn.execute.return_value = mock_result
 
         with TestClient(app) as client:
@@ -85,7 +89,7 @@ def test_readiness_mismatched_migration_head_marks_database_down():
 
 def test_readiness_missing_migration_head_marks_database_down():
     """
-    2b. Migration head is None (empty alembic_version table):
+    2b. Migration head is empty (empty alembic_version table):
         Readiness marks database as DOWN and returns 503.
     """
     with patch("app.api.routes.health.engine.connect") as mock_connect:
@@ -93,7 +97,7 @@ def test_readiness_missing_migration_head_marks_database_down():
         mock_connect.return_value.__enter__.return_value = mock_conn
 
         mock_result = MagicMock()
-        mock_result.scalar_one_or_none.return_value = None
+        mock_result.scalars.return_value.all.return_value = []
         mock_conn.execute.return_value = mock_result
 
         with TestClient(app) as client:
