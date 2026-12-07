@@ -14,7 +14,7 @@
 
 ## 0:55 – 1:40 | Patient Matching, Eligibility Reasoning & Fail-Safe Abstention
 - Open **AI Matching** -> **Search** (`06-matching-search.png`): run semantic vector search against the hospital's trials, displaying representative criteria and cosine distance scores (`<= 0.75`). Note that production defaults to `RETRIEVAL_MODE=dense` and supports opt-in `RETRIEVAL_MODE=hybrid` (dense + Postgres `search_vector` SQL BM25 via RRF `k=60`).
-- Switch to **Evaluate** (`07-eligibility-results.png`) to inspect criterion-level verdicts:
+- Switch to **Evaluate** (`07-eligibility-results.png` — *deterministic demonstration using mocked LLM output*) to inspect criterion-level verdicts:
   - **`Eligible`** trial shows matched inclusion criteria backed by verbatim substring `evidence_quote` grounding badges.
   - **`Possibly Eligible`** trial demonstrates intentional fail-safe abstention when a protocol requires lab values (`AST/ALT`, `bilirubin`) omitted from the patient note — surfacing `missing_information` rather than guessing `Eligible`.
   - Mention post-processing validation: hallucinated, duplicate, or omitted trial IDs collapse safely to `Possibly Eligible` (`confidence=0.0`).

@@ -12,7 +12,7 @@ Multi-tenant clinical trial decision-support prototype combining Spring Boot RS2
 - **HNSW Vector Scaling & Filtered Multi-Tenant Fix (`pgvector 0.8.5`, `375,580` rows):** Adding HNSW indexing (`ef_search=100`) cut raw vector scan median latency from **`134.04 ms` to `7.69 ms`** (`Recall@10 = 0.9680`); enabling transaction-local `hnsw.iterative_scan=relaxed_order` recovered small-tenant (`2%` selectivity) filtered retrieval from **`0.97` to `100.0` mean returned rows**.
 - **Eligibility Abstention & Ranking (Stored Gemini 2.5 Flash Caches):** Baseline evaluation recorded **`0/125`** false-`Eligible` predictions across balanced `test` slices (`1/170` including `dev`), while ranking via tier + confidence raised `Eligible` vs `Not Eligible` AUROC from **`0.7173` to `0.9031`** (TREC CT 2021) and **`0.7168` to `0.8534`** (SIGIR 2016).
 - **Frontend Bundle Optimization:** Route-level `React.lazy` splitting cut initial entry JavaScript payload by **`67.9%`**, from **`962.59 kB`** (`276.45 kB` gzip) down to **`309.01 kB`** (`101.36 kB` gzip).
-- **Automated Quality Gate:** **`738`** unique active automated tests across Python (`623`), Java (`100`), and Vitest/RTL (`15`), plus a 23-step isolated Docker Compose E2E suite, 7-view Chromium Playwright smoke verification, Trivy (`0` CRITICAL/HIGH on lockfiles/manifests), and Gitleaks checks.
+- **Automated Quality Gate:** **`738`** unique active unit/integration tests verified locally across Python (`623`, including `3` Testcontainers Postgres/Redis tests), Java (`100`), and Vitest/RTL (`15`), alongside a 23-step isolated Docker Compose E2E suite (deterministic mocked LLM evaluation + live Celery/Postgres/Redis), 7-view Chromium Playwright smoke verification, Trivy (`0` CRITICAL/HIGH on lockfiles/manifests), and Gitleaks checks. *(Note: [`.github/workflows/ci.yaml`](.github/workflows/ci.yaml) currently runs `735` offline tests and excludes `tests/integration/test_container_backed_flows.py` unless enabled explicitly.)*
 
 ---
 
@@ -74,7 +74,7 @@ All screenshots were captured from an isolated Docker Compose stack seeded stric
 | **Patient Management** (Synthetic oncology cohort) | ![Patients Management](docs/assets/screenshots/04-patients-management.png) |
 | **Clinical Trials Management** (Protocols & criteria counts) | ![Clinical Trials Management](docs/assets/screenshots/05-clinical-trials.png) |
 | **Semantic Vector Search (`pgvector`)** | ![Matching Vector Search](docs/assets/screenshots/06-matching-search.png) |
-| **Eligibility Reasoning, Verbatim Grounding & Abstention** | ![Eligibility Results and Grounding](docs/assets/screenshots/07-eligibility-results.png) |
+| **Eligibility Reasoning, Verbatim Grounding & Abstention** *(Deterministic demonstration using mocked LLM output)* | ![Eligibility Results and Grounding — Deterministic Mocked LLM Demo](docs/assets/screenshots/07-eligibility-results.png) |
 | **Evaluation & Benchmarks Dashboard** (Phase 15 read-only evidence layer) | ![Evaluation Dashboard](docs/assets/screenshots/08-evaluation-dashboard.png) |
 
 Login preview: [`01-login.png`](docs/assets/screenshots/01-login.png). Two-to-three-minute walkthrough script: [`docs/DEMO.md`](docs/DEMO.md).
@@ -143,7 +143,7 @@ Service URLs: Frontend `http://localhost:5173`, Auth Service `http://localhost:8
 
 ## 9. Automated Testing Commands
 
-See [`docs/TESTING_POLICY.md`](docs/TESTING_POLICY.md) for the complete test tier separation (`738` unique active unit/integration tests + `1` E2E pytest covering 23 workflows; `25` historical snapshot tests excluded from active CI).
+See [`docs/TESTING_POLICY.md`](docs/TESTING_POLICY.md) for the complete test tier separation (`738` unique active unit/integration tests locally, of which [`.github/workflows/ci.yaml`](.github/workflows/ci.yaml) currently executes `735` offline tests and omits the `3` Testcontainers tests + `1` E2E pytest; `25` historical snapshot tests are excluded). Note that unit, root active, and E2E evaluation tests mock external Gemini calls (`GOOGLE_API_KEY=""` or synthetic test keys); live Gemini verification was limited to single-document Celery PDF extraction during isolated Compose E2E checks and prior stored benchmark caches.
 
 ```bash
 # Python AI Service Unit Tests (195 tests, blank & synthetic API key modes)
