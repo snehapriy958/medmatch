@@ -4,12 +4,8 @@ Phase 3: Clinical Trial Document Intelligence.
 """
 
 from pathlib import Path
-import pytest
 
 from scripts.document_schema import (
-    AtomicConstraint,
-    CriterionDomain,
-    CriterionOperator,
     CriterionProvenance,
     CriterionType,
     SectionType,

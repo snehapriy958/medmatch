@@ -5,7 +5,6 @@ Phase 12: Clinical Safety.
 
 from __future__ import annotations
 
-import pytest
 from scripts.error_injector import DeterministicErrorInjector
 from scripts.safety_metrics import SafetyMetricsEngine
 from scripts.safety_schema import DefenseTier, SafetyGateID, SafetyTaxonomyCode

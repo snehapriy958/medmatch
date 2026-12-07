@@ -3,8 +3,6 @@ Tests for Atomic Criterion Representation and Decomposition.
 Phase 3: Clinical Trial Document Intelligence.
 """
 
-import pytest
-from pydantic import ValidationError
 
 from scripts.document_schema import (
     AtomicConstraint,
@@ -15,7 +13,6 @@ from scripts.document_schema import (
     LogicalRelation,
     TrialCriterion,
 )
-from scripts.validate_document_extraction import DocumentExtractionValidator
 
 
 class TestAtomicCriterion:

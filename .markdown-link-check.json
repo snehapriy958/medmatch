@@ -1,0 +1,10 @@
+{
+  "ignorePatterns": [
+    {
+      "pattern": "^http://localhost(:[0-9]+)?(/|$)"
+    },
+    {
+      "pattern": "^mailto:research@test\\.com$"
+    }
+  ]
+}

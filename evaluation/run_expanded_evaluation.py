@@ -12,7 +12,7 @@ import json
 import math
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Set, Tuple
+from typing import Any, Dict, List, Tuple
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
@@ -525,7 +525,6 @@ def evaluate_dataset(scenarios, gold_data):
     y_pred_baseline = []
     for sc in scenarios:
         q_text = sc["patient"]["clinical_summary"]
-        t_text = f"{sc['trial']['title']}"
         q_emb = embedding_model.encode(q_text)
         t_emb = trial_embeddings[sc["trial"]["trial_id"]]
         sim = cosine_similarity(q_emb, t_emb)
@@ -537,7 +536,6 @@ def evaluate_dataset(scenarios, gold_data):
     missing_criterion_detected = 0
     total_missing_criteria = 0
     citation_coverage = []
-    contradictory_claims = 0
 
     for sc in scenarios:
         sc_id = sc["scenario_id"]
@@ -660,8 +658,8 @@ def main():
     print(f"nDCG@5:      {results['retrieval']['ndcg_at_5']:.4f}")
 
     print("\n--- CLASSIFICATION COMPARISON ---")
-    print(f"Metric                            | Baseline (Semantic) | Improved (Deterministic)")
-    print(f"----------------------------------+---------------------+-------------------------")
+    print("Metric                            | Baseline (Semantic) | Improved (Deterministic)")
+    print("----------------------------------+---------------------+-------------------------")
     print(f"Accuracy                          | {results['baseline']['accuracy']:.2%}               | {results['improved']['accuracy']:.2%}")
     print(f"Macro F1                          | {results['baseline']['macro_f1']:.4f}              | {results['improved']['macro_f1']:.4f}")
     print(f"False-Positive Eligibility Rate   | {results['baseline']['false_positive_eligibility_rate']:.2%}               | {results['improved']['false_positive_eligibility_rate']:.2%}")
@@ -673,7 +671,7 @@ def main():
 
     print("\n--- CONFUSION MATRIX (IMPROVED) ---")
     cm = results['improved']['confusion_matrix']
-    print(f"True \\ Pred       | ELIGIBLE | INELIGIBLE | NEEDS_REVIEW")
+    print("True \\ Pred       | ELIGIBLE | INELIGIBLE | NEEDS_REVIEW")
     for c in ["ELIGIBLE", "INELIGIBLE", "NEEDS_REVIEW"]:
         print(f"{c:<16} | {cm[c]['ELIGIBLE']:<8} | {cm[c]['INELIGIBLE']:<10} | {cm[c]['NEEDS_REVIEW']:<12}")
 

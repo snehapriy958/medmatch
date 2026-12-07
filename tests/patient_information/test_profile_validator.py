@@ -4,14 +4,12 @@ Phase 4: Patient Clinical Information Extraction.
 """
 
 from pathlib import Path
-import pytest
 
 from scripts.patient_schema import (
     AssertionType,
     ClinicalFact,
     FactProvenance,
     PatientClinicalProfile,
-    PatientDemographics,
 )
 from scripts.validate_patient_profile import (
     PatientProfileValidator,

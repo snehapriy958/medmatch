@@ -9,12 +9,8 @@ from pydantic import ValidationError
 from scripts.patient_schema import (
     AssertionType,
     ClinicalFact,
-    EvidenceSource,
     FactProvenance,
     PatientClinicalProfile,
-    TemporalContext,
-    TemporalityType,
-    UncertaintyStatus,
 )
 from scripts.validate_patient_profile import PatientProfileValidator
 
