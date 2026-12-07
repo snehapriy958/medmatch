@@ -22,27 +22,35 @@ from app.embeddings.model import EmbeddingModel
 
 @pytest.fixture
 def sample_pdf_content():
-    """Build a minimal valid synthetic PDF in memory with PyMuPDF."""
-    import fitz
-    doc = fitz.open()
-    page = doc.new_page()
-    page.insert_text(
-        (50, 72),
-        "CLINICAL TRIAL PROTOCOL\n\n"
-        "Title: Phase III Study of Osimertinib in EGFR-Mutant NSCLC\n\n"
-        "INCLUSION CRITERIA:\n"
-        "1. Age >= 18 years.\n"
-        "2. Histologically confirmed Stage IV Non-Small Cell Lung Cancer.\n"
-        "3. Documented EGFR Exon 19 deletion or L858R mutation.\n"
-        "4. ECOG performance status 0 or 1.\n\n"
-        "EXCLUSION CRITERIA:\n"
-        "1. Prior treatment with third-generation EGFR-TKI.\n"
-        "2. Symptomatic untreated central nervous system metastases.\n"
-        "3. Absolute neutrophil count < 1500/uL or platelets < 100,000/uL.\n"
-    )
-    pdf_bytes = doc.tobytes()
-    doc.close()
-    return pdf_bytes
+    """Build a minimal valid synthetic PDF in memory with ReportLab."""
+    from reportlab.lib.pagesizes import letter
+    from reportlab.pdfgen import canvas
+
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=letter)
+    text_obj = c.beginText(50, 740)
+    text_obj.setFont("Helvetica", 11)
+    for line in (
+        "CLINICAL TRIAL PROTOCOL",
+        "",
+        "Title: Phase III Study of Osimertinib in EGFR-Mutant NSCLC",
+        "",
+        "INCLUSION CRITERIA:",
+        "1. Age >= 18 years.",
+        "2. Histologically confirmed Stage IV Non-Small Cell Lung Cancer.",
+        "3. Documented EGFR Exon 19 deletion or L858R mutation.",
+        "4. ECOG performance status 0 or 1.",
+        "",
+        "EXCLUSION CRITERIA:",
+        "1. Prior treatment with third-generation EGFR-TKI.",
+        "2. Symptomatic untreated central nervous system metastases.",
+        "3. Absolute neutrophil count < 1500/uL or platelets < 100,000/uL.",
+    ):
+        text_obj.textLine(line)
+    c.drawText(text_obj)
+    c.showPage()
+    c.save()
+    return buf.getvalue()
 
 
 def test_journey_b_valid_pdf_extraction(sample_pdf_content, tmp_path):

@@ -3,3 +3,4 @@ pytest
 pytest-cov
 ir-measures
 testcontainers[postgres,redis]
+reportlab>=4.0
