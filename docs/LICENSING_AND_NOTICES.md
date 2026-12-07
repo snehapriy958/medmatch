@@ -1,40 +1,55 @@
-# Licensing & Third-Party Notices Inventory
+# Licensing, Third-Party Notices & Publication Considerations
 
-> **Status:** Inventory only. No root `LICENSE` file has been selected or added by the repository owner. Unless a license file is added by the project maintainers, all original source code, documentation, and project-authored artifacts in this repository remain unlicensed / proprietary to the repository maintainers.
+> **Current Status:** No open-source license has been selected or populated in the root [`LICENSE`](../LICENSE) file (currently `0` bytes). Until the repository owner selects a license and resolves third-party compatibility items below, all original MedMatch code and documentation remain proprietary/unlicensed by default, and the repository should not be published as an open-source release without owner sign-off.
 
-## 1. Repository Ownership
+---
 
-- **Repository:** MedMatch V2 (`services/auth-service`, `services/ai-service`, `frontend/medmatch-ui`, `infra/`, `evaluation/`, `scripts/`, `tests/`, `docs/`)
-- **Status:** No open-source license file (`LICENSE`) is present at the repository root. A license selection decision rests exclusively with the project owner prior to public release.
-- **Clinical Disclaimer:** MedMatch is a research clinical-trial decision-support prototype and is **not** a certified medical device.
+## 1. Project-Authored Source Code Ownership
+
+- All application code under `services/auth-service/`, `services/ai-service/app/`, `frontend/medmatch-ui/src/`, `infra/`, `scripts/`, `evaluation/`, `tests/`, and `docs/` (excluding third-party artifacts noted in Sections 2–4) consists of original project-authored software owned by the repository maintainer (`snehapriy958`).
+
+---
 
 ## 2. Vendored Pretrained Model Weights
 
-| Artifact Path | Upstream Model | Upstream License | Notes |
+| Artifact | Upstream Model | Upstream License | Required Attribution & Terms |
 |---|---|---|---|
-| `services/ai-service/models/all-MiniLM-L6-v2` | `sentence-transformers/all-MiniLM-L6-v2` (Hugging Face / Microsoft MiniLM) | Apache-2.0 | Stored locally for deterministic offline embedding inference (`384`-dimensional vectors). Weights and tokenizer files are unmodified upstream artifacts. |
+| `services/ai-service/models/all-MiniLM-L6-v2` | `sentence-transformers/all-MiniLM-L6-v2` | **Apache License 2.0** | Unmodified pretrained model weights and tokenizer configs (`model.safetensors`, `config.json`, `tokenizer.json`, `vocab.txt`). If distributed under an open-source license, include standard Apache-2.0 notice attribution and acknowledge modifications (none made to weights). |
 
-## 3. External Benchmark Datasets (Not Redistributed in Git)
+---
 
-The evaluation scripts in [`evaluation/benchmarks/`](../evaluation/benchmarks/) support standard public IR test collections downloaded separately by the operator and are **not** bundled in this repository:
+## 3. External Benchmark Datasets (Omitted from Repository)
 
-| Benchmark Identifier | Citation / Source | Distribution & Usage Notes |
+Public evaluation collections referenced by [`evaluation/benchmarks/`](../evaluation/benchmarks/) are **not** bundled in Git and must be downloaded separately by users under each provider's terms:
+
+| Collection | Upstream Source | Redistribution Restriction Summary |
 |---|---|---|
-| `trec_ct_2021` | Roberts et al., *Overview of the TREC 2021 Clinical Trials Track* (NIST SP 500-335) | ClinicalTrials.gov corpus, NIST topics, and qrels obtained per NIST / ClinicalTrials.gov terms; omitted from Git. |
-| `trec_ct_2022` | Roberts et al., *Overview of the TREC 2022 Clinical Trials Track* | ClinicalTrials.gov corpus, NIST topics, and qrels obtained separately; omitted from Git. |
-| `sigir_2016` | Koopman & Zuccon (SIGIR 2016) / CSIRO DAP (`csiro:17152` v1 & `csiro:22333` v4) | Collection and qrels obtained under CSIRO Data Access Portal terms; omitted from Git. |
+| `trec_ct_2021` / `trec_ct_2022` | NIST TREC Clinical Trials Track (`trec-cds.org`) / ClinicalTrials.gov | Subject to NIST TREC participation/data terms and ClinicalTrials.gov public data policies; not re-hosted in this repository. |
+| `sigir_2016` | Koopman & Zuccon (SIGIR 2016), CSIRO Data Access Portal (`csiro:17152` v1 / `csiro:22333` v4) | Governed by CSIRO Data Access Portal / Creative Commons attribution terms; not re-hosted in this repository. |
 
-## 4. Project-Authored Synthetic Data & Fixtures
+- Committed data under `data/` and `evaluation/fixtures/` consists solely of **project-authored synthetic oncology fixtures** with zero real patient data.
 
-- `data/splits/`, `data/fixtures/`, `data/demo/`, `data/manifests/`, and `evaluation/fixtures/` contain **100% synthetic** oncology patient profiles, protocol notes, and demonstration trials authored for reproducible testing and evaluation. Zero real PHI/PII is included.
+---
 
-## 5. Third-Party Software Dependency Ecosystems
+## 4. Third-Party Dependency Licensing & MIT Compatibility Analysis
 
-MedMatch relies on third-party open-source packages resolved from official upstream registries:
+### Summary of Ecosystems
+- **Java (`services/auth-service/pom.xml`):** Spring Boot (`Apache-2.0`), Spring Security (`Apache-2.0`), Flyway Core (`Apache-2.0`), PostgreSQL JDBC (`BSD-2-Clause`), Nimbus JOSE+JWT (`Apache-2.0`), Micrometer (`Apache-2.0`), Lombok (`MIT`). Fully compatible with permissive project licensing (e.g., `MIT` or `Apache-2.0`).
+- **Frontend (`frontend/medmatch-ui/package.json`):** React (`MIT`), React Router (`MIT`), Axios (`MIT`), Tailwind CSS (`MIT`), Recharts (`MIT`), Zod (`MIT`), Lucide React (`ISC`), Vite/Vitest (`MIT`). Fully compatible with `MIT` or `Apache-2.0`.
+- **Python (`services/ai-service/requirements.txt`):** FastAPI (`MIT`), SQLAlchemy (`MIT`), Pydantic (`MIT`), PyTorch (`BSD-3-Clause`), Sentence-Transformers (`Apache-2.0`), Celery (`BSD-3-Clause`), Redis-py (`MIT`), `google-genai` (`Apache-2.0`), and **`pymupdf` (`AGPL-3.0` OR Commercial Artifex License)**.
 
-- **Java (`services/auth-service/pom.xml`):** Spring Boot, Spring Security, Flyway, PostgreSQL JDBC, Nimbus JOSE+JWT (Apache-2.0, BSD-2-Clause, MIT, EPL).
-- **Python (`services/ai-service/requirements.txt`, `requirements-dev.txt`):** FastAPI, SQLAlchemy, Alembic, pgvector, Pydantic, PyTorch CPU, Sentence-Transformers, NumPy, PyMuPDF (`fitz`, AGPL-3.0 / commercial — verify compatibility with intended distribution before release), Celery, Redis, google-genai (Apache-2.0 / MIT / BSD / AGPL-3.0 per package).
-- **Frontend (`frontend/medmatch-ui/package.json`, `package-lock.json`):** React, React Router, Axios, Tailwind CSS, Lucide Icons, Recharts, Vite, Vitest (MIT / ISC / Apache-2.0).
+### Key Publication Blocker: `PyMuPDF` (`fitz`)
+- **`pymupdf` (installed version `1.25.x` in `services/ai-service/requirements.txt`) is dual-licensed under GNU AGPL-3.0 or a paid commercial Artifex license.**
+- **Compatibility with a potential `MIT` license on MedMatch:**
+  - **Source-level copyright on original MedMatch files:** You may still license your original Python/Java/TS source files under `MIT` or `Apache-2.0`, because permissive licenses allow combining under stronger copyleft at distribution time.
+  - **Combined / Networked Application Obligation (`AGPL-3.0`):** Because `services/ai-service` imports `fitz` (`pymupdf`) directly for PDF text extraction (`services/ai-service/app/services/pdf_service.py`), distributing Docker images, packaged builds, **or operating MedMatch as a hosted network service** triggers **`AGPL-3.0`** source-disclosure obligations for the combined server application unless a commercial Artifex license is purchased or `pymupdf` is replaced by a permissively licensed parser (`pypdf` BSD-3-Clause or `pdfminer.six` MIT).
 
-> [!IMPORTANT]
-> Note on `PyMuPDF` (`pymupdf` in `services/ai-service/requirements.txt`): PyMuPDF is dual-licensed under AGPL-3.0 or a commercial Artifex license. Review `PyMuPDF` license obligations alongside repository license selection before commercial or SaaS distribution.
+---
+
+## 5. Owner Licensing Options (Decision Pending)
+
+| Option | Legal & Portfolio Impact | Action Required Before Release |
+|---|---|---|
+| **Option A — MIT License + Replace `pymupdf` (Recommended for permissive OSS)** | Cleanest recruiter/employer-friendly permissive portfolio license (`MIT`) with zero AGPL network copyleft obligations. | Replace `fitz` (`pymupdf`) in `pdf_service.py` with `pypdf` (`BSD-3-Clause`) or `pdfminer.six` (`MIT`), update tests, populate `LICENSE` with MIT text, and preserve Apache-2.0 attribution for `all-MiniLM-L6-v2`. |
+| **Option B — AGPL-3.0 Project License** | Fully honors `pymupdf` upstream copyleft with no code changes. | Populate root `LICENSE` with GNU `AGPL-3.0`, keep Apache-2.0 notices in `NOTICE`. Acceptable for academic/research OSS, though some corporate reviewers avoid AGPL dependencies. |
+| **Option C — Keep MIT Source + Explicit AGPL Dependency Notice (Portfolio Only)** | Allows viewing source cleanly if kept source-only without shipping prebuilt Docker images or SaaS hosting; ambiguous for downstream users building containers. | Document clearly in `LICENSE` / `NOTICE` that container distribution/hosting invokes `pymupdf` AGPL-3.0 terms unless substituted. |
