@@ -145,7 +145,8 @@ jobs:
         env:
           PYTHONPATH: services/ai-service
         run: |
-          pytest services/ai-service/tests/ -v --cov=app --cov-report=term-missing --cov-fail-under=75
+          python -m pytest services/ai-service/tests/ tests/test_seed_demo_data.py -v --cov=app --cov-report=term-missing --cov-fail-under=75
+          python -m pytest tests/evaluation/ -v
 
   repository:
     name: Repository Validation
