@@ -2,18 +2,20 @@
 """Idempotent live seeder for MedMatch hospitals, users, trial PDFs, patients, notes, and matches.
 
 Runs against the live auth-service (http://localhost:8081) and ai-service (http://localhost:8000):
-  1. Authenticates as SYSTEM_ADMIN (admin@test.com).
-  2. Ensures HOSP001, HOSP002, FORTIS001, and MAYO001 hospitals exist.
+  1. Authenticates as the local SYSTEM_ADMIN demo account (bootstrapping it in dev/testing if absent).
+  2. Ensures HOSP001, HOSP002, FORTIS001, and MAYO001 hospitals exist before registering users.
   3. Registers diverse users across all roles and hospitals.
-  4. Uploads all 13 synthetic trial PDFs into HOSP001 via POST /api/trials/upload + polling
-     (creating Trial + TrialCriteria + pgvector CriteriaEmbedding via Celery/Gemini),
-     and provisions multi-specialty trials with structured criteria across HOSP002, FORTIS001, MAYO001.
-  5. Creates 22+ realistic patients with full clinical notes across all 4 hospitals.
-  6. Evaluates matching with patient_id for every patient so Match records and match_count populate.
+  4. Seeds the 27 deterministic synthetic trials from demo_catalog without Gemini, and when
+     GOOGLE_API_KEY is configured, uploads all 13 synthetic trial PDFs into HOSP001 and
+     provisions multi-specialty trials across HOSP002, FORTIS001, MAYO001.
+  5. Creates 22+26 deterministic synthetic patients with clinical notes across hospitals.
+  6. When GOOGLE_API_KEY is configured, evaluates matching with patient_id so Match records populate.
 """
 
 from __future__ import annotations
 
+import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -25,11 +27,11 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
-from generate_demo_pdfs import TRIAL_SPECS  # noqa: E402
+from demo_catalog import generate_patient_catalog, generate_trial_catalog  # noqa: E402
 
 
-AUTH_BASE = "http://localhost:8081"
-AI_BASE = "http://localhost:8000"
+AUTH_BASE = os.getenv("MEDMATCH_AUTH_URL", "http://localhost:8081").rstrip("/")
+AI_BASE = os.getenv("MEDMATCH_AI_URL", "http://localhost:8000").rstrip("/")
 PDF_DIR = REPO_ROOT / "data" / "demo" / "clinical_trials"
 DEFAULT_PASSWORD = "password123"
 
@@ -38,6 +40,18 @@ SYSTEM_ADMIN_PASSWORD = "password123"
 
 
 HOSPITALS_TO_ENSURE = [
+    {
+        "code": "HOSP001",
+        "name": "Apollo Test Hospital",
+        "address": "Local synthetic demo tenant",
+        "active": True,
+    },
+    {
+        "code": "HOSP002",
+        "name": "Manipal Advanced Hospital",
+        "address": "100 Example Street, Example City, EX 00000",
+        "active": True,
+    },
     {
         "code": "FORTIS001",
         "name": "Fortis Oncology & Research Institute",
@@ -545,6 +559,8 @@ PATIENTS_TO_ENSURE = [
     },
 ]
 
+PATIENTS_TO_ENSURE.extend(generate_patient_catalog())
+
 
 def req_with_retry(
     client: httpx.Client,
@@ -564,16 +580,104 @@ def req_with_retry(
     return resp
 
 
+class LoginError(RuntimeError):
+    def __init__(self, message: str, status_code: int) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
+
 def login(client: httpx.Client, email: str, password: str = DEFAULT_PASSWORD) -> dict[str, Any]:
     resp = client.post(
         f"{AUTH_BASE}/auth/login",
         json={"email": email, "password": password},
     )
-    resp.raise_for_status()
+    if resp.status_code != 200:
+        message = f"Login failed: HTTP {resp.status_code} for {email}"
+        print(message)
+        raise LoginError(message, resp.status_code)
     return resp.json()
 
 
+def _local_setting(name: str) -> str:
+    """Read a setting from the process environment or the root .env file."""
+    if name in os.environ:
+        return os.environ[name]
+
+    env_file = REPO_ROOT / ".env"
+    if env_file.is_file():
+        for line in env_file.read_text(encoding="utf-8").splitlines():
+            key, separator, value = line.partition("=")
+            if separator and key.strip() == name:
+                return value.strip().strip("\"'")
+    return ""
+
+
+def _compose_project_name() -> str:
+    """Use Compose's configured project name, then the repository folder, then medmatch."""
+    configured = _local_setting("COMPOSE_PROJECT_NAME").strip()
+    return configured or REPO_ROOT.name or "medmatch"
+
+
+def bootstrap_demo_admin() -> None:
+    """Create the local demo hospital/admin only in an explicit non-production environment."""
+    environment = _local_setting("ENVIRONMENT").strip().lower()
+    if environment not in {"development", "dev", "testing"}:
+        raise RuntimeError(
+            "The demo administrator is absent. Set ENVIRONMENT=development in .env "
+            "before running the local demo seeder."
+        )
+
+    bootstrap_sql = """
+    INSERT INTO hospitals (id, code, name, address)
+    VALUES (gen_random_uuid(), 'HOSP001', 'Apollo Test Hospital', 'Local synthetic demo tenant')
+    ON CONFLICT (code) DO NOTHING;
+
+    INSERT INTO users (id, email, password, first_name, last_name, hospital_id, role_id)
+    SELECT gen_random_uuid(), 'demo-contact-001@example.com',
+           crypt('password123', gen_salt('bf')), 'Demo', 'Administrator',
+           hospitals.id, roles.id
+    FROM hospitals
+    JOIN roles ON roles.name = 'SYSTEM_ADMIN'
+    WHERE hospitals.code = 'HOSP001'
+    ON CONFLICT (email) DO NOTHING;
+    """
+    command = [
+        "docker",
+        "compose",
+        "-p",
+        _compose_project_name(),
+        "exec",
+        "-T",
+        "postgres",
+        "psql",
+        "-U",
+        "postgres",
+        "medmatch",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-c",
+        bootstrap_sql,
+    ]
+    subprocess.run(
+        command,
+        cwd=REPO_ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+
 def ensure_hospitals(client: httpx.Client, sys_headers: dict[str, str]) -> dict[str, str]:
+    required_codes = {u["hospital_code"] for u in USERS_TO_ENSURE}
+    required_codes.add("HOSP001")  # SYSTEM_ADMIN bootstrap tenant
+    configured_codes = {hospital["code"] for hospital in HOSPITALS_TO_ENSURE}
+    unconfigured_codes = required_codes - configured_codes
+    if unconfigured_codes:
+        raise RuntimeError(
+            "No hospital definition exists for user tenant(s): "
+            + ", ".join(sorted(unconfigured_codes))
+        )
+
     resp = client.get(f"{AUTH_BASE}/hospitals", headers=sys_headers)
     resp.raise_for_status()
     hospitals = {h["code"]: h["id"] for h in resp.json()}
@@ -585,9 +689,17 @@ def ensure_hospitals(client: httpx.Client, sys_headers: dict[str, str]) -> dict[
                 hospitals[created["code"]] = created["id"]
                 print(f"Created hospital {h['code']} ({created['id']})")
             else:
-                print(f"Failed hospital {h['code']}: {r.status_code} {r.text}")
+                raise RuntimeError(
+                    f"Could not ensure hospital {h['code']}: HTTP {r.status_code}"
+                )
         else:
             print(f"Hospital {h['code']} already exists ({hospitals[h['code']]})")
+    missing_codes = required_codes - hospitals.keys()
+    if missing_codes:
+        raise RuntimeError(
+            "Cannot create users because required hospital(s) are missing: "
+            + ", ".join(sorted(missing_codes))
+        )
     return hospitals
 
 
@@ -598,11 +710,16 @@ def ensure_users(
 ) -> None:
     created = 0
     existing = 0
+    missing_hospitals = sorted(
+        {u["hospital_code"] for u in USERS_TO_ENSURE} - hospitals.keys()
+    )
+    if missing_hospitals:
+        raise RuntimeError(
+            "Cannot create users because required hospital(s) are missing: "
+            + ", ".join(missing_hospitals)
+        )
     for u in USERS_TO_ENSURE:
         hospital_id = hospitals.get(u["hospital_code"])
-        if not hospital_id:
-            print(f"Skipping user {u['email']}: hospital {u['hospital_code']} missing")
-            continue
         payload = {
             "firstName": u["firstName"],
             "lastName": u["lastName"],
@@ -615,11 +732,27 @@ def ensure_users(
         r = client.post(f"{AUTH_BASE}/auth/register", json=payload, headers=sys_headers)
         if r.status_code in (200, 201):
             created += 1
-        elif r.status_code in (400, 409) and ("exist" in r.text.lower() or "already" in r.text.lower() or "duplicate" in r.text.lower() or r.status_code == 409):
+        elif r.status_code in (400, 409) and (
+            "exist" in r.text.lower()
+            or "already" in r.text.lower()
+            or "duplicate" in r.text.lower()
+            or r.status_code == 409
+        ):
             existing += 1
         else:
-            print(f"  User {u['email']} -> {r.status_code}: {r.text[:160]}")
+            raise RuntimeError(
+                f"Could not ensure user {u['email']}: HTTP {r.status_code}"
+            )
     print(f"Users ensured: {created} created, {existing} already existed")
+
+
+def ensure_demo_accounts(
+    client: httpx.Client, sys_headers: dict[str, str]
+) -> dict[str, str]:
+    """Ensure every user tenant exists before registering any demo users."""
+    hospitals = ensure_hospitals(client, sys_headers)
+    ensure_users(client, sys_headers, hospitals)
+    return hospitals
 
 
 def upload_pdf_and_wait(
@@ -657,8 +790,56 @@ def upload_pdf_and_wait(
     return False
 
 
-def ensure_trials_in_hospitals(client: httpx.Client, researcher_tokens: dict[str, str]) -> set[str]:
+def ensure_generated_trials(
+    client: httpx.Client,
+    researcher_tokens: dict[str, str],
+) -> set[str]:
+    """Create the fixed 27-trial synthetic catalog via the regular trial API."""
     added_hospitals: set[str] = set()
+    hospital_codes = ("HOSP001", "HOSP002", "FORTIS001")
+    existing_by_hospital: dict[str, set[str]] = {}
+
+    for hospital_code in hospital_codes:
+        headers = {"Authorization": f"Bearer {researcher_tokens[hospital_code]}"}
+        response = client.get(f"{AI_BASE}/api/trials", headers=headers)
+        response.raise_for_status()
+        existing_by_hospital[hospital_code] = {
+            trial["title"].strip().casefold() for trial in response.json()
+        }
+
+    for index, spec in enumerate(generate_trial_catalog()):
+        hospital_code = hospital_codes[index % len(hospital_codes)]
+        title_key = spec["title"].strip().casefold()
+        if title_key in existing_by_hospital[hospital_code]:
+            continue
+        headers = {"Authorization": f"Bearer {researcher_tokens[hospital_code]}"}
+        payload = {
+            key: spec[key]
+            for key in ("title", "brief_summary", "condition", "phase", "status")
+        }
+        payload["criteria"] = [
+            {"criteria_type": "INCLUSION", "description": item}
+            for item in spec["inclusion_criteria"]
+        ] + [
+            {"criteria_type": "EXCLUSION", "description": item}
+            for item in spec["exclusion_criteria"]
+        ]
+        response = req_with_retry(
+            client, "POST", f"{AI_BASE}/api/trials", headers=headers, json=payload
+        )
+        if response.status_code in (200, 201):
+            existing_by_hospital[hospital_code].add(title_key)
+            added_hospitals.add(hospital_code)
+        else:
+            print(
+                f"  Synthetic trial create failed ({hospital_code}): "
+                f"{response.status_code} {response.text[:160]}"
+            )
+    return added_hospitals
+
+
+def ensure_trials_in_hospitals(client: httpx.Client, researcher_tokens: dict[str, str]) -> set[str]:
+    added_hospitals = ensure_generated_trials(client, researcher_tokens)
     # 1. For HOSP001: upload any missing demo PDFs via the real /api/trials/upload pipeline!
     h1_headers = {"Authorization": f"Bearer {researcher_tokens['HOSP001']}"}
     existing_h1 = {
@@ -697,6 +878,8 @@ def ensure_trials_in_hospitals(client: httpx.Client, researcher_tokens: dict[str
         time.sleep(13.0)  # respect 5/minute upload rate limit cleanly
 
     # 2. For secondary hospitals (HOSP002, FORTIS001, MAYO001): ensure multi-specialty trials with structured criteria
+    from generate_demo_pdfs import TRIAL_SPECS
+
     all_structured_specs = BASE_ABC_TRIALS + TRIAL_SPECS
     for hosp_code in ("HOSP002", "FORTIS001", "MAYO001"):
         headers = {"Authorization": f"Bearer {researcher_tokens[hosp_code]}"}
@@ -743,6 +926,7 @@ def ensure_patients_and_matches(
     client: httpx.Client,
     clinician_tokens: dict[str, str],
     added_hospitals: set[str],
+    run_evaluations: bool = True,
 ) -> None:
     for hosp_code, token in clinician_tokens.items():
         headers = {"Authorization": f"Bearer {token}"}
@@ -768,16 +952,32 @@ def ensure_patients_and_matches(
             pid = patient["id"]
             notes_resp = client.get(f"{AI_BASE}/api/patients/{pid}/notes", headers=headers)
             notes = notes_resp.json() if notes_resp.status_code == 200 else []
-            if not notes:
+            existing_notes = {item.get("note", "") for item in notes}
+            for note_text in spec.get("notes", [spec.get("note", "")]):
+                if not note_text or note_text in existing_notes:
+                    continue
                 nr = req_with_retry(
                     client,
                     "POST",
                     f"{AI_BASE}/api/patients/{pid}/notes",
                     headers=headers,
-                    json={"note": spec["note"]},
+                    json={"note": note_text},
                 )
                 if nr.status_code not in (200, 201):
                     print(f"  Note create failed {spec['mrn']}: {nr.status_code} {nr.text[:160]}")
+                else:
+                    existing_notes.add(note_text)
+            desired_status = spec.get("status")
+            if desired_status and patient.get("status") != desired_status:
+                client.put(
+                    f"{AI_BASE}/api/patients/{pid}",
+                    headers=headers,
+                    json={"status": desired_status},
+                )
+
+        if not run_evaluations:
+            print(f"{hosp_code}: seeded patients and notes; skipped LLM-backed match evaluation.")
+            continue
 
         # Evaluate matching for patients without matches or whenever new trials were added to this hospital
         refreshed = client.get(f"{AI_BASE}/api/patients", headers=headers).json()["patients"]
@@ -820,12 +1020,26 @@ def ensure_patients_and_matches(
 
 
 def main() -> None:
-    with httpx.Client(timeout=120.0) as client:
-        sys_auth = login(client, SYSTEM_ADMIN_EMAIL, SYSTEM_ADMIN_PASSWORD)
-        sys_headers = {"Authorization": f"Bearer {sys_auth['accessToken']}"}
+    environment = _local_setting("ENVIRONMENT").strip().lower()
+    if environment not in {"development", "dev", "testing"}:
+        raise RuntimeError("Demo catalog seeding is allowed only in development or testing.")
+    has_google_key = (
+        False
+        if os.getenv("MEDMATCH_SKIP_LLM", "").strip() == "1"
+        else bool(_local_setting("GOOGLE_API_KEY").strip())
+    )
 
-        hospitals = ensure_hospitals(client, sys_headers)
-        ensure_users(client, sys_headers, hospitals)
+    with httpx.Client(timeout=120.0) as client:
+        try:
+            sys_auth = login(client, SYSTEM_ADMIN_EMAIL, SYSTEM_ADMIN_PASSWORD)
+        except LoginError as error:
+            if error.status_code != 401:
+                raise
+            bootstrap_demo_admin()
+            sys_auth = login(client, SYSTEM_ADMIN_EMAIL, SYSTEM_ADMIN_PASSWORD)
+
+        sys_headers = {"Authorization": f"Bearer {sys_auth['accessToken']}"}
+        ensure_demo_accounts(client, sys_headers)
 
         clinician_logins = {
             "HOSP001": 'demo-contact-002@example.com',
@@ -848,9 +1062,18 @@ def main() -> None:
             for code, email in researcher_logins.items()
         }
 
-        added_hospitals = ensure_trials_in_hospitals(client, researcher_tokens)
-        ensure_patients_and_matches(client, clinician_tokens, added_hospitals)
-        print("Demo seeding complete!")
+        if has_google_key:
+            added_hospitals = ensure_trials_in_hospitals(client, researcher_tokens)
+        else:
+            added_hospitals = ensure_generated_trials(client, researcher_tokens)
+            print("GOOGLE_API_KEY is empty; skipped PDF extraction and eligibility evaluations.")
+        ensure_patients_and_matches(
+            client,
+            clinician_tokens,
+            added_hospitals,
+            run_evaluations=has_google_key,
+        )
+        print("Demo catalog seeding complete!")
 
 
 if __name__ == "__main__":
