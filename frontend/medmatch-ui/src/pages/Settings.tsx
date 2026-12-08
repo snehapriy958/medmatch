@@ -244,6 +244,7 @@ export default function Settings() {
   }
 
   const activeHospital = hospitals.find((h) => h.id === selectedHospitalId);
+  const userHospital = hospitals.find((h) => h.id === user?.hospitalId);
 
   return (
     <div className="space-y-4">
@@ -347,8 +348,8 @@ export default function Settings() {
                 <p className="text-xs text-text-muted">
                   Hospital:{" "}
                   <span className="font-medium text-text">
-                    {activeHospital && user.hospitalId === activeHospital.id
-                      ? `${activeHospital.name} (${activeHospital.code})`
+                    {userHospital
+                      ? `${userHospital.name} (${userHospital.code})`
                       : user.hospitalId}
                   </span>
                 </p>

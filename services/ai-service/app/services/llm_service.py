@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 from typing import Any, TypeVar
 
 import httpx
@@ -84,6 +85,12 @@ def _sanitize_gemini_schema(response_schema: Any) -> Any:
     return _clean(raw_schema)
 
 
+class _LLMCriterionVerdict(BaseModel):
+    criterion: str
+    verdict: str
+    evidence_quote: str = ""
+
+
 class _LLMEligibilityItem(BaseModel):
     eligibility: EligibilityStatus
     confidence: float
@@ -98,6 +105,14 @@ class _LLMEligibilityItem(BaseModel):
     matched_criteria: list[str] = []
     failed_criteria: list[str] = []
     reasoning: str
+
+
+class _LLMGroundedEligibilityItem(_LLMEligibilityItem):
+    criterion_verdicts: list[_LLMCriterionVerdict] = []
+
+
+_SINGLETON_TRIAL_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")
+_INVALID_SCALAR_TRIAL_IDS = frozenset({"null", "none", "n/a", "na", "undefined"})
 
 
 class LLMService:
@@ -485,11 +500,35 @@ class LLMService:
         return extraction
 
     @staticmethod
+    def _normalize_trial_ids_evaluated(value: Any) -> Any:
+        """Coerce an unambiguous singleton string trial ID to a 1-element list.
+
+        Gemini occasionally returns a bare scalar identifier string instead of
+        a 1-element JSON array. Reject blank, multi-ID, whitespace-containing,
+        placeholder, or non-string scalar values so strict Pydantic validation
+        fails closed.
+        """
+        if not isinstance(value, str):
+            return value
+        trimmed = value.strip()
+        if (
+            not trimmed
+            or trimmed.lower() in _INVALID_SCALAR_TRIAL_IDS
+            or not _SINGLETON_TRIAL_ID_RE.fullmatch(trimmed)
+        ):
+            return value
+        return [trimmed]
+
+    @staticmethod
     def _normalize_eligibility_item(item: dict[str, Any]) -> dict[str, Any]:
-        """Map known LLM alias keys and drop unexpected extra fields."""
+        """Map known LLM alias keys, normalize singleton scalar IDs, and drop extra fields."""
         normalized = dict(item)
         if "eligibility" not in normalized and "eligibility_decision" in normalized:
             normalized["eligibility"] = normalized["eligibility_decision"]
+        if "trial_ids_evaluated" in normalized:
+            normalized["trial_ids_evaluated"] = LLMService._normalize_trial_ids_evaluated(
+                normalized["trial_ids_evaluated"]
+            )
         allowed_fields = set(EligibilityResponse.model_fields.keys())
         return {k: v for k, v in normalized.items() if k in allowed_fields}
 
@@ -627,13 +666,20 @@ class LLMService:
         Evaluate patient eligibility using Gemini.
 
         Gemini must return one independent eligibility result for
-        each evaluated clinical trial. If validation fails solely due
+        each evaluated clinical trial. Uses a sanitized response_schema
+        compatible with the Gemini SDK; if validation fails solely due
         to string_too_long, retries once and then falls back to
         Possibly Eligible (confidence 0.0) for the affected trial(s).
         """
+        response_schema = (
+            list[_LLMGroundedEligibilityItem]
+            if settings.EVIDENCE_GROUNDING_PROMPT_ENABLED
+            else list[_LLMEligibilityItem]
+        )
 
         data = self._generate_raw_json(
             prompt=prompt,
+            response_schema=response_schema,
         )
 
         try:
@@ -647,6 +693,7 @@ class LLMService:
             )
             retry_data = self._generate_raw_json(
                 prompt=prompt,
+                response_schema=response_schema,
             )
             results = self._parse_eligibility_items(
                 retry_data,

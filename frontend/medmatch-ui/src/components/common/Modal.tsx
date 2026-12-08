@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useId, type ReactNode } from "react";
 import { X } from "lucide-react";
 
 interface ModalProps {
@@ -24,6 +24,8 @@ export default function Modal({
   widthClassName = "max-w-lg",
   footer,
 }: ModalProps) {
+  const titleId = useId();
+
   useEffect(() => {
     if (!isOpen) return;
     function onKeyDown(e: KeyboardEvent) {
@@ -38,10 +40,13 @@ export default function Modal({
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 pt-12 sm:pt-20">
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
         className={`flex max-h-[85vh] w-full ${widthClassName} flex-col rounded-2xl border border-border bg-surface shadow-lg`}
       >
         <div className="flex shrink-0 items-center justify-between border-b border-border p-5">
-          <h2 className="text-base font-semibold text-text">{title}</h2>
+          <h2 id={titleId} className="text-base font-semibold text-text">{title}</h2>
           <button
             onClick={onClose}
             className="text-text-muted hover:text-text"

@@ -38,6 +38,9 @@ def build_service():
         llm_service=llm_service,
         audit_service=audit_service,
     )
+    cache = Mock()
+    cache.get.return_value = None
+    service.cache = cache
 
     return (
         service,
@@ -565,3 +568,297 @@ def test_evaluate_eligibility_returns_safe_abstention_for_missing_trial(
     assert result.confidence == 0.0
 
     assert result.trial_ids_evaluated == []
+
+
+def test_evaluate_eligibility_cross_tenant_or_missing_patient_raises_not_found_before_llm():
+    from uuid import UUID
+
+    from app.exceptions.api_exceptions import NotFoundException
+
+    (
+        service,
+        repository,
+        trial_criteria_repository,
+        hospital_repository,
+        _,
+        llm_service,
+        audit_service,
+    ) = build_service()
+    patient_repository = Mock()
+    patient_repository.get_patient_by_id.return_value = None
+    match_repository = Mock()
+    service = MatchingService(
+        repository=repository,
+        trial_criteria_repository=trial_criteria_repository,
+        hospital_repository=hospital_repository,
+        embedding_service=service.embedding_service,
+        llm_service=llm_service,
+        audit_service=audit_service,
+        match_repository=match_repository,
+        patient_repository=patient_repository,
+    )
+
+    cross_tenant_patient_id = UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+    nonexistent_patient_id = UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
+
+    with pytest.raises(NotFoundException) as cross_exc:
+        service.evaluate_eligibility(
+            patient_note="Patient has Stage II colon cancer and ECOG 0.",
+            hospital_id=HOSPITAL_ID,
+            current_user=build_current_user(),
+            patient_id=cross_tenant_patient_id,
+        )
+
+    with pytest.raises(NotFoundException) as missing_exc:
+        service.evaluate_eligibility(
+            patient_note="Patient has Stage II colon cancer and ECOG 0.",
+            hospital_id=HOSPITAL_ID,
+            current_user=build_current_user(),
+            patient_id=nonexistent_patient_id,
+        )
+
+    assert cross_exc.value.message == "Patient not found."
+    assert missing_exc.value.message == "Patient not found."
+    assert cross_exc.value.status_code == 404
+    assert missing_exc.value.status_code == 404
+    llm_service.evaluate_eligibility.assert_not_called()
+    repository.search_similar_criteria.assert_not_called()
+    match_repository.save_patient_matches.assert_not_called()
+
+
+def test_evaluate_endpoint_returns_identical_404_for_cross_tenant_and_missing_patient():
+    from fastapi.testclient import TestClient
+
+    from app.api.deps import get_current_hospital_id, get_current_user, get_matching_service
+    from app.main import app
+
+    (
+        base_service,
+        repository,
+        trial_criteria_repository,
+        hospital_repository,
+        _,
+        llm_service,
+        audit_service,
+    ) = build_service()
+    patient_repository = Mock()
+    patient_repository.get_patient_by_id.return_value = None
+    match_repository = Mock()
+    service = MatchingService(
+        repository=repository,
+        trial_criteria_repository=trial_criteria_repository,
+        hospital_repository=hospital_repository,
+        embedding_service=base_service.embedding_service,
+        llm_service=llm_service,
+        audit_service=audit_service,
+        match_repository=match_repository,
+        patient_repository=patient_repository,
+    )
+
+    app.dependency_overrides[get_current_user] = lambda: {
+        **build_current_user(),
+        "role": "PHYSICIAN",
+    }
+    app.dependency_overrides[get_current_hospital_id] = lambda: HOSPITAL_ID
+    app.dependency_overrides[get_matching_service] = lambda: service
+
+    try:
+        with TestClient(app) as client:
+            cross_resp = client.post(
+                "/api/matching/evaluate",
+                json={
+                    "patient_note": "Patient has Stage II colon cancer and ECOG 0.",
+                    "patient_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+                },
+            )
+            missing_resp = client.post(
+                "/api/matching/evaluate",
+                json={
+                    "patient_note": "Patient has Stage II colon cancer and ECOG 0.",
+                    "patient_id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+                },
+            )
+    finally:
+        app.dependency_overrides.clear()
+
+    assert cross_resp.status_code == 404
+    assert missing_resp.status_code == 404
+    assert cross_resp.json()["error"] == "NotFoundException"
+    assert cross_resp.json()["message"] == "Patient not found."
+    assert missing_resp.json()["message"] == cross_resp.json()["message"]
+    llm_service.evaluate_eligibility.assert_not_called()
+    match_repository.save_patient_matches.assert_not_called()
+
+
+def test_evaluate_eligibility_grounds_verbatim_quote_with_note_and_rejects_fabricated_quote(
+    monkeypatch,
+):
+    (
+        service,
+        _,
+        _,
+        _,
+        _,
+        llm_service,
+        _,
+    ) = build_service()
+
+    patient_id = uuid4()
+    note_id = uuid4()
+    patient_note = "Confirmed Stage IV NSCLC with EGFR exon 19 deletion and ECOG 1."
+    service.patient_repository = Mock()
+    service.patient_repository.get_patient_by_id.return_value = Mock(id=patient_id)
+    service.patient_note_repository = Mock()
+    service.patient_note_repository.get_by_id.return_value = Mock(
+        id=note_id,
+        patient_id=patient_id,
+        note=patient_note,
+    )
+
+    retrieved_criteria = [build_retrieved_criterion(TRIAL_ID_1)]
+    complete_criteria = [
+        {
+            "id": str(uuid4()),
+            "trial_id": str(TRIAL_ID_1),
+            "criteria_type": "Inclusion",
+            "description": "EGFR exon 19 deletion.",
+        }
+    ]
+
+    monkeypatch.setattr(
+        service,
+        "_retrieve_matching_criteria",
+        Mock(return_value=retrieved_criteria),
+    )
+    monkeypatch.setattr(
+        service,
+        "_get_complete_trial_criteria",
+        Mock(return_value=complete_criteria),
+    )
+
+    llm_result = build_eligibility_result(TRIAL_ID_1)
+    llm_result.criterion_verdicts = [
+        CriterionVerdict(
+            criterion="EGFR mutation",
+            verdict="satisfied",
+            evidence_quote="EGFR exon 19 deletion",
+            grounded=True,
+        ),
+        CriterionVerdict(
+            criterion="No CNS metastases",
+            verdict="satisfied",
+            evidence_quote="Brain MRI negative",
+            grounded=True,
+        ),
+    ]
+    llm_service.evaluate_eligibility.return_value = [llm_result]
+
+    response = service.evaluate_eligibility(
+        patient_note=patient_note,
+        hospital_id=HOSPITAL_ID,
+        current_user=build_current_user(),
+        patient_id=patient_id,
+        note_id=note_id,
+    )
+
+    assert len(response.results) == 1
+    verdicts = response.results[0].criterion_verdicts
+    assert verdicts[0].grounded is True
+    assert verdicts[0].note_id == note_id
+    assert verdicts[1].grounded is False
+    assert verdicts[1].evidence_quote is None
+    assert verdicts[1].note_id is None
+
+
+def test_evaluate_eligibility_real_llm_scalar_id_and_hallucinated_abstention(
+    monkeypatch,
+):
+    from app.services.llm_service import LLMService
+
+    (
+        service,
+        _,
+        _,
+        _,
+        _,
+        _,
+        audit_service,
+    ) = build_service()
+    llm_service = LLMService()
+    service.llm_service = llm_service
+    service.audit_service = audit_service
+
+    patient_note = "Confirmed Stage IV NSCLC with EGFR exon 19 deletion and ECOG 1."
+    retrieved_criteria = [build_retrieved_criterion(TRIAL_ID_1)]
+    complete_criteria = [
+        {
+            "id": str(uuid4()),
+            "trial_id": str(TRIAL_ID_1),
+            "criteria_type": "Inclusion",
+            "description": "EGFR exon 19 deletion.",
+        }
+    ]
+
+    monkeypatch.setattr(
+        service,
+        "_retrieve_matching_criteria",
+        Mock(return_value=retrieved_criteria),
+    )
+    monkeypatch.setattr(
+        service,
+        "_get_complete_trial_criteria",
+        Mock(return_value=complete_criteria),
+    )
+
+    valid_llm_mock = Mock(
+        return_value=[
+            {
+                "eligibility": "Eligible",
+                "confidence": 0.88,
+                "trial_ids_evaluated": str(TRIAL_ID_1),
+                "matched_inclusion": ["EGFR exon 19 deletion"],
+                "failed_inclusion": [],
+                "satisfied_exclusion": [],
+                "triggered_exclusion": [],
+                "missing_information": [],
+                "recommendation": "Proceed to screening.",
+                "reasoning": "Meets EGFR inclusion criteria.",
+            }
+        ]
+    )
+    monkeypatch.setattr(llm_service, "_generate_raw_json", valid_llm_mock)
+    valid_response = service.evaluate_eligibility(
+        patient_note=patient_note,
+        hospital_id=HOSPITAL_ID,
+        current_user=build_current_user(),
+    )
+    valid_llm_mock.assert_called_once()
+    assert valid_response.results[0].eligibility == EligibilityStatus.ELIGIBLE
+    assert valid_response.results[0].trial_ids_evaluated == [str(TRIAL_ID_1)]
+
+    hallucinated_llm_mock = Mock(
+        return_value=[
+            {
+                "eligibility": "Eligible",
+                "confidence": 0.91,
+                "trial_ids_evaluated": "99999999-9999-9999-9999-999999999999",
+                "matched_inclusion": ["EGFR exon 19 deletion"],
+                "failed_inclusion": [],
+                "satisfied_exclusion": [],
+                "triggered_exclusion": [],
+                "missing_information": [],
+                "recommendation": "Proceed to screening.",
+                "reasoning": "Hallucinated trial id.",
+            }
+        ]
+    )
+    monkeypatch.setattr(llm_service, "_generate_raw_json", hallucinated_llm_mock)
+    abstained_response = service.evaluate_eligibility(
+        patient_note=patient_note,
+        hospital_id=HOSPITAL_ID,
+        current_user=build_current_user(),
+    )
+    hallucinated_llm_mock.assert_called_once()
+    assert abstained_response.results[0].eligibility == EligibilityStatus.POSSIBLY_ELIGIBLE
+    assert abstained_response.results[0].confidence == 0.0
+    assert abstained_response.results[0].trial_ids_evaluated == []

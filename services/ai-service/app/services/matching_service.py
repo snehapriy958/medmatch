@@ -4,6 +4,7 @@ from uuid import UUID
 from app.cache.cache_keys import CacheKeys
 from app.cache.cache_service import CacheService
 from app.config.settings import settings
+from app.exceptions.api_exceptions import NotFoundException
 from app.metrics.metrics import (
     EMBEDDING_REQUESTS,
     LLM_CACHE_HITS,
@@ -693,7 +694,7 @@ class MatchingService:
                         hospital_id=validated_hospital_id,
                     )
                     if patient_record is None:
-                        raise ValueError("Patient not found in the authenticated hospital.")
+                        raise NotFoundException("Patient not found.")
 
                 filtered_criteria = (
                     self._retrieve_matching_criteria(

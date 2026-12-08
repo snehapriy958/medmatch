@@ -1,5 +1,6 @@
 from http import HTTPStatus
 import logging
+from typing import Any
 
 from fastapi import Request
 from fastapi.exceptions import RequestValidationError
@@ -7,61 +8,67 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.exceptions.api_exceptions import APIException
-from app.exceptions.llm import LLMConfigurationError
+from app.exceptions.llm import (
+    InvalidLLMResponseError,
+    LLMConfigurationError,
+    LLMRateLimitError,
+    LLMTimeoutError,
+)
 from app.exceptions.responses import ErrorResponse
 
 logger = logging.getLogger(__name__)
+
+
+def _build_error_response(
+    request: Request,
+    *,
+    error_name: str,
+    message: str,
+    status_code: int,
+    details: Any = None,
+) -> JSONResponse:
+    """Build a sanitized ErrorResponse JSONResponse preserving X-Request-ID."""
+    request_id = getattr(request.state, "request_id", None)
+    response = ErrorResponse(
+        error=error_name,
+        message=message,
+        status_code=status_code,
+        path=request.url.path,
+        request_id=request_id,
+        details=details,
+    )
+    json_response = JSONResponse(
+        status_code=status_code,
+        content=response.model_dump(mode="json"),
+    )
+    if request_id:
+        json_response.headers["X-Request-ID"] = request_id
+    return json_response
 
 
 async def api_exception_handler(
     request: Request,
     exc: APIException,
 ) -> JSONResponse:
-    request_id = getattr(request.state, "request_id", None)
-
-    response = ErrorResponse(
-        error=exc.__class__.__name__,
+    return _build_error_response(
+        request,
+        error_name=exc.__class__.__name__,
         message=exc.message,
         status_code=exc.status_code,
-        path=request.url.path,
-        request_id=request_id,
     )
-
-    json_response = JSONResponse(
-        status_code=exc.status_code,
-        content=response.model_dump(mode="json"),
-    )
-
-    if request_id:
-        json_response.headers["X-Request-ID"] = request_id
-
-    return json_response
 
 
 async def validation_exception_handler(
     request: Request,
     exc: RequestValidationError,
 ) -> JSONResponse:
-    request_id = getattr(request.state, "request_id", None)
-
-    response = ErrorResponse(
-        error="ValidationError",
+    return _build_error_response(
+        request,
+        error_name="ValidationError",
         message="Request validation failed.",
         status_code=HTTPStatus.UNPROCESSABLE_ENTITY,
-        path=request.url.path,
-        request_id=request_id,
         details=exc.errors(),
     )
-
-    json_response = JSONResponse(
-        status_code=HTTPStatus.UNPROCESSABLE_ENTITY,
-        content=response.model_dump(mode="json"),
-    )
-
-    if request_id:
-        json_response.headers["X-Request-ID"] = request_id
-
-    return json_response
 
 
 async def database_exception_handler(
@@ -73,26 +80,12 @@ async def database_exception_handler(
         request.method,
         request.url.path,
     )
-
-    request_id = getattr(request.state, "request_id", None)
-
-    response = ErrorResponse(
-        error="DatabaseError",
+    return _build_error_response(
+        request,
+        error_name="DatabaseError",
         message="A database error occurred.",
         status_code=HTTPStatus.INTERNAL_SERVER_ERROR,
-        path=request.url.path,
-        request_id=request_id,
     )
-
-    json_response = JSONResponse(
-        status_code=HTTPStatus.INTERNAL_SERVER_ERROR,
-        content=response.model_dump(mode="json"),
-    )
-
-    if request_id:
-        json_response.headers["X-Request-ID"] = request_id
-
-    return json_response
 
 
 async def llm_configuration_exception_handler(
@@ -105,26 +98,69 @@ async def llm_configuration_exception_handler(
         request.url.path,
         exc,
     )
-
-    request_id = getattr(request.state, "request_id", None)
-
-    response = ErrorResponse(
-        error="LLMConfigurationError",
+    return _build_error_response(
+        request,
+        error_name="LLMConfigurationError",
         message="LLM service is not configured.",
         status_code=HTTPStatus.SERVICE_UNAVAILABLE,
-        path=request.url.path,
-        request_id=request_id,
     )
 
-    json_response = JSONResponse(
-        status_code=HTTPStatus.SERVICE_UNAVAILABLE,
-        content=response.model_dump(mode="json"),
+
+async def llm_timeout_exception_handler(
+    request: Request,
+    exc: LLMTimeoutError,
+) -> JSONResponse:
+    """Map upstream LLM timeouts to sanitized HTTP 504."""
+    logger.warning(
+        "LLM request timed out while processing %s %s: %s",
+        request.method,
+        request.url.path,
+        exc,
+    )
+    return _build_error_response(
+        request,
+        error_name="LLMTimeoutError",
+        message="Eligibility evaluation timed out. Please try again.",
+        status_code=HTTPStatus.GATEWAY_TIMEOUT,
     )
 
-    if request_id:
-        json_response.headers["X-Request-ID"] = request_id
 
-    return json_response
+async def llm_rate_limit_exception_handler(
+    request: Request,
+    exc: LLMRateLimitError,
+) -> JSONResponse:
+    """Map upstream LLM quota/rate-limit errors to sanitized HTTP 429."""
+    logger.warning(
+        "LLM rate limit reached while processing %s %s: %s",
+        request.method,
+        request.url.path,
+        exc,
+    )
+    return _build_error_response(
+        request,
+        error_name="LLMRateLimitError",
+        message="AI service rate limit reached. Please wait and try again.",
+        status_code=HTTPStatus.TOO_MANY_REQUESTS,
+    )
+
+
+async def invalid_llm_response_exception_handler(
+    request: Request,
+    exc: InvalidLLMResponseError,
+) -> JSONResponse:
+    """Map unrecoverable invalid upstream LLM responses to sanitized HTTP 502."""
+    logger.warning(
+        "Invalid upstream LLM response while processing %s %s: %s",
+        request.method,
+        request.url.path,
+        exc,
+    )
+    return _build_error_response(
+        request,
+        error_name="InvalidLLMResponseError",
+        message="AI service returned an invalid eligibility response. Please try again.",
+        status_code=HTTPStatus.BAD_GATEWAY,
+    )
 
 
 async def generic_exception_handler(
@@ -136,23 +172,9 @@ async def generic_exception_handler(
         request.method,
         request.url.path,
     )
-
-    request_id = getattr(request.state, "request_id", None)
-
-    response = ErrorResponse(
-        error="InternalServerError",
+    return _build_error_response(
+        request,
+        error_name="InternalServerError",
         message="An unexpected error occurred.",
         status_code=HTTPStatus.INTERNAL_SERVER_ERROR,
-        path=request.url.path,
-        request_id=request_id,
     )
-
-    json_response = JSONResponse(
-        status_code=HTTPStatus.INTERNAL_SERVER_ERROR,
-        content=response.model_dump(mode="json"),
-    )
-
-    if request_id:
-        json_response.headers["X-Request-ID"] = request_id
-
-    return json_response

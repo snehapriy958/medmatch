@@ -12,7 +12,7 @@ Multi-tenant clinical trial decision-support prototype combining Spring Boot RS2
 - **HNSW Vector Scaling & Filtered Multi-Tenant Fix (`pgvector 0.8.5`, `375,580` rows):** Adding HNSW indexing (`ef_search=100`) cut raw vector scan median latency from **`134.04 ms` to `7.69 ms`** (`Recall@10 = 0.9680`); enabling transaction-local `hnsw.iterative_scan=relaxed_order` recovered small-tenant (`2%` selectivity) filtered retrieval from **`0.97` to `100.0` mean returned rows**.
 - **Eligibility Abstention & Ranking (Stored Gemini 2.5 Flash Caches):** Baseline evaluation recorded **`0/125`** false-`Eligible` predictions across balanced `test` slices (`1/170` including `dev`), while ranking via tier + confidence raised `Eligible` vs `Not Eligible` AUROC from **`0.7173` to `0.9031`** (TREC CT 2021) and **`0.7168` to `0.8534`** (SIGIR 2016).
 - **Frontend Bundle Optimization:** Route-level `React.lazy` splitting cut initial entry JavaScript payload by **`67.9%`**, from **`962.59 kB`** (`276.45 kB` gzip) down to **`309.01 kB`** (`101.36 kB` gzip).
-- **Automated Quality Gate:** **`779`** active distinct unit/integration tests across Python **`659`** (`230` AI service unit tests at `81.39%` coverage, `3` Testcontainers Postgres/pgvector/Redis tests, and `426` root active tests), Java **`101`**, and Vitest/RTL **`19`**, alongside a 23-step isolated Docker Compose E2E suite (deterministic mocked LLM evaluation + live Celery/Postgres/Redis), browser UI verification, Trivy (`0` CRITICAL/HIGH on lockfiles/manifests), and Gitleaks checks. [`.github/workflows/ci.yaml`](.github/workflows/ci.yaml) configures all `779` unit/integration tests (including enforced Testcontainers execution with `MEDMATCH_REQUIRE_CONTAINER_TESTS=1`).
+- **Automated Quality Gate:** **`815`** active distinct unit/integration tests across Python **`689`** (`260` AI service unit tests at `82.20%` coverage, `3` Testcontainers Postgres/pgvector/Redis tests, and `426` root active tests), Java **`101`**, and Vitest/RTL **`25`**, alongside a 23-step isolated Docker Compose E2E suite (deterministic mocked LLM evaluation + live Celery/Postgres/Redis), browser UI verification, Trivy (`0` CRITICAL/HIGH on lockfiles/manifests), and Gitleaks checks. [`.github/workflows/ci.yaml`](.github/workflows/ci.yaml) configures all `815` unit/integration tests (including enforced Testcontainers execution with `MEDMATCH_REQUIRE_CONTAINER_TESTS=1`).
 
 ---
 
@@ -125,10 +125,10 @@ Service URLs: Frontend `http://localhost:5173` (default supported origin; dev `C
 
 ## 8. Automated Testing Commands
 
-See [`docs/TESTING_POLICY.md`](docs/TESTING_POLICY.md) for the complete test tier separation (`779` active distinct unit/integration tests configured in [`.github/workflows/ci.yaml`](.github/workflows/ci.yaml), plus `1` E2E functional pytest locally = `780` total active; `25` historical snapshot tests excluded). Note that unit, root active, Testcontainers, and E2E evaluation tests mock external Gemini calls (`GOOGLE_API_KEY=""` or synthetic test keys); live Gemini verification was limited to single-document Celery PDF extraction during isolated Compose E2E checks and prior stored benchmark caches.
+See [`docs/TESTING_POLICY.md`](docs/TESTING_POLICY.md) for the complete test tier separation (`815` active distinct unit/integration tests configured in [`.github/workflows/ci.yaml`](.github/workflows/ci.yaml), plus `1` E2E functional pytest locally = `816` total active; `25` historical snapshot tests excluded). Note that unit, root active, Testcontainers, and E2E evaluation tests mock external Gemini calls (`GOOGLE_API_KEY=""` or synthetic test keys); live Gemini verification covered structured eligibility evaluation and single-document Celery PDF extraction during isolated QA/Compose checks alongside prior stored benchmark caches.
 
 ```bash
-# Python AI Service Unit Tests (230 tests, 81.39% coverage, blank & synthetic API key modes)
+# Python AI Service Unit Tests (260 tests, 82.20% coverage, blank & synthetic API key modes)
 cd services/ai-service
 pip install -r requirements.txt -r requirements-dev.txt
 GOOGLE_API_KEY="" PYTHONPATH=. pytest tests/ -q --ignore=tests/integration
@@ -146,7 +146,7 @@ cd services/ai-service && MEDMATCH_REQUIRE_CONTAINER_TESTS=1 GOOGLE_API_KEY="" P
 # Java Auth Service Suite (101 tests across 14 classes)
 cd services/auth-service && mvn -B test
 
-# Frontend Lint, Typecheck (Project Mode), Vitest (19 tests), Build
+# Frontend Lint, Typecheck (Project Mode), Vitest (25 tests), Build
 cd frontend/medmatch-ui && npm run lint && npx tsc -b --noEmit && npm test && npm run build
 ```
 

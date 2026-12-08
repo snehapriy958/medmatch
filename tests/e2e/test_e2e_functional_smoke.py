@@ -143,6 +143,53 @@ def test_complete_functional_e2e_workflows():
         assert phys_reg.status_code == 201, phys_reg.text
         phys_a_token = _login(client, phys_a_email, user_pw)["accessToken"]
 
+        # 4b. User creation, /users/me, escalation guard, and deletion THROUGH Nginx frontend proxy (DEF-001 regression)
+        with httpx.Client(timeout=30.0, follow_redirects=False) as no_redir:
+            proxy_me = no_redir.get(
+                f"{FRONTEND_URL}/api/auth/users/me",
+                headers=_auth_header(admin_a_token),
+            )
+            assert proxy_me.status_code == 200, proxy_me.text
+
+            proxy_coord_email = f"proxy.coord.{suffix}@synth.example"
+            proxy_create = no_redir.post(
+                f"{FRONTEND_URL}/api/auth/users",
+                headers=_auth_header(admin_a_token),
+                json={
+                    "firstName": "Proxy",
+                    "lastName": "Coordinator",
+                    "email": proxy_coord_email,
+                    "password": user_pw,
+                    "hospitalId": hosp_a_id,
+                    "role": "RESEARCH_COORDINATOR",
+                },
+            )
+            assert proxy_create.status_code == 201, (
+                f"Expected 201 without redirect through Nginx /api/auth/users, "
+                f"got {proxy_create.status_code} location={proxy_create.headers.get('location')} body={proxy_create.text}"
+            )
+            proxy_user_id = proxy_create.json()["id"]
+
+            proxy_esc = no_redir.post(
+                f"{FRONTEND_URL}/api/auth/users",
+                headers=_auth_header(admin_a_token),
+                json={
+                    "firstName": "Esc",
+                    "lastName": "Proxy",
+                    "email": f"proxy.esc.{suffix}@synth.example",
+                    "password": user_pw,
+                    "hospitalId": hosp_a_id,
+                    "role": "SYSTEM_ADMIN",
+                },
+            )
+            assert proxy_esc.status_code in (401, 403), proxy_esc.text
+
+            proxy_del = no_redir.delete(
+                f"{FRONTEND_URL}/api/auth/users/{proxy_user_id}",
+                headers=_auth_header(admin_a_token),
+            )
+            assert proxy_del.status_code in (200, 204), proxy_del.text
+
         # 21. Privilege escalation & cross-hospital user creation rejection
         esc_role = client.post(
             f"{AUTH_URL}/users",
@@ -527,6 +574,36 @@ def _run_mocked_llm_real_db_checks(
             abstain_item = eval_abstain.json()["results"][0]
             assert abstain_item["eligibility"] == "Possibly Eligible"
             assert "Baseline brain MRI status" in abstain_item["missing_information"]
+
+            # 16b. Scalar singleton trial_ids_evaluated normalization + safe abstention on invalid scalar (DEF-002 regression)
+            scalar_payload = [
+                {
+                    "eligibility": "Eligible",
+                    "confidence": 0.88,
+                    "trial_ids_evaluated": tid,
+                    "summary": "Scalar singleton ID normalized cleanly.",
+                    "matched_inclusion": ["Stage IV NSCLC with EGFR exon 19 deletion"],
+                    "reasoning": "Singleton scalar ID from Gemini normalized to 1-element list.",
+                }
+                for tid in retrieved_alpha_ids
+            ]
+            mock_scalar_resp = MagicMock()
+            mock_scalar_resp.text = json.dumps(scalar_payload)
+            mock_client.models.generate_content.return_value = mock_scalar_resp
+
+            with patch("app.services.llm_service.get_llm", return_value=mock_client):
+                eval_scalar = api.post(
+                    "/api/matching/evaluate",
+                    headers=_auth_header(phys_token),
+                    json={
+                        "patient_note": verbatim_note + " Scalar ID check.",
+                        "patient_id": str(pat_a_id),
+                        "note_id": str(note_a_id),
+                        "limit": 5,
+                    },
+                )
+            assert eval_scalar.status_code == 200, eval_scalar.text
+            assert eval_scalar.json()["results"][0]["trial_ids_evaluated"] == [retrieved_alpha_ids[0]]
 
             # 15. Invalid LLM output rejection
             mock_bad_resp = MagicMock()

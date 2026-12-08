@@ -21,12 +21,20 @@ from app.config.settings import settings
 from app.db.init_db import init_db
 
 from app.exceptions.api_exceptions import APIException
-from app.exceptions.llm import LLMConfigurationError
+from app.exceptions.llm import (
+    InvalidLLMResponseError,
+    LLMConfigurationError,
+    LLMRateLimitError,
+    LLMTimeoutError,
+)
 from app.exceptions.handlers import (
     api_exception_handler,
     database_exception_handler,
     generic_exception_handler,
+    invalid_llm_response_exception_handler,
     llm_configuration_exception_handler,
+    llm_rate_limit_exception_handler,
+    llm_timeout_exception_handler,
     validation_exception_handler,
 )
 
@@ -158,6 +166,21 @@ app.add_exception_handler(
 app.add_exception_handler(
     LLMConfigurationError,
     llm_configuration_exception_handler,
+)
+
+app.add_exception_handler(
+    LLMTimeoutError,
+    llm_timeout_exception_handler,
+)
+
+app.add_exception_handler(
+    LLMRateLimitError,
+    llm_rate_limit_exception_handler,
+)
+
+app.add_exception_handler(
+    InvalidLLMResponseError,
+    invalid_llm_response_exception_handler,
 )
 
 app.add_exception_handler(

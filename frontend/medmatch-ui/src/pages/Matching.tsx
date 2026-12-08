@@ -72,7 +72,12 @@ function toApiLimit(limit?: string): number | undefined {
 function extractErrorMessage(err: unknown, fallback: string): string {
   return extractApiErrorMessage(err, fallback, {
     403: "You don't have permission to perform this action.",
+    404: "The requested patient or clinical record was not found.",
     422: "The patient note doesn't meet the required format (20–10,000 characters).",
+    429: "AI service rate limit reached. Please wait a moment and try again.",
+    502: "The AI service returned an unreadable response. Please try again.",
+    503: "AI eligibility service is currently unavailable or not configured.",
+    504: "AI eligibility evaluation timed out. Please try again.",
   });
 }
 
