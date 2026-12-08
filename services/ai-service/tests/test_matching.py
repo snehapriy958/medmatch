@@ -38,6 +38,9 @@ def build_service():
         llm_service=llm_service,
         audit_service=audit_service,
     )
+    cache = Mock()
+    cache.get.return_value = None
+    service.cache = cache
 
     return (
         service,
@@ -807,59 +810,55 @@ def test_evaluate_eligibility_real_llm_scalar_id_and_hallucinated_abstention(
         Mock(return_value=complete_criteria),
     )
 
-    monkeypatch.setattr(
-        llm_service,
-        "_generate_raw_json",
-        Mock(
-            return_value=[
-                {
-                    "eligibility": "Eligible",
-                    "confidence": 0.88,
-                    "trial_ids_evaluated": str(TRIAL_ID_1),
-                    "matched_inclusion": ["EGFR exon 19 deletion"],
-                    "failed_inclusion": [],
-                    "satisfied_exclusion": [],
-                    "triggered_exclusion": [],
-                    "missing_information": [],
-                    "recommendation": "Proceed to screening.",
-                    "reasoning": "Meets EGFR inclusion criteria.",
-                }
-            ]
-        ),
+    valid_llm_mock = Mock(
+        return_value=[
+            {
+                "eligibility": "Eligible",
+                "confidence": 0.88,
+                "trial_ids_evaluated": str(TRIAL_ID_1),
+                "matched_inclusion": ["EGFR exon 19 deletion"],
+                "failed_inclusion": [],
+                "satisfied_exclusion": [],
+                "triggered_exclusion": [],
+                "missing_information": [],
+                "recommendation": "Proceed to screening.",
+                "reasoning": "Meets EGFR inclusion criteria.",
+            }
+        ]
     )
+    monkeypatch.setattr(llm_service, "_generate_raw_json", valid_llm_mock)
     valid_response = service.evaluate_eligibility(
         patient_note=patient_note,
         hospital_id=HOSPITAL_ID,
         current_user=build_current_user(),
     )
+    valid_llm_mock.assert_called_once()
     assert valid_response.results[0].eligibility == EligibilityStatus.ELIGIBLE
     assert valid_response.results[0].trial_ids_evaluated == [str(TRIAL_ID_1)]
 
-    monkeypatch.setattr(
-        llm_service,
-        "_generate_raw_json",
-        Mock(
-            return_value=[
-                {
-                    "eligibility": "Eligible",
-                    "confidence": 0.91,
-                    "trial_ids_evaluated": "99999999-9999-9999-9999-999999999999",
-                    "matched_inclusion": ["EGFR exon 19 deletion"],
-                    "failed_inclusion": [],
-                    "satisfied_exclusion": [],
-                    "triggered_exclusion": [],
-                    "missing_information": [],
-                    "recommendation": "Proceed to screening.",
-                    "reasoning": "Hallucinated trial id.",
-                }
-            ]
-        ),
+    hallucinated_llm_mock = Mock(
+        return_value=[
+            {
+                "eligibility": "Eligible",
+                "confidence": 0.91,
+                "trial_ids_evaluated": "99999999-9999-9999-9999-999999999999",
+                "matched_inclusion": ["EGFR exon 19 deletion"],
+                "failed_inclusion": [],
+                "satisfied_exclusion": [],
+                "triggered_exclusion": [],
+                "missing_information": [],
+                "recommendation": "Proceed to screening.",
+                "reasoning": "Hallucinated trial id.",
+            }
+        ]
     )
+    monkeypatch.setattr(llm_service, "_generate_raw_json", hallucinated_llm_mock)
     abstained_response = service.evaluate_eligibility(
         patient_note=patient_note,
         hospital_id=HOSPITAL_ID,
         current_user=build_current_user(),
     )
+    hallucinated_llm_mock.assert_called_once()
     assert abstained_response.results[0].eligibility == EligibilityStatus.POSSIBLY_ELIGIBLE
     assert abstained_response.results[0].confidence == 0.0
     assert abstained_response.results[0].trial_ids_evaluated == []
